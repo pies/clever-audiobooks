@@ -1,104 +1,50 @@
-# Centralized lookup API — design
+# Centralized lookup API
 
-A small public web service that looks up a book's series, number, language and cover from the open
-sources, caches the answer, and serves it to every install of the app. The app asks this service
-first and only falls back to looking things up on the phone.
+The app will ask a lookup service for a book's series, number, language and cover, instead of
+asking every source itself. The service lives in its own project: `~/Work/Ninozaur/AudiobookAPI`
+(Go, hosted on Google Cloud Run). See its README for the server side.
 
-Status: **design agreed, not built.** Scope: a public API the Play Store app also uses.
+Status: **server skeleton running (Wikidata only); not yet used by the app.**
 
-## Why
+## Decisions
 
-- **Shared cache.** Each book is looked up once, ever, across all users, then served instantly.
-- **Hidden keys.** API keys (Google Books, later Hardcover) stay on the server, never in the APK,
-  so keyed sources become usable.
-- **Change logic without a release.** Add a source or fix a match server-side; no reinstall.
-- **Shared corrections.** A series or name fixed once is right for everyone.
-- **Kind to upstreams.** One polite caller instead of every phone.
+- **Go service on Cloud Run**, scaling to zero, max 2 instances: effectively free for personal use.
+- **Private for now:** callers send an `X-API-Key` header. Built so it can be opened to the
+  published app's users later.
+- **Stores only book data, never anything about users.** No accounts, no IP logs. Caches are keyed
+  by the book. This keeps the GDPR burden near zero.
+- **Sources:** Wikidata, Biblioteka Narodowa, Apple iTunes Search, Open Library, and lubimyczytac.pl
+  by gentle scraping. The cache means each book is fetched once, so this is far gentler than every
+  phone scraping. The Play Store app stays clean: it only calls this API. The terms-of-service risk
+  of scraping sits with the server operator.
+- **Two cache layers:** raw fetched pages (so new parsing code can be re-run without fetching
+  again; re-fetched after 180 days) and per-book results.
+- **Targeted re-fetch:** a series page cached before a new book joined the series is re-fetched
+  when a lookup can't find the book in it.
 
-## What it must not do
+## Contract the app uses
 
-- **No shop scraping on the server.** Audible and lubimyczytac.pl don't allow automated use. A
-  server scraping them concentrates that risk, so the service uses only open sources: Wikidata,
-  Biblioteka Narodowa, Apple's iTunes Search, Open Library (and Google Books once keyed).
-- The app's **full edition** (sideloaded, the author's own phone) may still fall back to the local
-  shop scrapers for what the API didn't find. The **store edition** uses only the API.
+`GET /v1/lookup?title=&author=&lang=` with header `X-API-Key` → JSON:
 
-## Architecture
-
+```json
+{"series":"Discworld","index":21,"language":"en","author":"Terry Pratchett",
+ "title":"Jingo","coverUrl":"…","source":"Wikidata","cachedAt":"…"}
 ```
-  app (LookupWorker)  ──HTTPS──▶  Ktor API  ──▶  open sources (Wikidata, BN, Apple, OpenLibrary, …)
-         │                           │
-         └── falls back to           └── SQLite cache (results + cover files)
-             direct/open + (full edition) shops, if the API is unreachable
-```
 
-- **Shared code.** A pure-JVM Gradle module `:lookup` holds `BookInfo`, `BookService`, the service
-  objects, the HTTP helper and the title/author matching. Both the Android app and the Ktor server
-  depend on it, so the match logic is written once. Android-only pieces (Room name cache,
-  `LookupWorker`, `translateSeries`, `BuildConfig`) stay in the app; `android.text.Html` is
-  replaced by a pure-Kotlin HTML-entity decoder in `:lookup`.
-- **Server:** Ktor (Netty), Kotlin. Small, same language as the app.
+`lang` is optional. The app sends only title, author and language.
 
-## API
+## App integration (to do)
 
-- `GET /v1/lookup?title=&author=&lang=` → one JSON result:
-  ```json
-  { "series": "Discworld", "index": 21, "language": "en",
-    "coverId": "a1b2…", "names": { "author": "Terry Pratchett", "title": "Jingo" },
-    "source": "wikidata", "cachedAt": "2026-11-29T…Z" }
-  ```
-  `lang` is optional (`pl`/`en`); the server resolves it when missing, as the app does now.
-- `GET /v1/cover/{coverId}` → the cached cover image (the server fetches and stores open-source
-  covers, so the app gets a stable URL that doesn't depend on the upstream staying up).
-- `GET /v1/health` → ok.
+- `LookupWorker` asks the API first. On an answer it fills series, number, language and cover.
+- If the API is unreachable, it falls back to the current on-phone lookups, so the app works
+  exactly as today when the server is down.
+- The API base URL and key come from build config (kept out of git, like `local.properties`).
 
-The app sends **only** title, author and language. Covers it already has (from the audio files)
-stay on the phone; it asks the API only for what it's missing.
+## Plan
 
-## Cache and data model
-
-- SQLite (one file; Postgres only if it outgrows it).
-- `results(key PRIMARY KEY, series, index, language, cover_id, author_name, title_name, source,
-  fetched_at)`, where `key` is the normalized `title | author | lang`.
-- `covers(id, bytes, content_type, source_url)`.
-- A result is re-fetched after, say, 180 days, so slow-moving upstream fixes trickle in.
-- A tiny `corrections` table (hand-edited) overrides results by key.
-
-## Privacy / GDPR
-
-Public, and the author is in the EU, so the service is built to hold **no personal data**:
-
-- It receives only book titles, authors and language — not personal data, and nothing identifying
-  the user.
-- **No user ids, no accounts, no IP logging.** Access logs, if any, drop the client IP.
-- The cache is keyed by the book, never by who asked.
-- A short privacy note on the API's page states exactly this.
-
-Keeping the service free of user data is what keeps the GDPR burden near zero; don't add analytics
-or per-user features without revisiting this.
-
-## Hosting
-
-- A small **VPS** (e.g. Hetzner, ~€4/mo): stable IP, uptime, isolated from the home network. The
-  home server stays for the private WebDAV share.
-- A subdomain of the author's domain, e.g. `https://books-api.ninozaur.com`, with TLS
-  (Let's Encrypt / Caddy).
-- Rate-limit per IP to stay polite to upstreams; honor their `Retry-After` as the app already does.
-
-## App integration
-
-- `LookupWorker` calls `GET /v1/lookup` first. On a hit, it fills series/number/language/cover and
-  stops. On a miss or an unreachable server, it falls back to the current path: open sources, plus
-  the shops in the full edition.
-- The API base URL is a build config value, overridable in Settings for testing.
-- Backwards compatible: if the service is down, the app still works exactly as it does today.
-
-## Phased plan
-
-1. **Extract `:lookup`** (pure-JVM module), app depends on it; app behaviour unchanged. Safety net:
-   the existing unit tests and `LookupComparison`.
-2. **Ktor server** using `:lookup`, open sources only, SQLite cache, `/v1/lookup` + `/v1/cover`.
-   Run locally, compare its answers to the app's with the same harness.
-3. **App calls the API first**, falls back as above. Behind a build flag, off until the server is up.
-4. **Deploy** to the VPS with TLS and a privacy page; turn the flag on; watch.
-5. Later: Google Books (keyed, covers), a `corrections` table, maybe shared name cache.
+1. ✅ Server skeleton: Wikidata, raw-page and result caches, targeted re-fetch, API key, Dockerfile.
+2. Persistent storage: Firestore (results), Cloud Storage (raw pages, covers). Needed before
+   deploying, since Cloud Run loses memory when it scales to zero.
+3. Port the other sources: Biblioteka Narodowa, Apple, Open Library, lubimyczytac.
+4. Deploy to Cloud Run with a budget alert.
+5. App asks the API first, with fallback.
