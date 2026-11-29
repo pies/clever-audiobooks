@@ -45,6 +45,7 @@ import pl.ninozaur.audiobooks.data.Track
 import pl.ninozaur.audiobooks.library.partTitles
 import pl.ninozaur.audiobooks.library.AutoDownloadWorker
 import pl.ninozaur.audiobooks.library.DownloadWorker
+import pl.ninozaur.audiobooks.library.PauseMaps
 import pl.ninozaur.audiobooks.library.authorKey
 import pl.ninozaur.audiobooks.library.formatIndex
 import pl.ninozaur.audiobooks.library.nextInSeries
@@ -153,7 +154,12 @@ class PlaybackService : MediaLibraryService() {
       }
     })
     val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-    sleep = SleepTimer(this, player, scope, ::publishSleep, chapterEnd = { player.chapterEndInFile() }, onAsleep = ::fellAsleep)
+    sleep = SleepTimer(
+      this, player, scope, ::publishSleep,
+      chapterEnd = { player.chapterEndInFile() }, onAsleep = ::fellAsleep,
+      nextPause = { track, from -> pausesOf(track)?.let { PauseMaps.nextPauseStart(it, from, 20_000) } },
+      sentenceStart = { track, at -> pausesOf(track)?.let { PauseMaps.sentenceStart(it, at, 10_000) } },
+    )
     session = MediaLibrarySession.Builder(this, player, Callback())
       .setSessionActivity(open)
       .setMediaButtonPreferences(mediaButtons())
@@ -229,7 +235,12 @@ class PlaybackService : MediaLibraryService() {
     pausedAt = 0
     if (settings.smartRewind && away > 0) {
       val back = smartRewindMs(away)
-      if (back > 0) player.seekTo(player.currentMediaItemIndex, (player.currentPosition - back).coerceAtLeast(0))
+      if (back > 0) {
+        // Back to the start of a sentence, not into the middle of a word.
+        val idx = player.currentMediaItemIndex
+        val target = (player.currentPosition - back).coerceAtLeast(0)
+        player.seekTo(idx, pausesOf(idx)?.let { PauseMaps.sentenceStart(it, target, 4_000) } ?: target)
+      }
     }
     if (sleep.isRunning) sleep.noteInteraction()
     if (settings.nightTimer && !sleep.isRunning && inNight(LocalTime.now().let { it.hour * 60 + it.minute }, settings.nightFrom, settings.nightTo)) {
@@ -340,7 +351,23 @@ class PlaybackService : MediaLibraryService() {
     val id = currentBookId() ?: return
     val nowTrack = player.currentMediaItemIndex
     val gap = if (nowTrack == track) player.currentPosition - positionMs else Long.MAX_VALUE
-    scope.launch { db.setAsleep(id, if (gap > 2 * 60_000) track else null, if (gap > 2 * 60_000) positionMs else null) }
+    // "Go back" lands at the start of the sentence the listener was last awake for.
+    val at = pausesOf(track)?.let { PauseMaps.sentenceStart(it, positionMs, 15_000) } ?: positionMs
+    scope.launch { db.setAsleep(id, if (gap > 2 * 60_000) track else null, if (gap > 2 * 60_000) at else null) }
+  }
+
+  // ---------- pauses (sentence starts) ----------
+  private var tracksNow: List<Track> = emptyList()
+
+  /** The pause map of a file of the book playing, if it has been made. */
+  private fun pausesOf(track: Int): List<pl.ninozaur.audiobooks.library.Pause>? =
+    tracksNow.getOrNull(track)?.let { PauseMaps.cached(this, it.uri) }
+
+  /** Makes the pause maps of a book's files on the phone, the one playing first (under a second an hour). */
+  private fun preparePauses(tracks: List<Track>, from: Int) {
+    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+      for (t in tracks.drop(from) + tracks.take(from)) runCatching { PauseMaps.forTrack(this@PlaybackService, t) }
+    }
   }
 
   /** The queue for a book, starting where the listener left off (a little before, after time away). */
@@ -350,7 +377,11 @@ class PlaybackService : MediaLibraryService() {
     if (tracks.isEmpty()) return null
     val away = if (book.lastPlayedAt > 0) System.currentTimeMillis() - book.lastPlayedAt else 0
     val back = if (settings.smartRewind) smartRewindMs(away) else RESUME_REWIND_MS
-    val start = (book.positionMs - back).coerceAtLeast(0)
+    val idx = book.trackIndex.coerceIn(0, tracks.size - 1)
+    tracksNow = tracks
+    val target = (book.positionMs - back).coerceAtLeast(0)
+    val start = if (back > 0) PauseMaps.cached(this, tracks[idx].uri)?.let { PauseMaps.sentenceStart(it, target, 4_000) } ?: target else target
+    preparePauses(tracks, idx)
     pausedAt = 0
     loadedBook = book
     player.bookTitle = book.title
@@ -358,7 +389,7 @@ class PlaybackService : MediaLibraryService() {
     player.setPlaybackSpeed(book.speed)
     applyAudio(book)
     val names = partTitles(tracks.map { it.title })
-    return MediaItemsWithStartPosition(tracks.mapIndexed { i, t -> trackItem(book, t, names[i]) }, book.trackIndex.coerceIn(0, tracks.size - 1), start)
+    return MediaItemsWithStartPosition(tracks.mapIndexed { i, t -> trackItem(book, t, names[i]) }, idx, start)
   }
 
   // ---------- sound ----------

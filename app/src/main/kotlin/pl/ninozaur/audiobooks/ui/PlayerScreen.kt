@@ -137,6 +137,9 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
                   app.scope.launch { markNotStarted(app, b) }
                 })
                 DropdownMenuItem(text = { Text(if (b.series != null) "Find more of ${b.series}" else "Find in stores") }, onClick = { shopping = true; moreMenu = false })
+                chapterSearchLabel(b)?.let { label ->
+                  DropdownMenuItem(text = { Text(label) }, onClick = { findChaptersNow(context, b); moreMenu = false })
+                }
               }
             }
           }

@@ -36,6 +36,10 @@ class SleepTimer(
   private val onChange: () -> Unit,
   private val chapterEnd: () -> Long? = { null },
   private val onAsleep: (track: Int, positionMs: Long) -> Unit = { _, _ -> },
+  /** Where the next pause starts in a file, at or after a position (within 20 s); null if unknown. */
+  private val nextPause: (track: Int, fromMs: Long) -> Long? = { _, _ -> null },
+  /** Where the sentence at a position starts, if known. */
+  private val sentenceStart: (track: Int, atMs: Long) -> Long? = { _, _ -> null },
 ) : SensorEventListener {
   var durationMs: Long = 0
     private set
@@ -69,8 +73,12 @@ class SleepTimer(
   private val wakeLock = context.getSystemService(android.os.PowerManager::class.java)
     ?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "audiobooks:sleep-shake")?.apply { setReferenceCounted(false) }
 
+  // The end has been moved to the next pause (done once, as the fade begins).
+  private var endPlanned = false
+
   fun start(durationMs: Long) {
     this.durationMs = durationMs
+    endPlanned = false
     chapterIndex = player.currentMediaItemIndex
     chapterEndMs = chapterEnd() ?: player.duration
     noteInteraction()
@@ -118,13 +126,24 @@ class SleepTimer(
     while (scope.isActive) {
       delay(100)
       val now = SystemClock.elapsedRealtime()
-      val left = if (durationMs == END_OF_CHAPTER) {
+      var left = if (durationMs == END_OF_CHAPTER) {
         // Follows the file: seeking moves the end, and a new file means the chapter is over.
         if (player.isPlaying) timeLeft() else remainingMs ?: 0
       } else {
         (remainingMs ?: 0) - if (player.isPlaying) now - last else 0
       }
       last = now
+      // As the fade is about to begin, the end moves (by up to 20 s) to where the next pause
+      // starts, so the timer never stops in the middle of a sentence.
+      if (!endPlanned && durationMs != END_OF_CHAPTER && left <= fadeMs + 2_000) {
+        endPlanned = true
+        val speed = player.playbackParameters.speed
+        val endAt = player.currentPosition + (left * speed).toLong()
+        nextPause(player.currentMediaItemIndex, endAt)?.let { pauseAt ->
+          val extra = ((pauseAt - endAt) / speed).toLong()
+          if (extra in 0..20_000) left += extra
+        }
+      }
       remainingMs = left
       // A curve, not a line: most of the drop comes at the end, like falling asleep.
       player.volume = if (left < fadeMs) (left.toFloat() / fadeMs).coerceIn(0f, 1f).pow(1.5f) else 1f
@@ -143,7 +162,8 @@ class SleepTimer(
   private fun finish() {
     player.pause()
     player.volume = 1f
-    player.seekTo((player.currentPosition - rewindMs).coerceAtLeast(0))
+    val back = (player.currentPosition - rewindMs).coerceAtLeast(0)
+    player.seekTo(if (rewindMs > 0) sentenceStart(player.currentMediaItemIndex, back) ?: back else back)
     onAsleep(lastTrack, lastPosition)
     remainingMs = null
     stoppedAt = SystemClock.elapsedRealtime()

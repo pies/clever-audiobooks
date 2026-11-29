@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks.ui
 
+import androidx.compose.material.icons.filled.Hearing
 import pl.ninozaur.audiobooks.library.matches
 import pl.ninozaur.audiobooks.library.LibraryFilter
 import androidx.compose.material3.LocalContentColor
@@ -374,6 +375,7 @@ fun BookActions(item: BookProgress, downloading: Map<Long, Float>, onDismiss: ()
         MenuRow(Icons.Default.Image, "Choose cover") { choosingCover = true }
         // For a book in a series, this looks for the series, so the next book is easy to find.
         MenuRow(Icons.Default.ShoppingBag, if (b.series != null) "Find more of ${b.series}" else "Find in stores") { shopping = true }
+        chapterSearchLabel(b)?.let { label -> MenuRow(Icons.Default.Hearing, label) { findChaptersNow(context, b); onDismiss() } }
         if (!b.finished) MenuRow(Icons.Default.DoneAll, "Mark as finished") { app.scope.launch { markFinished(app, b) }; onDismiss() }
         if (b.finished || b.lastPlayedAt > 0) MenuRow(Icons.Default.RestartAlt, "Mark as not started") { app.scope.launch { markNotStarted(app, b) }; onDismiss() }
         if (b.isRemote) {
@@ -455,7 +457,7 @@ fun ScanStatus(atBottomEdge: Boolean = true) {
   val listening by remember { wm.getWorkInfosForUniqueWorkFlow(pl.ninozaur.audiobooks.library.LanguageWorker.NAME) }.collectAsState(initial = emptyList())
   val listen = listening.firstOrNull { it.state == WorkInfo.State.RUNNING }?.progress?.getString(pl.ninozaur.audiobooks.library.LanguageWorker.KEY_STATUS)
   val chapterWork by remember { wm.getWorkInfosForUniqueWorkFlow(pl.ninozaur.audiobooks.library.ChapterWorker.NAME) }.collectAsState(initial = emptyList())
-  val whisperWork by remember { wm.getWorkInfosForUniqueWorkFlow(pl.ninozaur.audiobooks.library.WhisperChapterWorker.NAME) }.collectAsState(initial = emptyList())
+  val whisperWork by remember { wm.getWorkInfosByTagFlow(pl.ninozaur.audiobooks.library.WhisperChapterWorker.TAG) }.collectAsState(initial = emptyList())
   val chapterStatus = (chapterWork + whisperWork).firstOrNull { it.state == WorkInfo.State.RUNNING }?.progress?.getString(pl.ninozaur.audiobooks.library.ChapterWorker.KEY_STATUS)
   val toLookUp by remember { context.app.db.books().observeToLookUp() }.collectAsState(initial = 0)
   val scan = scans.firstOrNull { it.state == WorkInfo.State.RUNNING }

@@ -42,6 +42,16 @@ class App : Application() {
     // Which shares answer now, and by which address; checked again whenever the network changes.
     pl.ninozaur.audiobooks.remote.Shares.servers = { settings.servers }
     pl.ninozaur.audiobooks.remote.Shares.start(this, scope)
+    // Chapters heard before titles were tidied ("Chapter 1. The plague The snow came down…") are
+    // tidied once.
+    if (!settings.chapterTitlesTidied) scope.launch {
+      val dao = db.books()
+      for (c in dao.heardChapters()) {
+        val tidy = pl.ninozaur.audiobooks.library.parseAnnouncement(c.title)?.title ?: continue
+        if (tidy != c.title) dao.setChapterTitle(c.bookId, c.idx, tidy)
+      }
+      settings.chapterTitlesTidied = true
+    }
     // Nothing counts as new before the library has ever been opened.
     if (settings.libraryBrowsedAt == 0L) settings.libraryBrowsedAt = System.currentTimeMillis()
     settings.migrateFolders { uri -> androidx.documentfile.provider.DocumentFile.fromTreeUri(this, android.net.Uri.parse(uri))?.name }
@@ -176,6 +186,10 @@ class Settings(private val prefs: SharedPreferences) {
     set(v) = prefs.edit().putBoolean("shakeToExtend", v).apply()
 
   /** Folded author and series headers in the library. */
+  var chapterTitlesTidied: Boolean
+    get() = prefs.getBoolean("chapterTitlesTidied", false)
+    set(v) = prefs.edit().putBoolean("chapterTitlesTidied", v).apply()
+
   /** The library's filter: the ticked choices (all of them: no filter). */
   var libraryFilter: Set<pl.ninozaur.audiobooks.library.LibraryFilter>
     get() = prefs.getString("libraryFilter", null)?.split(',')

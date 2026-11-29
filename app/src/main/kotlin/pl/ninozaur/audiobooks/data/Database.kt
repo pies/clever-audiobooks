@@ -211,6 +211,12 @@ interface BookDao {
   @Query("SELECT * FROM chapters WHERE bookId = :bookId ORDER BY idx")
   suspend fun chapters(bookId: Long): List<Chapter>
 
+  @Query("SELECT * FROM chapters WHERE source = 'whisper'")
+  suspend fun heardChapters(): List<Chapter>
+
+  @Query("UPDATE chapters SET title = :title WHERE bookId = :bookId AND idx = :idx")
+  suspend fun setChapterTitle(bookId: Long, idx: Int, title: String)
+
   @Query("SELECT * FROM chapters WHERE bookId = :bookId ORDER BY idx")
   fun observeChapters(bookId: Long): Flow<List<Chapter>>
 

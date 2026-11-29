@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.data.Track
 import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -397,20 +398,23 @@ private fun levelsBetween(context: Context, uri: String, headers: Map<String, St
  * decoding (under a second an hour); other files, and ones whose frames show no pauses at all
  * (which a long book doesn't have), are decoded, four parts at once.
  */
-fun findPausesIn(context: Context, uri: String, headers: Map<String, String>?, durationMs: Long): List<Pause> {
+fun findPausesIn(context: Context, uri: String, headers: Map<String, String>?, durationMs: Long, minPauseMs: Long = 1_200): List<Pause> =
+  pausesFromFrames(context, uri, headers, durationMs, minPauseMs) ?: pausesParallel(context, uri, headers, minPauseMs)
+
+/** A file's pauses from its frame headers (MP3, M4B); null when they can't tell (then only decoding can). */
+fun pausesFromFrames(context: Context, uri: String, headers: Map<String, String>?, durationMs: Long, minPauseMs: Long = 1_200): List<Pause>? {
   val fromFrames = runCatching {
     when (uri.substringBefore('?').substringAfterLast('/').substringAfterLast('.').lowercase()) {
-      "mp3" -> openAudio(context, uri, headers)?.use { readMp3Granules(it.buffered(1 shl 16)) }?.let { mp3Pauses(it) }
+      "mp3" -> openAudio(context, uri, headers)?.use { readMp3Granules(it.buffered(1 shl 16)) }?.let { mp3Pauses(it, minPauseMs) }
       "m4b", "m4a", "mp4", "aac" -> {
         val index = context.app.importer.openBytes(uri).use { readAacIndex(it) }
-        index?.let { i -> openAudio(context, uri, headers)?.use { aacPauses(i, it.buffered(1 shl 16)) } }
+        index?.let { i -> openAudio(context, uri, headers)?.use { aacPauses(i, it.buffered(1 shl 16), minPauseMs) } }
       }
       else -> null
     }
   }.onFailure { Log.w("Pauses", "Can't read frames of $uri", it) }.getOrNull()
   // A long file whose frames show no pause at all is more likely one they don't describe well.
-  if (fromFrames != null && (fromFrames.isNotEmpty() || durationMs < 10 * 60_000L)) return fromFrames
-  return pausesParallel(context, uri, headers)
+  return fromFrames?.takeIf { it.any { p -> p.lengthMs >= 1_200 } || durationMs < 10 * 60_000L }
 }
 
 /** A file's bytes from the phone, a phone folder or a share (http://, with its login). */
@@ -492,68 +496,21 @@ fun spokenChapterTitle(text: String): String? {
  * after each long pause, 6 seconds go to Whisper; "Chapter 12" and the like become chapters.
  */
 class WhisperChapterWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+  private val app = context.app
+  private val dao = app.db.books()
+  private val spoken = SpokenLanguage(context)
+  private var handle = 0L
+
   override suspend fun doWork(): Result {
-    val app = applicationContext.app
-    if (!app.settings.whisperChapters) return Result.success()
-    val dao = app.db.books()
-    val spoken = SpokenLanguage(applicationContext)
-    var handle = 0L
-    var done = 0
+    // One book the user asked for (from its menu), or the next book that hasn't been listened to.
+    val only = inputData.getLong(KEY_BOOK, -1).takeIf { it >= 0 }
+    if (only == null && !app.settings.whisperChapters) return Result.success()
     try {
-      while (true) {
-        val book = dao.nextForWhisper(20 * 60_000L) ?: break
-        done++
-        if (handle == 0L) handle = Whisper.load(spoken.model().path).takeIf { it != 0L } ?: return Result.failure()
-        val lang = book.language?.takeIf { it == "pl" || it == "en" } ?: "auto"
-        val tracks = dao.tracks(book.id)
-        // Saved after each file, so an interruption (unplugging, an update) carries on from there.
-        val progress = WhisperProgress.load(applicationContext, book.id)
-        for (t in tracks.filter { it.idx >= progress.next }) {
-          val part = if (tracks.size > 1) " · part ${t.idx + 1} of ${tracks.size}" else ""
-          setProgress(workDataOf(LanguageWorker.KEY_STATUS to "Listening for chapters: ${book.title}$part"))
-          if (t.durationMs >= 20 * 60_000L) {
-            val src = pl.ninozaur.audiobooks.remote.streamUrl(t.playUri)
-            val headers = app.settings.authFor(src)?.let { mapOf("Authorization" to it) }
-            // The pauses to listen after are found once (decoding the whole file) and saved; then
-            // each one is saved as it's done, so nothing is decoded or listened to twice.
-            val candidates = progress.candidates
-              ?: chapterCandidates(findPausesIn(applicationContext, src, headers, t.durationMs), t.durationMs, progress.learned).also {
-                progress.candidates = it
-                progress.save(applicationContext, book.id)
-              }
-            while (progress.checked < candidates.size) {
-              val pause = candidates[progress.checked]
-              val at = pause.endMs
-              val text = spoken.decode(src, (at - 300) * 1000, headers, seconds = 6)
-                ?.let { pcm -> Whisper.transcribe(handle, pcm, lang, 4)?.let { String(it, Charsets.UTF_8) } }
-              text?.let(::spokenChapterTitle)?.let {
-                progress.found[t.idx] = progress.found[t.idx].orEmpty() + FileChapter(at, it)
-                progress.learned += pause.lengthMs  // what a chapter break sounds like in this book
-              }
-              progress.checked++
-              progress.save(applicationContext, book.id)
-            }
-            progress.heardMs += t.durationMs
-          }
-          progress.found.putIfAbsent(t.idx, emptyList())
-          progress.next = t.idx + 1
-          progress.candidates = null
-          progress.checked = 0
-          progress.save(applicationContext, book.id)
-          // Nothing announced in the first hour and a half: this book doesn't say its chapters.
-          if (progress.found.values.all { it.isEmpty() } && progress.heardMs >= 90 * 60_000L) {
-            Log.i("WhisperChapters", "${book.title}: no spoken chapters in the first 90 minutes; stopping")
-            break
-          }
-        }
-        val perTrack = tracks.map { progress.found[it.idx].orEmpty() }
-        val chapters = bookChapters(perTrack.map { list -> if (list.isEmpty()) list else listOf(FileChapter(0, "Beginning")) + list })
-          .filter { it.third.isNotEmpty() || it.second == 0L }
-          .mapIndexed { i, (track, start, title) -> pl.ninozaur.audiobooks.data.Chapter(book.id, i, track, start, title.ifBlank { "Chapter ${i + 1}" }, "whisper") }
-        if (chapters.count { it.startMs > 0 } >= 2) dao.replaceChapters(book.id, chapters)
-        Log.i("WhisperChapters", "${book.title}: ${chapters.size} chapters")
-        dao.setWhisperChecked(book.id)
-        WhisperProgress.clear(applicationContext, book.id)
+      if (only != null) {
+        dao.book(only)?.let { listen(it) }
+        start(applicationContext)  // the background search carries on afterwards
+      } else {
+        while (true) listen(dao.nextForWhisper(20 * 60_000L) ?: break)
       }
     } catch (e: IOException) {
       return Result.retry()
@@ -563,15 +520,139 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
     return Result.success()
   }
 
+  private suspend fun hear(src: String, headers: Map<String, String>?, atMs: Long, lang: String): Announcement? {
+    if (handle == 0L) handle = Whisper.load(spoken.model().path).takeIf { it != 0L } ?: throw IOException("Whisper didn't load")
+    val pcm = spoken.decode(src, (atMs - 300) * 1000, headers, seconds = 6) ?: return null
+    return Whisper.transcribe(handle, pcm, lang, 4)?.let { String(it, Charsets.UTF_8) }?.let(::parseAnnouncement)
+  }
+
+  private suspend fun status(text: String) = setProgress(workDataOf(LanguageWorker.KEY_STATUS to text))
+
+  /** Listens for a book's chapter announcements, saving how far it got as it goes. */
+  private suspend fun listen(book: pl.ninozaur.audiobooks.data.Book) {
+    val lang = book.language?.takeIf { it == "pl" || it == "en" } ?: "auto"
+    val tracks = dao.tracks(book.id)
+    // Saved after each file and each pause, so an interruption (unplugging, an update) carries on.
+    val progress = WhisperProgress.load(applicationContext, book.id)
+    for (t in tracks.filter { it.idx >= progress.next }) {
+      val part = if (tracks.size > 1) " · part ${t.idx + 1} of ${tracks.size}" else ""
+      status("Listening for chapters: ${book.title}$part")
+      if (t.durationMs >= 20 * 60_000L) {
+        val src = pl.ninozaur.audiobooks.remote.streamUrl(t.playUri)
+        val headers = app.settings.authFor(src)?.let { mapOf("Authorization" to it) }
+        // The pauses are found once (down to the short ones between sentences, kept for playback)
+        // and the ones to listen after saved; then each one is saved as it's done.
+        val candidates = progress.candidates ?: run {
+          val pauses = findPausesIn(applicationContext, src, headers, t.durationMs, PauseMaps.SENTENCE_MS)
+          PauseMaps.save(applicationContext, t.uri, pauses)
+          chapterCandidates(pauses, t.durationMs, progress.learned).also {
+            progress.candidates = it
+            progress.save(applicationContext, book.id)
+          }
+        }
+        while (progress.checked < candidates.size) {
+          val pause = candidates[progress.checked]
+          hear(src, headers, pause.endMs, lang)?.let {
+            progress.found[t.idx] = progress.found[t.idx].orEmpty() + FileChapter(pause.endMs, it.title)
+            progress.learned += pause.lengthMs  // what a chapter break sounds like in this book
+          }
+          progress.checked++
+          progress.save(applicationContext, book.id)
+        }
+        progress.heardMs += t.durationMs
+      }
+      progress.found.putIfAbsent(t.idx, emptyList())
+      progress.next = t.idx + 1
+      progress.candidates = null
+      progress.checked = 0
+      progress.save(applicationContext, book.id)
+      // Nothing announced in the first hour and a half: this book doesn't say its chapters.
+      if (progress.found.values.all { it.isEmpty() } && progress.heardMs >= 90 * 60_000L) {
+        Log.i("WhisperChapters", "${book.title}: no spoken chapters in the first 90 minutes; stopping")
+        break
+      }
+    }
+    fillGaps(book, tracks, progress, lang)
+    // Tidied: "Rozdział trzeci. Bob." → "Rozdział 3. Bob" (and titles saved by earlier versions too).
+    val perTrack = tracks.map { t -> progress.found[t.idx].orEmpty().sortedBy { it.startMs }.map { it.copy(title = parseAnnouncement(it.title)?.title ?: it.title) } }
+    val chapters = bookChapters(perTrack.map { list -> if (list.isEmpty()) list else listOf(FileChapter(0, "Beginning")) + list })
+      .filter { it.third.isNotEmpty() || it.second == 0L }
+      .mapIndexed { i, (track, start, title) -> pl.ninozaur.audiobooks.data.Chapter(book.id, i, track, start, title.ifBlank { "Chapter ${i + 1}" }, "whisper") }
+    if (chapters.count { it.startMs > 0 } >= 2) dao.replaceChapters(book.id, chapters)
+    Log.i("WhisperChapters", "${book.title}: ${chapters.size} chapters")
+    dao.setWhisperChecked(book.id)
+    WhisperProgress.clear(applicationContext, book.id)
+  }
+
+  /**
+   * Chapters 1, 2, 4, 5 found: 3 was missed. Between its neighbours, shorter pauses (1.2 s and up)
+   * are listened to as well, those nearest the book's chapter-break length first, about four per
+   * missing chapter. Gaps of up to five chapters; numbering that jumps further is likely misheard.
+   */
+  private suspend fun fillGaps(book: pl.ninozaur.audiobooks.data.Book, tracks: List<Track>, progress: WhisperProgress, lang: String) {
+    if (progress.gapsDone) return
+    data class Found(val track: Int, val ms: Long, val a: Announcement)
+    val numbered = tracks.flatMap { t ->
+      progress.found[t.idx].orEmpty().mapNotNull { f -> parseAnnouncement(f.title)?.takeIf { it.number != null }?.let { Found(t.idx, f.startMs, it) } }
+    }.sortedWith(compareBy({ it.track }, { it.ms }))
+    val typical = progress.learned.sorted().getOrNull(progress.learned.size / 2)
+    for ((x, y) in numbered.zipWithNext()) {
+      if (x.a.word != y.a.word) continue
+      val missing = ((x.a.number!! + 1) until y.a.number!!).toMutableSet()
+      if (missing.isEmpty() || missing.size > 5) continue
+      status("Listening for chapters: ${book.title} · looking for ${x.a.word.lowercase()} ${missing.joinToString()}")
+      var budget = missing.size * 4
+      for (t in tracks.filter { it.idx in x.track..y.track && it.durationMs >= 20 * 60_000L }) {
+        if (missing.isEmpty() || budget <= 0) break
+        val from = if (t.idx == x.track) x.ms + 15_000 else 0
+        val to = if (t.idx == y.track) y.ms - 15_000 else t.durationMs
+        val src = pl.ninozaur.audiobooks.remote.streamUrl(t.playUri)
+        val headers = app.settings.authFor(src)?.let { mapOf("Authorization" to it) }
+        val pauses = PauseMaps.cached(applicationContext, t.uri)
+          ?: findPausesIn(applicationContext, src, headers, t.durationMs, PauseMaps.SENTENCE_MS).also { PauseMaps.save(applicationContext, t.uri, it) }
+        val near = pauses.filter { it.endMs in from..to && it.lengthMs >= 1_200 }
+          .sortedBy { p -> typical?.let { kotlin.math.abs(p.lengthMs - it) } ?: -p.lengthMs }
+        for (p in near) {
+          if (missing.isEmpty() || budget-- <= 0) break
+          val a = hear(src, headers, p.endMs, lang) ?: continue
+          if (a.word == x.a.word && a.number in missing) {
+            progress.found[t.idx] = progress.found[t.idx].orEmpty() + FileChapter(p.endMs, a.title)
+            missing -= a.number!!
+            Log.i("WhisperChapters", "${book.title}: found the missing ${a.title}")
+          }
+        }
+      }
+    }
+    progress.gapsDone = true
+    progress.save(applicationContext, book.id)
+  }
+
   companion object {
     const val NAME = "whisper-chapters"
+    const val TAG = "whisper-chapters"
+    const val KEY_BOOK = "book"
 
+    /**
+     * The background search. Finding pauses costs about a second per hour of audio now, so it no
+     * longer waits for the charger: only for WiFi (files on a share) and a battery that isn't low.
+     */
     fun start(context: Context) {
       WorkManager.getInstance(context).enqueueUniqueWork(
         NAME, ExistingWorkPolicy.KEEP,
         OneTimeWorkRequestBuilder<WhisperChapterWorker>()
-          .setConstraints(Constraints.Builder().setRequiresCharging(true).setRequiresBatteryNotLow(true).setRequiredNetworkType(NetworkType.UNMETERED).build())
+          .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).setRequiredNetworkType(NetworkType.UNMETERED).build())
+          .addTag(TAG)
           .build(),
+      )
+    }
+
+    /** One book, now (the user asked). The background search pauses meanwhile and carries on after. */
+    fun startFor(context: Context, bookId: Long) {
+      val wm = WorkManager.getInstance(context)
+      wm.cancelUniqueWork(NAME)
+      wm.enqueueUniqueWork(
+        "$NAME-book", ExistingWorkPolicy.REPLACE,
+        OneTimeWorkRequestBuilder<WhisperChapterWorker>().setInputData(workDataOf(KEY_BOOK to bookId)).addTag(TAG).build(),
       )
     }
   }
@@ -590,6 +671,8 @@ class WhisperProgress(
   var checked: Int = 0,
   /** Lengths of the pauses before announcements heard so far. */
   val learned: MutableList<Long> = mutableListOf(),
+  /** Missing chapter numbers have been looked for. */
+  var gapsDone: Boolean = false,
 ) {
   fun save(context: Context, bookId: Long) {
     val f = org.json.JSONObject()
@@ -597,7 +680,7 @@ class WhisperProgress(
       f.put(track.toString(), org.json.JSONArray().apply { list.forEach { put(org.json.JSONArray().put(it.startMs).put(it.title)) } })
     }
     val o = org.json.JSONObject().put("next", next).put("heard", heardMs).put("found", f).put("checked", checked)
-      .put("learned", org.json.JSONArray().apply { learned.forEach { put(it) } })
+      .put("learned", org.json.JSONArray().apply { learned.forEach { put(it) } }).put("gapsDone", gapsDone)
     candidates?.let { c -> o.put("pauses", org.json.JSONArray().apply { c.forEach { put(org.json.JSONArray().put(it.endMs).put(it.lengthMs)) } }) }
     prefs(context).edit().putString(bookId.toString(), o.toString()).apply()
   }
@@ -621,6 +704,7 @@ class WhisperProgress(
             ?: o.optJSONArray("candidates")?.let { a -> (0 until a.length()).map { Pause(a.getLong(it), 2_000) } },
           o.optInt("checked", 0),
           o.optJSONArray("learned")?.let { a -> MutableList(a.length()) { a.getLong(it) } } ?: mutableListOf(),
+          o.optBoolean("gapsDone", false),
         )
       }.getOrDefault(WhisperProgress())
     }
