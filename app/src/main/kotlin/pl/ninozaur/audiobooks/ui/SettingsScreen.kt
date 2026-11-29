@@ -116,8 +116,8 @@ fun SettingsScreen(
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text("Settings") },
-        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+        title = { Text(stringResource(R.string.settings)) },
+        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
       )
     },
   ) { padding ->
@@ -140,10 +140,10 @@ fun SettingsScreen(
       }
 
       Section(stringResource(R.string.settings_library))
-      LinkRow(Icons.Default.FolderOpen, "Folders and shares", "Where books come from", onSources)
-      LinkRow(Icons.Default.FolderZip, "Add a book from a zip", "As bought from web stores", onImportZip)
-      LinkRow(Icons.Default.BarChart, "Statistics", "Listening time, streaks, finished books", onStats)
-      LinkRow(Icons.Default.VisibilityOff, "Hidden books", "Books you hid, to show again", onHidden)
+      LinkRow(Icons.Default.FolderOpen, stringResource(R.string.settings_sources), stringResource(R.string.settings_sources_sub), onSources)
+      LinkRow(Icons.Default.FolderZip, stringResource(R.string.settings_zip), stringResource(R.string.settings_zip_sub), onImportZip)
+      LinkRow(Icons.Default.BarChart, stringResource(R.string.statistics), stringResource(R.string.settings_stats_sub), onStats)
+      LinkRow(Icons.Default.VisibilityOff, stringResource(R.string.hidden_books), stringResource(R.string.settings_hidden_sub), onHidden)
       // Places, stars, statistics and settings as a file: for a new phone, or the Play Store edition.
       val scope = androidx.compose.runtime.rememberCoroutineScope()
       val exportTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
@@ -153,38 +153,38 @@ fun SettingsScreen(
             val json = pl.ninozaur.audiobooks.library.Backup.export(context)
             withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) } }
           }
-          Toast.makeText(context, if (result.isSuccess) "Saved" else "Couldn't save: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+          Toast.makeText(context, if (result.isSuccess) context.getString(R.string.saved) else context.getString(R.string.could_not_save, result.exceptionOrNull()?.message ?: ""), Toast.LENGTH_LONG).show()
         }
       }
       val importFrom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         scope.launch {
           val result = runCatching {
-            val json = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } } ?: error("Can't read it")
+            val json = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } } ?: error(context.getString(R.string.cannot_read))
             pl.ninozaur.audiobooks.library.Backup.import(context, json)
           }
           val msg = result.fold(
-            { r -> "Imported: ${r.updated} books updated" + if (r.waiting > 0) "; ${r.waiting} more once their folders are scanned" else "" },
-            { "Couldn't import: ${it.message}" },
+            { r -> context.resources.getQuantityString(R.plurals.imported_updated, r.updated, r.updated) + if (r.waiting > 0) context.resources.getQuantityString(R.plurals.imported_waiting, r.waiting, r.waiting) else "" },
+            { context.getString(R.string.could_not_import, it.message ?: "") },
           )
           Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
         }
       }
-      LinkRow(Icons.Default.Upload, "Export your places and settings", "Where you are in each book, stars, statistics, settings") {
+      LinkRow(Icons.Default.Upload, stringResource(R.string.export), stringResource(R.string.export_sub)) {
         exportTo.launch("clever-audiobooks-${java.time.LocalDate.now()}.json")
       }
-      LinkRow(Icons.Default.Download, "Import a backup", "From another phone or the other edition of the app") {
+      LinkRow(Icons.Default.Download, stringResource(R.string.import), stringResource(R.string.import_sub)) {
         importFrom.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
       }
 
-      Section("Playback")
-      ChipRow("Skip back", listOf(10_000L, 15_000L, 30_000L, 60_000L), skipBack, ::seconds) { skipBack = it; s.skipBackMs = it }
-      ChipRow("Skip forward", listOf(10_000L, 15_000L, 30_000L, 60_000L), skipForward, ::seconds) { skipForward = it; s.skipForwardMs = it }
-      SwitchRow("Smart rewind", "Step back a little after a short pause, more after a long one", smartRewind) { smartRewind = it; s.smartRewind = it }
+      Section(stringResource(R.string.settings_playback))
+      ChipRow(stringResource(R.string.skip_back), listOf(10_000L, 15_000L, 30_000L, 60_000L), skipBack, ::seconds) { skipBack = it; s.skipBackMs = it }
+      ChipRow(stringResource(R.string.skip_forward), listOf(10_000L, 15_000L, 30_000L, 60_000L), skipForward, ::seconds) { skipForward = it; s.skipForwardMs = it }
+      SwitchRow(stringResource(R.string.smart_rewind), stringResource(R.string.smart_rewind_sub), smartRewind) { smartRewind = it; s.smartRewind = it }
 
-      Section("Library sound profile", Modifier.marks("sound"))
+      Section(stringResource(R.string.sound_library_profile), Modifier.marks("sound"))
       Text(
-        "For all books, unless a book has its own profile (the Sound button on the player). Turning an option on for one book uses the level set here.",
+        stringResource(R.string.sound_settings_about),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp),
@@ -199,56 +199,56 @@ fun SettingsScreen(
         }
       }
 
-      Section("Sleep timer", Modifier.marks("sleep"))
-      ChipRow("Fade out over the last", listOf(0L, 10_000L, 30_000L, 60_000L, 120_000L), fade, ::seconds) { fade = it; s.sleepFadeMs = it }
-      ChipRow("Then step back", listOf(0L, 10_000L, 30_000L, 60_000L), rewind, ::seconds) { rewind = it; s.sleepRewindMs = it }
-      SwitchRow("Shake to start over", "Also up to a minute after it stopped", shake) { shake = it; s.shakeToExtend = it }
-      SwitchRow("At night, start it by itself", "Whenever playback starts between ${clock(nightFrom)} and ${clock(nightTo)}", night) { night = it; s.nightTimer = it }
+      Section(stringResource(R.string.sleep_timer), Modifier.marks("sleep"))
+      ChipRow(stringResource(R.string.fade_over), listOf(0L, 10_000L, 30_000L, 60_000L, 120_000L), fade, ::seconds) { fade = it; s.sleepFadeMs = it }
+      ChipRow(stringResource(R.string.then_step_back), listOf(0L, 10_000L, 30_000L, 60_000L), rewind, ::seconds) { rewind = it; s.sleepRewindMs = it }
+      SwitchRow(stringResource(R.string.shake), stringResource(R.string.shake_sub), shake) { shake = it; s.shakeToExtend = it }
+      SwitchRow(stringResource(R.string.night_timer), stringResource(R.string.night_timer_sub, clock(nightFrom), clock(nightTo)), night) { night = it; s.nightTimer = it }
       if (night) {
         Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-          Text("From", style = MaterialTheme.typography.bodyMedium)
+          Text(stringResource(R.string.from), style = MaterialTheme.typography.bodyMedium)
           TextButton(onClick = {
             TimePickerDialog(context, { _, h, m -> nightFrom = h * 60 + m; s.nightFrom = nightFrom }, nightFrom / 60, nightFrom % 60, true).show()
           }) { Text(clock(nightFrom)) }
           Spacer(Modifier.width(8.dp))
-          Text("to", style = MaterialTheme.typography.bodyMedium)
+          Text(stringResource(R.string.to), style = MaterialTheme.typography.bodyMedium)
           TextButton(onClick = {
             TimePickerDialog(context, { _, h, m -> nightTo = h * 60 + m; s.nightTo = nightTo }, nightTo / 60, nightTo % 60, true).show()
           }) { Text(clock(nightTo)) }
         }
       }
 
-      Section("Downloads")
+      Section(stringResource(R.string.settings_downloads))
       Column(Modifier.padding(16.dp, 6.dp)) {
-        Text("When a book plays from a shared folder", style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(R.string.from_share_title), style = MaterialTheme.typography.bodyLarge)
         Text(
-          "Downloaded books keep playing after you leave the WiFi",
+          stringResource(R.string.from_share_about),
           style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          listOf("book" to "Download the whole book", "hour" to "Download the next hour", "stream" to "Just stream it").forEach { (v, label) ->
+          listOf("book" to stringResource(R.string.from_share_book), "hour" to stringResource(R.string.from_share_hour), "stream" to stringResource(R.string.from_share_stream)).forEach { (v, label) ->
             FilterChip(selected = fromShare == v, onClick = { fromShare = v; s.fromShare = v }, label = { Text(label) })
           }
         }
       }
-      SwitchRow("Download the bedside table", "Books from the computer, on WiFi while charging", autoDownload) {
+      SwitchRow(stringResource(R.string.auto_download), stringResource(R.string.auto_download_sub), autoDownload) {
         autoDownload = it; s.autoDownload = it
         if (it) pl.ninozaur.audiobooks.library.AutoDownloadWorker.start(context)
       }
-      SwitchRow("Remove finished downloads", "A week after a book is finished", removeFinished) { removeFinished = it; s.removeFinishedDownloads = it }
+      SwitchRow(stringResource(R.string.remove_finished), stringResource(R.string.remove_finished_sub), removeFinished) { removeFinished = it; s.removeFinishedDownloads = it }
       val used = remember { app.importer.booksDir.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
       val free = remember { runCatching { StatFs(app.importer.booksDir.path).availableBytes }.getOrDefault(0L) }
       Text(
-        "Downloads take ${Formatter.formatShortFileSize(context, used)}; ${Formatter.formatShortFileSize(context, free)} free.",
+        stringResource(R.string.downloads_space, Formatter.formatShortFileSize(context, used), Formatter.formatShortFileSize(context, free)),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
       )
 
-      Section("Smart features")
-      SwitchRow("Hear each book's language", "Listen to books whose language tags and lookups can't tell", language) { language = it; s.languageDetection = it }
-      SwitchRow("Find spoken chapters", "Listen for “Chapter 12” in long books without chapters, while charging", whisperChapters) {
+      Section(stringResource(R.string.settings_smart))
+      SwitchRow(stringResource(R.string.detect_language), stringResource(R.string.detect_language_sub), language) { language = it; s.languageDetection = it }
+      SwitchRow(stringResource(R.string.spoken_chapters), stringResource(R.string.spoken_chapters_sub), whisperChapters) {
         whisperChapters = it; s.whisperChapters = it
         if (it) pl.ninozaur.audiobooks.library.WhisperChapterWorker.start(context)
       }
@@ -256,7 +256,8 @@ fun SettingsScreen(
   }
 }
 
-private fun seconds(ms: Long) = if (ms == 0L) "Off" else if (ms < 60_000) "${ms / 1000} s" else "${ms / 60_000} min"
+@Composable
+private fun seconds(ms: Long) = if (ms == 0L) stringResource(R.string.off) else if (ms < 60_000) stringResource(R.string.seconds_short, (ms / 1000).toInt()) else stringResource(R.string.minutes_short, (ms / 60_000).toInt())
 
 private fun clock(minutes: Int) = "%d:%02d".format(minutes / 60, minutes % 60)
 
@@ -293,7 +294,7 @@ private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChang
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ChipRow(title: String, values: List<Long>, selected: Long, label: (Long) -> String, onPick: (Long) -> Unit) {
+private fun ChipRow(title: String, values: List<Long>, selected: Long, label: @Composable (Long) -> String, onPick: (Long) -> Unit) {
   Column(Modifier.padding(16.dp, 6.dp)) {
     Text(title, style = MaterialTheme.typography.bodyLarge)
     Spacer(Modifier.height(4.dp))
