@@ -261,6 +261,13 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
         }
       }
 
+      // Playback failed (a share out of reach): why, until it plays again.
+      ui.error?.let { message ->
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)) {
+          Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.padding(12.dp))
+        }
+      }
+
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         IconButton(onClick = { controller?.seekToPrevious() }, enabled = parts.size > 1) { Icon(Icons.Default.SkipPrevious, "Previous chapter") }
         IconButton(onClick = { controller?.seekBack() }, modifier = Modifier.size(56.dp)) {

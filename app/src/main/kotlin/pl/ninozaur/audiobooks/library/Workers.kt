@@ -202,8 +202,12 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
       book = book.copy(localDir = dir.path)
       db.upsertBook(book)
     }
+    // From the file playing now on (then the ones before it), up to [KEY_UNTIL] when only the next
+    // part of the book is wanted.
+    val from = inputData.getInt(KEY_FROM, 0)
+    val until = inputData.getInt(KEY_UNTIL, Int.MAX_VALUE)
     return try {
-      val tracks = db.tracks(bookId)
+      val tracks = db.tracks(bookId).filter { it.idx <= until }.sortedWith(compareBy({ it.idx < from }, { it.idx }))
       val total = tracks.sumOf { it.size }
       var done = tracks.filter { it.localUri != null }.sumOf { it.size }
       setForeground(applicationContext.progressNotification(nid, book.title, "Starting…"))
@@ -219,7 +223,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         // Saved per file, so playback switches to the local copy as soon as each one is there.
         db.upsertTracks(listOf(t.copy(localUri = Uri.fromFile(out).toString())))
       }
-      applicationContext.notifyDone(nid, "Downloaded ${book.title}")
+      applicationContext.notifyDone(nid, if (until == Int.MAX_VALUE) "Downloaded ${book.title}" else "Downloaded the next part of ${book.title}")
       Result.success()
     } catch (e: IOException) {
       Log.w("Download", "Download of ${book.title} failed", e)
@@ -233,11 +237,17 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
     const val KEY_BOOK = "book"
     const val KEY_DONE = "done"
     const val KEY_TOTAL = "total"
+    const val KEY_FROM = "from"
+    const val KEY_UNTIL = "until"
 
-    fun enqueue(context: Context, bookId: Long) {
+    /**
+     * Downloads a book, starting with file [from]; only up to file [until] when given. [unmetered]
+     * waits for WiFi (a whole book shouldn't go over mobile data unasked).
+     */
+    fun enqueue(context: Context, bookId: Long, from: Int = 0, until: Int = Int.MAX_VALUE, unmetered: Boolean = false) {
       val req = OneTimeWorkRequestBuilder<DownloadWorker>()
-        .setInputData(workDataOf(KEY_BOOK to bookId))
-        .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+        .setInputData(workDataOf(KEY_BOOK to bookId, KEY_FROM to from, KEY_UNTIL to until))
+        .setConstraints(Constraints.Builder().setRequiredNetworkType(if (unmetered) NetworkType.UNMETERED else NetworkType.CONNECTED).build())
         .addTag(TAG)
         .addTag("book:$bookId")
         .build()

@@ -79,7 +79,10 @@ fun HomeScreen(
   var dismissed by remember { mutableStateOf(app.settings.dismissedNext) }
 
   val all = books.orEmpty()
-  val table = all.filter { it.book.starred }
+  // Books that can play now first; ones on a share out of reach after them.
+  val reach by pl.ninozaur.audiobooks.remote.Shares.reachable.collectAsState()
+  val onPhone by app.fullyLocal.collectAsState()
+  val table = remember(all, reach, onPhone) { all.filter { it.book.starred }.sortedBy { !app.playableNow(it.book) } }
     .sortedWith(compareByDescending<BookProgress> { it.book.lastPlayedAt }.thenBy(naturalOrder) { it.book.title })
   val new = all.count { it.book.addedAt > newSince }
 

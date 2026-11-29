@@ -1,5 +1,11 @@
 package pl.ninozaur.audiobooks.ui
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.collectAsState
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -69,6 +75,8 @@ fun SourcesScreen(onBack: () -> Unit, onAddShare: () -> Unit) {
   val scope = rememberCoroutineScope()
   var sources by remember { mutableStateOf(settings.sources) }
   var libraryFolder by remember { mutableStateOf(settings.libraryFolder) }
+  var editing by remember { mutableStateOf<pl.ninozaur.audiobooks.remote.Server?>(null) }
+  val reach by pl.ninozaur.audiobooks.remote.Shares.reachable.collectAsState()
   val addFolder = rememberFolderPicker {
     sources = settings.sources
     libraryFolder = settings.libraryFolder
@@ -110,14 +118,30 @@ fun SourcesScreen(onBack: () -> Unit, onAddShare: () -> Unit) {
             headlineContent = { Text(s.name) },
             supportingContent = {
               if (lost) Text("Needs access again (after a restore): tap to allow", color = MaterialTheme.colorScheme.error)
-              else Text(
-                if (s.isRemote) s.uri
-                else if (s.uri == libraryFolder) "Phone folder · zips are unpacked here"
-                else "Phone folder"
-              )
+              else if (s.isRemote) {
+                val server = settings.serverFor(s.uri)
+                val up = remember(reach, server) { server?.let { pl.ninozaur.audiobooks.remote.Shares.isReachable(it) } ?: true }
+                val viaAway = server != null && server.altUrl.isNotBlank() && reach[server.baseUrl] == false && reach[server.altUrl] == true
+                Column {
+                  Text(s.uri)
+                  Text(
+                    when {
+                      !up -> "Out of reach now" + if (server?.altUrl.isNullOrBlank()) " · tap to add an address for away from home" else ""
+                      viaAway -> "Reached at its address for away from home"
+                      else -> "Reachable" + if (server?.altUrl.isNullOrBlank()) " · tap to add an address for away from home" else ""
+                    },
+                    color = if (up) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+                  )
+                }
+              } else Text(if (s.uri == libraryFolder) "Phone folder · zips are unpacked here" else "Phone folder")
             },
-            // Choosing the same folder again gives access back; its books keep their places.
-            modifier = if (lost) Modifier.clickable { addFolder() } else Modifier,
+            // Choosing the same folder again gives access back; its books keep their places. A
+            // shared folder: its share's address for away from home.
+            modifier = when {
+              lost -> Modifier.clickable { addFolder() }
+              s.isRemote -> Modifier.clickable { editing = settings.serverFor(s.uri) }
+              else -> Modifier
+            },
             leadingContent = {
               if (s.isRemote) Icon(Icons.Default.Computer, null)
               else RadioButton(selected = s.uri == libraryFolder, onClick = {
@@ -141,4 +165,42 @@ fun SourcesScreen(onBack: () -> Unit, onAddShare: () -> Unit) {
       }
     }
   }
+  editing?.let { server ->
+    AwayAddressDialog(server, onDismiss = { editing = null }) { alt ->
+      settings.saveServer(server.copy(altUrl = alt))
+      editing = null
+      pl.ninozaur.audiobooks.remote.Shares.recheck()
+    }
+  }
+}
+
+/**
+ * A share's address for away from home: where the same computer answers over a VPN (NetBird,
+ * Tailscale, WireGuard). Used whenever its home address doesn't answer; the library keeps the home
+ * addresses, and scanning for new books happens at home.
+ */
+@Composable
+private fun AwayAddressDialog(server: pl.ninozaur.audiobooks.remote.Server, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+  var text by remember { mutableStateOf(server.altUrl) }
+  val address = if (server.isSmb) pl.ninozaur.audiobooks.remote.SmbPath.fromInput(text) ?: text.trim() else text.trim()
+  val ok = address.isEmpty() || (if (server.isSmb) address.startsWith("smb://") else address.startsWith("http"))
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("${server.name} away from home") },
+    text = {
+      Column {
+        Text(
+          "At home it's ${server.baseUrl}. If the computer can be reached over a VPN when you're out, give that address and books on it play anywhere.",
+          style = MaterialTheme.typography.bodyMedium,
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+          text, { text = it }, label = { Text("Address away from home") }, singleLine = true,
+          supportingText = { Text(if (server.isSmb) "e.g. smb://100.64.0.5/" else "e.g. http://100.64.0.5:8765/") },
+        )
+      }
+    },
+    confirmButton = { TextButton(enabled = ok, onClick = { onSave(address) }) { Text("Save") } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+  )
 }

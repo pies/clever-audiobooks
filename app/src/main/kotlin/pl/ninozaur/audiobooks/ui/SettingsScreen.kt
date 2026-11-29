@@ -89,6 +89,7 @@ fun SettingsScreen(
   var nightTo by remember { mutableIntStateOf(s.nightTo) }
   var autoDownload by remember { mutableStateOf(s.autoDownload) }
   var removeFinished by remember { mutableStateOf(s.removeFinishedDownloads) }
+  var fromShare by remember { mutableStateOf(s.fromShare) }
   var language by remember { mutableStateOf(s.languageDetection) }
   var whisperChapters by remember { mutableStateOf(s.whisperChapters) }
   val app = context.app
@@ -159,6 +160,19 @@ fun SettingsScreen(
       }
 
       Section("Downloads")
+      Column(Modifier.padding(16.dp, 6.dp)) {
+        Text("When a book plays from a shared folder", style = MaterialTheme.typography.bodyLarge)
+        Text(
+          "Downloaded books keep playing after you leave the WiFi",
+          style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          listOf("book" to "Download the whole book", "hour" to "Download the next hour", "stream" to "Just stream it").forEach { (v, label) ->
+            FilterChip(selected = fromShare == v, onClick = { fromShare = v; s.fromShare = v }, label = { Text(label) })
+          }
+        }
+      }
       SwitchRow("Download the bedside table", "Books from the computer, on WiFi while charging", autoDownload) {
         autoDownload = it; s.autoDownload = it
         if (it) pl.ninozaur.audiobooks.library.AutoDownloadWorker.start(context)

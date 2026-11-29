@@ -160,6 +160,13 @@ interface BookDao {
   @Query("SELECT * FROM books WHERE id = :id")
   suspend fun book(id: Long): Book?
 
+  /** Books every file of which is on the phone, so they play without the network. */
+  @Query("SELECT bookId FROM tracks GROUP BY bookId HAVING SUM(localUri IS NULL) = 0")
+  fun observeFullyLocal(): Flow<List<Long>>
+
+  @Query("SELECT bookId FROM tracks GROUP BY bookId HAVING SUM(localUri IS NULL) = 0")
+  suspend fun fullyLocal(): List<Long>
+
   @Query("SELECT * FROM books WHERE id = :id")
   fun observeBook(id: Long): Flow<Book?>
 

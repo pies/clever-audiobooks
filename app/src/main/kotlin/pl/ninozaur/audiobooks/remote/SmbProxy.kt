@@ -137,8 +137,14 @@ object SmbProxy {
   }
 }
 
-/** An address that can be opened over HTTP: smb:// files go through [SmbProxy], others stay as they are. */
-fun streamUrl(uri: String): String = if (uri.startsWith("smb://")) SmbProxy.url(uri) else uri
+/**
+ * An address that can be opened over HTTP now: on the share's away-from-home address when only
+ * that one answers, and smb:// files through [SmbProxy]. Others stay as they are.
+ */
+fun streamUrl(uri: String): String {
+  val now = if (isShareUri(uri)) Shares.addressFor(uri) else uri
+  return if (now.startsWith("smb://")) SmbProxy.url(now) else now
+}
 
 /** Whether an address is on a share on the network (WebDAV or SMB), not on the phone. */
 fun isShareUri(uri: String): Boolean = uri.startsWith("http") || uri.startsWith("smb://")

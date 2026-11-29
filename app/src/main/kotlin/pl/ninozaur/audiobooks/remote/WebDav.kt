@@ -24,8 +24,11 @@ import org.xmlpull.v1.XmlPullParser
  * A shared folder on the network: WebDAV (`http://…`, such as this project's server/ scripts) or
  * SMB (`smb://host/…`, Windows and macOS file sharing, NAS boxes).
  */
-data class Server(val name: String, val baseUrl: String, val user: String, val pass: String) {
+data class Server(val name: String, val baseUrl: String, val user: String, val pass: String, val altUrl: String = "") {
   val isSmb: Boolean get() = baseUrl.startsWith("smb://")
+
+  /** Its addresses: the home one, then the one for away from home (a VPN address), if set. */
+  val addresses: List<String> get() = listOf(baseUrl) + listOfNotNull(altUrl.takeIf { it.isNotBlank() })
 }
 
 /** A file or folder on a share; [uri] is its full address (http:// or smb://). */

@@ -44,6 +44,7 @@ import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.Track
 import pl.ninozaur.audiobooks.library.partTitles
 import pl.ninozaur.audiobooks.library.AutoDownloadWorker
+import pl.ninozaur.audiobooks.library.DownloadWorker
 import pl.ninozaur.audiobooks.library.authorKey
 import pl.ninozaur.audiobooks.library.formatIndex
 import pl.ninozaur.audiobooks.library.nextInSeries
@@ -111,7 +112,10 @@ class PlaybackService : MediaLibraryService() {
       override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         savePosition()
         player.refreshTitle()
+        downloadAhead()
       }
+
+      override fun onPlayerError(error: androidx.media3.common.PlaybackException) = playbackFailed(error)
 
       // Seeks, including the sleep timer's step back, are saved right away.
       override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
@@ -124,6 +128,11 @@ class PlaybackService : MediaLibraryService() {
 
       override fun onPlaybackStateChanged(state: Int) {
         if (state == Player.STATE_ENDED) finished()
+        // Playing again: the "can't reach" message goes.
+        if (state == Player.STATE_READY && failure != null) {
+          failure = null
+          session.setPlaybackException(null)
+        }
         // Some files have no length the scan can read ("Leviathan Falls"); the player knows it once loaded.
         if (state == Player.STATE_READY && exo.duration != C.TIME_UNSET) {
           val id = currentBookId() ?: return
@@ -230,6 +239,85 @@ class PlaybackService : MediaLibraryService() {
     scope.launch {
       val chapters = db.chapters(id)
       if (chapters != player.chapters) player.chapters = chapters
+    }
+    downloadAhead()
+  }
+
+  // ---------- books on shares ----------
+  private var failure: androidx.media3.common.PlaybackException? = null
+  private var retriedTrack = -1
+  private var retriedAt = 0L
+
+  /**
+   * Playing from a share failed. If the file is on the phone by now, or the share answers at its
+   * other address, playback goes on from the same place; otherwise the phone, lock screen and car
+   * say why, and the place is kept.
+   */
+  private fun playbackFailed(error: androidx.media3.common.PlaybackException) {
+    val id = currentBookId() ?: return
+    val idx = player.currentMediaItemIndex
+    val pos = player.currentPosition.coerceAtLeast(0)
+    scope.launch {
+      savePositionNow()
+      val book = db.book(id) ?: return@launch
+      val tracks = db.tracks(id)
+      val track = tracks.getOrNull(idx) ?: return@launch
+      // Only network trouble with a share's book; anything else the player reports itself.
+      if (!book.isRemote || error.errorCode !in 2000..2999) return@launch
+      pl.ninozaur.audiobooks.remote.Shares.check()
+      val playedFrom = player.currentMediaItem?.localConfiguration?.uri?.toString()
+      val now = SystemClock.elapsedRealtime()
+      val canTryAgain = pl.ninozaur.audiobooks.remote.streamUrl(track.playUri) != playedFrom
+      if (canTryAgain && !(retriedTrack == idx && now - retriedAt < 60_000)) {
+        retriedTrack = idx
+        retriedAt = now
+        val queue = queueFor(id) ?: return@launch
+        player.setMediaItems(queue.mediaItems, idx, pos)
+        player.prepare()
+        player.play()
+        return@launch
+      }
+      val share = pl.ninozaur.audiobooks.remote.Shares.serverFor(track.uri)?.name ?: "the shared folder"
+      val onPhone = tracks.count { it.localUri != null }
+      val message = "Can't reach $share. " + when {
+        onPhone == 0 -> "This book isn't on the phone yet: it plays on the home WiFi, where it can also be downloaded."
+        else -> "The rest of this book isn't on the phone yet: it plays on the home WiFi, where it can also be downloaded."
+      }
+      failure = androidx.media3.common.PlaybackException(message, error, androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
+      session.setPlaybackException(failure)
+    }
+  }
+
+  /**
+   * A book playing from a share is downloaded as the user chose in Settings: the whole book
+   * (on WiFi, the file playing now first), or the next hour of it; or nothing.
+   */
+  private fun downloadAhead() {
+    val mode = settings.fromShare
+    if (mode == "stream") return
+    val id = currentBookId() ?: return
+    val idx = player.currentMediaItemIndex
+    val pos = player.currentPosition.coerceAtLeast(0)
+    scope.launch {
+      val book = db.book(id) ?: return@launch
+      if (!book.isRemote) return@launch
+      val tracks = db.tracks(id)
+      if (tracks.all { it.localUri != null }) return@launch
+      if (mode == "book") {
+        DownloadWorker.enqueue(this@PlaybackService, id, from = idx, unmetered = true)
+        return@launch
+      }
+      // The files covering the next hour, from the one playing now.
+      var left = 60 * 60_000L + pos
+      var last = idx
+      for (t in tracks.filter { it.idx >= idx }) {
+        last = t.idx
+        left -= t.durationMs.coerceAtLeast(1)
+        if (left <= 0) break
+      }
+      if (tracks.filter { it.idx in idx..last }.any { it.localUri == null }) {
+        DownloadWorker.enqueue(this@PlaybackService, id, from = idx, until = last)
+      }
     }
   }
 
@@ -387,8 +475,9 @@ class PlaybackService : MediaLibraryService() {
   // ---------- Android Auto's library ----------
   private suspend fun children(parentId: String): List<MediaItem> = when {
     parentId == ROOT -> listOf(folder(BEDSIDE, "Bedside table"), folder(RECENT, "Recent"), folder(AUTHORS, "Authors"), folder(ALL, "All books"))
-    parentId == BEDSIDE -> db.books().filter { it.starred }.sortedByDescending { it.lastPlayedAt }.map { bookItem(it) }
-    parentId == RECENT -> db.recent(10).map { bookItem(it) }
+    // Books that can play now first: ones on a share that's out of reach go last.
+    parentId == BEDSIDE -> db.books().filter { it.starred }.sortedByDescending { it.lastPlayedAt }.sortedBy { !app.playableNow(it) }.map { bookItem(it) }
+    parentId == RECENT -> db.recent(10).sortedBy { !app.playableNow(it) }.map { bookItem(it) }
     parentId == ALL -> db.books().map { bookItem(it) }
     parentId == AUTHORS -> shelves(db.library()).map { folder("$AUTHOR${authorKey(it.author)}", it.author, "${it.count} books") }
     parentId.startsWith(AUTHOR) -> {
@@ -533,11 +622,15 @@ class PlaybackService : MediaLibraryService() {
         .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_AUDIO_BOOKS).build()
     ).build()
 
+  /** A book in the car's lists; one on a share out of reach says it plays on the home WiFi only. */
   private fun bookItem(book: Book) = MediaItem.Builder()
     .setMediaId("book:${book.id}")
     .setMediaMetadata(
       MediaMetadata.Builder().setTitle(book.title).setArtist(book.author).setAlbumTitle(book.title)
-        .setSubtitle(book.series?.let { s -> s + (book.seriesIndex?.let { " #${formatIndex(it)}" } ?: "") } ?: book.author)
+        .setSubtitle(
+          (if (app.playableNow(book)) "" else "Home WiFi only · ") +
+            (book.series?.let { s -> s + (book.seriesIndex?.let { " #${formatIndex(it)}" } ?: "") } ?: book.author.orEmpty())
+        )
         .setArtworkUri(CoverProvider.uriFor(this, book))
         .setIsBrowsable(false).setIsPlayable(true)
         .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK).build()

@@ -30,6 +30,8 @@ data class PlayerUi(
   /** The book's sound options in effect, and whether the book has its own. */
   val sound: Sound = Sound(emptyMap()),
   val soundOwn: Boolean = false,
+  /** Why playback stopped, when it failed (a share out of reach). */
+  val error: String? = null,
 )
 
 /** Connects to [PlaybackService] for as long as the calling composable is shown. */
@@ -70,6 +72,7 @@ private fun MediaController.snapshot() = PlayerUi(
   speed = playbackParameters.speed,
   sound = Sound.fromJson(sessionExtras.getString(PlaybackService.EXTRA_SOUND)) ?: Sound(emptyMap()),
   soundOwn = sessionExtras.getBoolean(PlaybackService.EXTRA_SOUND_OWN),
+  error = playerError?.message,
 )
 
 /** The current book's own sound; null: back to the defaults. */

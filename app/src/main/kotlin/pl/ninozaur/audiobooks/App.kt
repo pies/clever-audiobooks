@@ -1,5 +1,8 @@
 package pl.ninozaur.audiobooks
 
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -21,12 +24,24 @@ class App : Application() {
   /** For work that must finish even when the screen that started it goes away. */
   val scope = kotlinx.coroutines.MainScope()
 
+  /** Books all of whose files are on the phone (they play without the network). */
+  val fullyLocal: kotlinx.coroutines.flow.StateFlow<Set<Long>> by lazy {
+    db.books().observeFullyLocal().map { it.toSet() }.stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptySet())
+  }
+
+  /** Whether a book can play right now: on the phone, or its share answers (a book on a share that's out of reach can't). */
+  fun playableNow(book: pl.ninozaur.audiobooks.data.Book): Boolean =
+    !book.isRemote || book.id in fullyLocal.value || pl.ninozaur.audiobooks.remote.Shares.isReachable(book.sourceKey)
+
   override fun onCreate() {
     super.onCreate()
     db = AppDatabase.create(this)
     settings = Settings(getSharedPreferences("settings", MODE_PRIVATE))
     // SMB files are played and read through a local proxy, which needs each share's login.
     pl.ninozaur.audiobooks.remote.SmbProxy.serverFor = { settings.serverFor(it) }
+    // Which shares answer now, and by which address; checked again whenever the network changes.
+    pl.ninozaur.audiobooks.remote.Shares.servers = { settings.servers }
+    pl.ninozaur.audiobooks.remote.Shares.start(this, scope)
     // Nothing counts as new before the library has ever been opened.
     if (settings.libraryBrowsedAt == 0L) settings.libraryBrowsedAt = System.currentTimeMillis()
     settings.migrateFolders { uri -> androidx.documentfile.provider.DocumentFile.fromTreeUri(this, android.net.Uri.parse(uri))?.name }
@@ -93,12 +108,12 @@ class Settings(private val prefs: SharedPreferences) {
     get() {
       val arr = JSONArray(prefs.getString("servers", "[]"))
       return (0 until arr.length()).map { i ->
-        arr.getJSONObject(i).let { Server(it.getString("name"), it.getString("url"), it.getString("user"), it.getString("pass")) }
+        arr.getJSONObject(i).let { Server(it.getString("name"), it.getString("url"), it.getString("user"), it.getString("pass"), it.optString("alt")) }
       }
     }
     set(v) {
       val arr = JSONArray()
-      v.forEach { arr.put(JSONObject().put("name", it.name).put("url", it.baseUrl).put("user", it.user).put("pass", it.pass)) }
+      v.forEach { arr.put(JSONObject().put("name", it.name).put("url", it.baseUrl).put("user", it.user).put("pass", it.pass).put("alt", it.altUrl)) }
       prefs.edit().putString("servers", arr.toString()).apply()
     }
 
@@ -106,8 +121,18 @@ class Settings(private val prefs: SharedPreferences) {
     servers = servers.filter { it.baseUrl != server.baseUrl } + server
   }
 
-  /** The share a URL belongs to. */
-  fun serverFor(url: String): Server? = servers.filter { url.startsWith(it.baseUrl.trimEnd('/')) }.maxByOrNull { it.baseUrl.length }
+  /**
+   * When a book plays from a share: "stream" it only, download the next "hour", or download the whole
+   * "book" (the default) — so it keeps playing after leaving the WiFi.
+   */
+  var fromShare: String
+    get() = prefs.getString("fromShare", "book")!!
+    set(v) = prefs.edit().putString("fromShare", v).apply()
+
+  /** The share a URL belongs to, by either of its addresses. */
+  fun serverFor(url: String): Server? =
+    servers.mapNotNull { s -> s.addresses.filter { url.startsWith(it.trimEnd('/')) }.maxOfOrNull { it.length }?.let { s to it } }
+      .maxByOrNull { it.second }?.first
 
   /** The Authorization header for a URL on a share that needs a login. */
   fun authFor(url: String): String? = serverFor(url)?.takeIf { it.user.isNotBlank() }?.let { Credentials.basic(it.user, it.pass) }

@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks.ui
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -440,8 +441,14 @@ fun BookRow(
   alsoOnShare: Boolean = false,
 ) {
   val b = item.book
+  // A book on a share that's out of reach, and not on the phone, can't play now: dimmed.
+  val app = LocalContext.current.app
+  val reach by pl.ninozaur.audiobooks.remote.Shares.reachable.collectAsState()
+  val onPhone by app.fullyLocal.collectAsState()
+  val playable = remember(reach, onPhone, b) { app.playableNow(b) }
   Row(
-    modifier.fillMaxWidth().padding(start = if (inSeries) 32.dp else 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+    modifier.fillMaxWidth().padding(start = if (inSeries) 32.dp else 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp)
+      .alpha(if (playable) 1f else 0.45f),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Cover(b, Modifier.size(coverSize.dp))
@@ -459,10 +466,20 @@ fun BookRow(
       b.author?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
       Spacer(Modifier.height(6.dp))
       Row(verticalAlignment = Alignment.CenterVertically) {
-        LinearProgressIndicator(progress = { if (b.finished) 1f else item.fraction }, modifier = Modifier.weight(1f).height(4.dp))
+        // No end dot: Material's "stop indicator" reads as a stray mark in a list.
+        LinearProgressIndicator(
+          progress = { if (b.finished) 1f else item.fraction },
+          modifier = Modifier.weight(1f).height(4.dp),
+          drawStopIndicator = {},
+        )
         Spacer(Modifier.width(8.dp))
         Text(
-          if (b.finished) "Finished" else if (item.playedMs > 0) "${formatLength(b.durationMs - item.playedMs)} left" else formatLength(b.durationMs),
+          when {
+            !playable -> "Plays on the home WiFi"
+            b.finished -> "Finished"
+            item.playedMs > 0 -> "${formatLength(b.durationMs - item.playedMs)} left"
+            else -> formatLength(b.durationMs)
+          },
           style = MaterialTheme.typography.labelSmall,
         )
       }
