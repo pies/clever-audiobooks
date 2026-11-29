@@ -24,6 +24,13 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -76,21 +83,53 @@ fun soundSummary(sound: Sound): String = SoundOption.entries.filter { sound[it] 
   }
 }.ifEmpty { "Sound" }
 
-/** The current book's sound: each option on or off, stronger or weaker; or back to the defaults. */
+/** Whether two sounds have the same level for every option (an absent option is off). */
+private fun same(a: Sound, b: Sound) = SoundOption.entries.all { a[it] == b[it] }
+
+/**
+ * The current book's sound: each option on or off, stronger or weaker; or back to the defaults.
+ *
+ * A change shows at once: the dialog keeps its own copy, sends the change to the player, and ignores
+ * the player's reports until one confirms it (or 3 s pass). A quick second tap then builds on what
+ * is shown, instead of on a state the player hasn't reported yet.
+ */
 @Composable
 fun SoundDialog(controller: MediaController?, sound: Sound, own: Boolean, onDismiss: () -> Unit, onSettings: () -> Unit) {
   val s = LocalContext.current.app.settings
+  var shown by remember { mutableStateOf(sound) }
+  var sent by remember { mutableStateOf<Sound?>(null) }
+  val reported by rememberUpdatedState(sound)
+  LaunchedEffect(sound) {
+    val waiting = sent
+    if (waiting == null || same(sound, waiting)) {
+      shown = sound
+      sent = null
+    }
+  }
+  LaunchedEffect(sent) {
+    if (sent != null) {
+      delay(3_000)
+      shown = reported // never confirmed: show what the player has
+      sent = null
+    }
+  }
+  fun change(to: Sound?) {
+    val now = to ?: Sound.defaults(s)
+    shown = now
+    sent = now
+    controller?.setBookSound(to)
+  }
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(if (own) "Book sound profile" else "Library sound profile") },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SoundOption.entries.forEach { o ->
-          val on = sound[o] > 0
+          val on = shown[o] > 0
           SoundOptionRow(
-            o, on, if (on) sound[o] else s.soundLevel(o),
-            onOn = { controller?.setBookSound(sound.with(o, if (it) s.soundLevel(o) else 0)) },
-            onLevel = { controller?.setBookSound(sound.with(o, it)) },
+            o, on, if (on) shown[o] else s.soundLevel(o),
+            onOn = { change(shown.with(o, if (it) s.soundLevel(o) else 0)) },
+            onLevel = { change(shown.with(o, it)) },
           )
         }
         Text(
@@ -106,6 +145,6 @@ fun SoundDialog(controller: MediaController?, sound: Sound, own: Boolean, onDism
       }
     },
     confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
-    dismissButton = if (own) ({ TextButton(onClick = { controller?.setBookSound(null) }) { Text("Use library profile") } }) else null,
+    dismissButton = if (own) ({ TextButton(onClick = { change(null) }) { Text("Use library profile") } }) else null,
   )
 }
