@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.library.sortedNaturally
 import androidx.compose.ui.res.pluralStringResource
 import pl.ninozaur.audiobooks.R
 import androidx.compose.ui.res.stringResource
@@ -159,7 +160,7 @@ fun LibraryScreen(
   // Grouped by author (co-written books go with the author who has the most books), then series;
   // books by title (so "Discworld 8" comes before "Discworld 10"). By title: one list, no groups.
   val groups = remember(shown, sort) { if (sort == LibrarySort.TITLE) emptyList() else shelves(shown, bySurname = sort == LibrarySort.SURNAME) }
-  val byTitle = remember(shown, sort) { if (sort == LibrarySort.TITLE) shown.sortedWith(compareBy(naturalOrder) { it.book.title }) else emptyList() }
+  val byTitle = remember(shown, sort) { if (sort == LibrarySort.TITLE) shown.sortedNaturally { it.book.title } else emptyList() }
   val searching = !query.isNullOrBlank()
   // Folded authors ("a:<author>") and series ("s:<author>/<series>"), remembered between visits.
   var folded by remember { mutableStateOf(app.settings.folded) }

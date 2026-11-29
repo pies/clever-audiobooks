@@ -75,14 +75,28 @@ private val polishCollator = ThreadLocal.withInitial {
   java.text.Collator.getInstance(java.util.Locale.forLanguageTag("pl")).apply { strength = java.text.Collator.SECONDARY }
 }
 
+/**
+ * [alphabetical]'s sort key, worked out once: comparing two keys is far quicker than comparing the
+ * texts again (which the collator does slowly), for sorting long lists.
+ */
+fun alphabeticalKey(s: String): java.text.CollationKey = polishCollator.get()!!.getCollationKey(s)
+
 /** Polish alphabetical order, then the exact text, so different texts never count as equal. */
 val alphabetical: Comparator<String> = Comparator { a, b -> polishCollator.get()!!.compare(a, b).takeIf { it != 0 } ?: a.compareTo(b) }
 
+private val RUNS = Regex("\\d+|\\D+")
+
+/** A text split into runs of digits and of other characters, lower case: [naturalOrder]'s sort key. */
+fun naturalKey(s: String): List<String> = RUNS.findAll(s.lowercase()).map { it.value }.toList()
+
 /** Sorts "2.mp3" before "10.mp3": runs of digits compare as numbers, words alphabetically (Polish order). */
-val naturalOrder: Comparator<String> = Comparator { a, b ->
-  val re = Regex("\\d+|\\D+")
-  val pa = re.findAll(a.lowercase()).map { it.value }.toList()
-  val pb = re.findAll(b.lowercase()).map { it.value }.toList()
+val naturalOrder: Comparator<String> = Comparator { a, b -> compareNatural(naturalKey(a), naturalKey(b)) }
+
+/** Sorted by [naturalOrder] of [key], each key split once (for long lists, such as the library). */
+fun <T> Iterable<T>.sortedNaturally(key: (T) -> String): List<T> =
+  map { it to naturalKey(key(it)) }.sortedWith { x, y -> compareNatural(x.second, y.second) }.map { it.first }
+
+fun compareNatural(pa: List<String>, pb: List<String>): Int {
   for (i in 0 until minOf(pa.size, pb.size)) {
     val x = pa[i]
     val y = pb[i]
@@ -90,9 +104,9 @@ val naturalOrder: Comparator<String> = Comparator { a, b ->
       if (x[0].isDigit() && y[0].isDigit()) {
         x.trimStart('0').length.compareTo(y.trimStart('0').length).takeIf { it != 0 } ?: x.compareTo(y)
       } else polishCollator.get()!!.compare(x, y).takeIf { it != 0 } ?: x.compareTo(y)
-    if (c != 0) return@Comparator c
+    if (c != 0) return c
   }
-  pa.size.compareTo(pb.size)
+  return pa.size.compareTo(pb.size)
 }
 
 /**

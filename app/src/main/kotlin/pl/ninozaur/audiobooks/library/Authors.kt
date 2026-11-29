@@ -24,6 +24,9 @@ fun authors(author: String?): List<String> {
  * so co-written books sit with the rest of that author's books whatever order the tags use.
  */
 fun groupAuthors(authorTags: List<String?>): List<String?> {
+  // Each name reduced once: a large library has the same few hundred authors many times over.
+  val keys = HashMap<String, String>()
+  fun authorKey(name: String) = keys.getOrPut(name) { pl.ninozaur.audiobooks.library.authorKey(name) }
   val lists = authorTags.map { tag -> authors(tag).distinctBy(::authorKey) }
   // Spellings that differ only in dots, case or a title ("Iain M. Banks", "Professor Brian Cox")
   // are one author, shown in the spelling used most (the shorter one on a tie).
@@ -156,11 +159,14 @@ const val UNKNOWN_AUTHOR = "Unknown author"
 /** Groups books by author (see [groupAuthors]) and, within an author, by series. */
 fun shelves(books: List<pl.ninozaur.audiobooks.data.BookProgress>, bySurname: Boolean = true): List<AuthorShelf> {
   val filedUnder = books.zip(groupAuthors(books.map { it.book.author })).associate { (b, a) -> b.book.id to (a ?: UNKNOWN_AUTHOR) }
-  return books.groupBy { filedUnder.getValue(it.book.id) }
-    .toSortedMap(
-      compareBy<String> { it == UNKNOWN_AUTHOR }
-        .thenBy(alphabetical) { if (bySurname) authorSortKey(it) else it }
-        .thenBy { it }, // never merge two names that sort alike
+  val byAuthor = books.groupBy { filedUnder.getValue(it.book.id) }
+  // Each author's sort key worked out once, not at every comparison.
+  val sortKey = byAuthor.keys.associateWith { alphabeticalKey(if (bySurname) authorSortKey(it) else it) }
+  return byAuthor.entries
+    .sortedWith(
+      compareBy<Map.Entry<String, *>> { it.key == UNKNOWN_AUTHOR }
+        .thenBy { sortKey.getValue(it.key) }
+        .thenBy { it.key }, // never merge two names that sort alike
     )
     .map { (author, list) ->
       // Translations apart: Polish "Bobiverse" books aren't in the English series of that name.
@@ -172,11 +178,11 @@ fun shelves(books: List<pl.ninozaur.audiobooks.data.BookProgress>, bySurname: Bo
           // The spelling used most names the series.
           val name = books.groupingBy { it.book.series!! }.eachCount().maxBy { it.value }.key +
             if (key.second && (languages[key.first] ?: 0) > 1) " (PL)" else ""
-          name to books.sortedWith(compareBy<pl.ninozaur.audiobooks.data.BookProgress> { it.book.seriesIndex ?: Float.MAX_VALUE }.thenBy(naturalOrder) { it.book.title })
+          name to books.sortedNaturally { it.book.title }.sortedBy { it.book.seriesIndex ?: Float.MAX_VALUE }
         }
-        .sortedWith(compareBy(naturalOrder) { it.first })
+        .sortedNaturally { it.first }
       val inSeries = series.flatMap { it.second }.map { it.book.id }.toSet()
-      AuthorShelf(author, series, list.filter { it.book.id !in inSeries }.sortedWith(compareBy(naturalOrder) { it.book.title }))
+      AuthorShelf(author, series, list.filter { it.book.id !in inSeries }.sortedNaturally { it.book.title })
     }
 }
 
