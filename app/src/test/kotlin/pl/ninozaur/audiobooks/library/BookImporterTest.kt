@@ -144,6 +144,11 @@ class TrailingTagsTest {
 
 class SeriesTest {
   @Test fun dash() = assertEquals(SeriesTitle("Discworld", 8f, "Guards! Guards!"), parseSeries("Discworld 08 - Guards! Guards!"))
+  @Test fun seriesNameWithANumber() {
+    assertEquals(SeriesTitle("Magic 2.0", 1f, "Off to Be the Wizard"), parseSeries("Magic 2.0 1 - Off to Be the Wizard"))
+    assertEquals(SeriesTitle("Discworld", 8f, "Guards! Guards!"), parseSeries("Discworld 08. Guards! Guards!"))
+    assertEquals(SeriesTitle("Discworld", 2.5f, "Interlude"), parseSeries("Discworld 2.5 - Interlude"))
+  }
   @Test fun parens() = assertEquals(SeriesTitle("Long Earth", 1f, "The Long Earth"), parseSeries("(Long Earth 01) The Long Earth"))
   @Test fun numberOnly() = assertEquals(SeriesTitle(null, 8f, "Straż! Straż!"), parseSeries("08 - Straż! Straż!"))
   @Test fun plainTitles() {

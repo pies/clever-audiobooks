@@ -110,7 +110,9 @@ enum class LibrarySort(@androidx.annotation.StringRes val label: Int) { SURNAME(
 data class SeriesTitle(val series: String?, val index: Float?, val title: String)
 
 private val SERIES_IN_PARENS = Regex("^\\((.+?)\\s+(\\d+(?:[.,]\\d+)?)\\)\\s*(.+)$")
-private val SERIES_DASH = Regex("^(.*?\\p{L}.*?)\\s+#?(\\d+(?:[.,]\\d+)?)\\s*[-–:.]\\s*(.+)$")
+// A dot ends the number only with a space after it ("Discworld 08. Guards!"): "Magic 2.0 1 - …" is
+// book 1 of "Magic 2.0", not book 2 of "Magic".
+private val SERIES_DASH = Regex("^(.*?\\p{L}.*?)\\s+#?(\\d+(?:[.,]\\d+)?)(?:\\s*[-–:]\\s*|\\.\\s+)(.+)$")
 private val ABBREV_NUMBER = Regex("^([A-Z]{1,4})\\s?(\\d+(?:[.,]\\d+)?)\\s*[-–:.]\\s*(.+)$")
 // "Babylon's Ashes: The Expanse, Book 6" (Audible's style).
 private val SERIES_SUFFIX = Regex("^(.+?):\\s*(.*?\\p{L}.*?),?\\s+(?:book|part|volume|vol\\.|tom|część|księga)\\s*(\\d+(?:[.,]\\d+)?)$", RegexOption.IGNORE_CASE)

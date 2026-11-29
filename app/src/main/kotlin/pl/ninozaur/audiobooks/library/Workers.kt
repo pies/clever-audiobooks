@@ -125,7 +125,7 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
     const val KEY_STATUS = "status"
 
     /** Bump when title/author rules change. */
-    private const val NAMING_VERSION = 11
+    private const val NAMING_VERSION = 12
 
     /** One scan at a time: the one after it then finds little to do. */
     private val scanLock = Mutex()

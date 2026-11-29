@@ -50,7 +50,10 @@ fun rememberPlayer(): Pair<MediaController?, PlayerUi> {
   }
 
   DisposableEffect(Unit) {
-    val future = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync()
+    // Bound with the app, not the screen: a screen's bindings are dropped when Android destroys it,
+    // and letting go of the controller afterwards would then crash ("Service not registered").
+    val app = context.applicationContext
+    val future = MediaController.Builder(app, SessionToken(app, ComponentName(app, PlaybackService::class.java))).buildAsync()
     future.addListener({ controller = runCatching { future.get() }.getOrNull() }, context.mainExecutor)
     onDispose { MediaController.releaseFuture(future) }
   }
