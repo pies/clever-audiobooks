@@ -181,7 +181,7 @@ class LanguageWorker(context: Context, params: WorkerParameters) : CoroutineWork
       setProgress(workDataOf(KEY_STATUS to "Listening for the language: book $done of $total"))
       val track = dao.tracks(book.id).maxByOrNull { it.durationMs.coerceAtMost(60 * 60_000L) } ?: dao.tracks(book.id).firstOrNull()
       val result = try {
-        track?.let { t -> spoken.detect(t.playUri, t.durationMs, app.settings.authFor(t.playUri)?.let { mapOf("Authorization" to it) }) }
+        track?.let { t -> pl.ninozaur.audiobooks.remote.streamUrl(t.playUri).let { u -> spoken.detect(u, t.durationMs, app.settings.authFor(u)?.let { mapOf("Authorization" to it) }) } }
       } catch (e: IOException) {
         Log.w("LanguageWorker", "${book.title}: ${e.message}")
         return Result.retry()
@@ -326,12 +326,13 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
         val tracks = dao.tracks(book.id)
         val perTrack = tracks.map { t ->
           if (t.durationMs < 20 * 60_000L) return@map emptyList()
-          val headers = app.settings.authFor(t.playUri)?.let { mapOf("Authorization" to it) }
+          val src = pl.ninozaur.audiobooks.remote.streamUrl(t.playUri)
+          val headers = app.settings.authFor(src)?.let { mapOf("Authorization" to it) }
           val found = mutableListOf<FileChapter>()
           var last = -60_000L
-          for (at in pauses(applicationContext, t.playUri, headers).filter { it > 5_000 }) {
+          for (at in pauses(applicationContext, src, headers).filter { it > 5_000 }) {
             if (at - last < 60_000) continue  // chapters aren't a minute apart
-            val pcm = spoken.decode(t.playUri, (at - 300) * 1000, headers, seconds = 6) ?: continue
+            val pcm = spoken.decode(src, (at - 300) * 1000, headers, seconds = 6) ?: continue
             val text = Whisper.transcribe(handle, pcm, lang, 4)?.let { String(it, Charsets.UTF_8) } ?: continue
             spokenChapterTitle(text)?.let { found += FileChapter(at, it); last = at }
           }

@@ -146,6 +146,11 @@ dependencies {
   implementation(libs.work.runtime)
   implementation(libs.compose.icons.extended)
   implementation(libs.documentfile)
+  // Windows / macOS / NAS file sharing (SMB 2/3); BouncyCastle for the MD4 that NTLM logins need,
+  // which Android doesn't have; dcerpc to list a computer's shares.
+  implementation(libs.smbj)
+  implementation(libs.dcerpc)
+  implementation(libs.bouncycastle)
   implementation(libs.browser)
   implementation(libs.coroutines.guava)
 

@@ -157,7 +157,11 @@ const val UNKNOWN_AUTHOR = "Unknown author"
 fun shelves(books: List<pl.ninozaur.audiobooks.data.BookProgress>, bySurname: Boolean = true): List<AuthorShelf> {
   val filedUnder = books.zip(groupAuthors(books.map { it.book.author })).associate { (b, a) -> b.book.id to (a ?: UNKNOWN_AUTHOR) }
   return books.groupBy { filedUnder.getValue(it.book.id) }
-    .toSortedMap(compareBy<String> { it == UNKNOWN_AUTHOR }.thenBy { if (bySurname) authorSortKey(it) else normalizeTitle(it) })
+    .toSortedMap(
+      compareBy<String> { it == UNKNOWN_AUTHOR }
+        .thenBy(alphabetical) { if (bySurname) authorSortKey(it) else it }
+        .thenBy { it }, // never merge two names that sort alike
+    )
     .map { (author, list) ->
       // Translations apart: Polish "Bobiverse" books aren't in the English series of that name.
       val bySeries = list.filter { it.book.series != null }.groupBy { normalizeTitle(it.book.series!!) to isPolish(it.book) }

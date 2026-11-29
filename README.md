@@ -4,7 +4,8 @@ An Android audiobook player for books on your phone and on your computer.
 
 ## Features
 
-- **Library:** books in phone folders, on a computer's WebDAV share (see `server/`), or in zip
+- **Library:** books in phone folders, on shared folders on the network (Windows, macOS and NAS
+  file sharing over SMB, or a WebDAV share, see `server/`), or in zip
   files from web stores. Authors, series and covers come from the tags and from Wikidata, Open
   Library, Audible and lubimyczytac.pl. Polish and English editions are kept apart.
 - **Language:** from the tags or the lookups. If those can't tell, a small on-device Whisper model

@@ -25,6 +25,8 @@ class App : Application() {
     super.onCreate()
     db = AppDatabase.create(this)
     settings = Settings(getSharedPreferences("settings", MODE_PRIVATE))
+    // SMB files are played and read through a local proxy, which needs each share's login.
+    pl.ninozaur.audiobooks.remote.SmbProxy.serverFor = { settings.serverFor(it) }
     // Nothing counts as new before the library has ever been opened.
     if (settings.libraryBrowsedAt == 0L) settings.libraryBrowsedAt = System.currentTimeMillis()
     settings.migrateFolders { uri -> androidx.documentfile.provider.DocumentFile.fromTreeUri(this, android.net.Uri.parse(uri))?.name }
@@ -66,9 +68,9 @@ val Context.app: App get() = applicationContext as App
 fun Context.needsAccess(source: Source): Boolean =
   !source.isRemote && contentResolver.persistedUriPermissions.none { it.uri.toString() == source.uri && it.isReadPermission }
 
-/** A place the library lists books from: a phone folder (content:// tree) or a shared folder (http://). */
+/** A place the library lists books from: a phone folder (content:// tree) or a shared folder (http:// or smb://). */
 data class Source(val uri: String, val name: String) {
-  val isRemote: Boolean get() = uri.startsWith("http")
+  val isRemote: Boolean get() = pl.ninozaur.audiobooks.remote.isShareUri(uri)
 }
 
 /** Small settings kept in SharedPreferences. */

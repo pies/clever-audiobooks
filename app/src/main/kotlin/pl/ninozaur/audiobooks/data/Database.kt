@@ -76,7 +76,7 @@ data class Book(
   @ColumnInfo(defaultValue = "0") val hidden: Boolean = false,
 ) {
   val isDownloaded: Boolean get() = localDir != null
-  val isRemote: Boolean get() = sourceKey.startsWith("http")
+  val isRemote: Boolean get() = pl.ninozaur.audiobooks.remote.isShareUri(sourceKey)
 }
 
 /** One file of a book. [localUri] is the downloaded copy, played instead of [uri] when present. */

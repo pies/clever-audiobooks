@@ -545,7 +545,7 @@ class PlaybackService : MediaLibraryService() {
 
   private fun trackItem(book: Book, track: Track, name: String = track.title) = MediaItem.Builder()
     .setMediaId("book:${book.id}:${track.idx}")
-    .setUri(Uri.parse(track.playUri))
+    .setUri(Uri.parse(pl.ninozaur.audiobooks.remote.streamUrl(track.playUri)))
     .setMediaMetadata(
       MediaMetadata.Builder()
         .setTitle(name)

@@ -20,22 +20,46 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.xmlpull.v1.XmlPullParser
 
-/** A WebDAV share, such as the one this project's server/ scripts run on the computer. */
-data class Server(val name: String, val baseUrl: String, val user: String, val pass: String)
+/**
+ * A shared folder on the network: WebDAV (`http://…`, such as this project's server/ scripts) or
+ * SMB (`smb://host/…`, Windows and macOS file sharing, NAS boxes).
+ */
+data class Server(val name: String, val baseUrl: String, val user: String, val pass: String) {
+  val isSmb: Boolean get() = baseUrl.startsWith("smb://")
+}
 
-data class RemoteEntry(val name: String, val url: HttpUrl, val isDir: Boolean, val size: Long)
+/** A file or folder on a share; [uri] is its full address (http:// or smb://). */
+data class RemoteEntry(val name: String, val uri: String, val isDir: Boolean, val size: Long)
 
 class AuthException : IOException("Wrong user name or password")
 
-class WebDav(val server: Server) {
+/** A share's folders, whatever kind of share it is. */
+interface RemoteFolders {
+  /** The address of the share's top folder. */
+  val root: String
+  suspend fun list(dir: String): List<RemoteEntry>
+}
+
+fun remoteFolders(server: Server): RemoteFolders = if (server.isSmb) SmbFolders(server) else WebDav(server)
+
+class SmbFolders(private val server: Server) : RemoteFolders {
+  override val root: String = SmbPath.parse(server.baseUrl).toString()
+  override suspend fun list(dir: String) = Smb.list(server, dir)
+}
+
+class WebDav(val server: Server) : RemoteFolders {
   private val auth: String? = server.user.takeIf { it.isNotBlank() }?.let { Credentials.basic(it, server.pass) }
 
   /** Adds the login, if the share has one. */
   fun Request.Builder.withAuth(): Request.Builder = apply { auth?.let { header("Authorization", it) } }
 
-  private val root: HttpUrl = server.baseUrl.trimEnd('/').plus("/").toHttpUrl()
+  private val rootUrl: HttpUrl = server.baseUrl.trimEnd('/').plus("/").toHttpUrl()
 
-  fun url(path: String): HttpUrl = root.resolve(path.trimStart('/')) ?: root
+  fun url(path: String): HttpUrl = rootUrl.resolve(path.trimStart('/')) ?: rootUrl
+
+  override val root: String get() = rootUrl.toString()
+
+  override suspend fun list(dir: String): List<RemoteEntry> = list(dir.toHttpUrl())
 
   /** Lists one folder. */
   suspend fun list(dir: HttpUrl): List<RemoteEntry> = withContext(Dispatchers.IO) {
@@ -76,7 +100,7 @@ class WebDav(val server: Server) {
             val url = dir.resolve(href) ?: continue
             if (url.encodedPath.trimEnd('/') != dir.encodedPath.trimEnd('/')) {
               val name = URLDecoder.decode(url.encodedPath.trimEnd('/').substringAfterLast('/'), "UTF-8")
-              out += RemoteEntry(name, url, isDir, size)
+              out += RemoteEntry(name, url.toString(), isDir, size)
             }
           }
         }
@@ -93,37 +117,47 @@ class WebDav(val server: Server) {
   }
 }
 
-/** A WebDAV share found on the local network through mDNS. */
+/** A share found on the local network through mDNS. */
 data class FoundServer(val name: String, val baseUrl: String)
 
-/** Watches the local network for WebDAV shares (`_webdav._tcp`). */
+/**
+ * Watches the local network for shares: WebDAV (`_webdav._tcp`) and SMB (`_smb._tcp`, which
+ * macOS, NAS boxes and Samba announce; Windows doesn't, so a Windows PC is added by its name).
+ */
 @Suppress("DEPRECATION")
 fun discoverServers(context: Context): Flow<List<FoundServer>> = callbackFlow {
   val nsd = context.getSystemService(NsdManager::class.java)
   val found = linkedMapOf<String, FoundServer>()
-  val listener = object : NsdManager.DiscoveryListener {
+  fun watch(type: String, address: (host: String, info: NsdServiceInfo) -> String) = object : NsdManager.DiscoveryListener {
     override fun onDiscoveryStarted(serviceType: String) {}
     override fun onDiscoveryStopped(serviceType: String) {}
     override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {}
     override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
     override fun onServiceLost(info: NsdServiceInfo) {
-      found.remove(info.serviceName)
+      found.remove("$type/${info.serviceName}")
       trySend(found.values.toList())
     }
     override fun onServiceFound(info: NsdServiceInfo) {
       nsd.resolveService(info, object : NsdManager.ResolveListener {
         override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {}
         override fun onServiceResolved(info: NsdServiceInfo) {
-          val host = info.host ?: return
+          val host = info.host?.hostAddress ?: return
           // Skip IPv6 link-local and Docker bridge addresses the computer also advertises.
-          if (host.hostAddress?.contains(':') == true || host.hostAddress?.startsWith("172.") == true) return
-          val path = info.attributes["path"]?.let { String(it) } ?: "/"
-          found[info.serviceName] = FoundServer(info.serviceName, "http://${host.hostAddress}:${info.port}$path")
+          if (host.contains(':') || host.startsWith("172.")) return
+          found["$type/${info.serviceName}"] = FoundServer(info.serviceName, address(host, info))
           trySend(found.values.toList())
         }
       })
     }
   }
-  nsd.discoverServices("_webdav._tcp", NsdManager.PROTOCOL_DNS_SD, listener)
-  awaitClose { runCatching { nsd.stopServiceDiscovery(listener) } }
+  val webdav = watch("_webdav._tcp") { host, info ->
+    "http://$host:${info.port}" + (info.attributes["path"]?.let { String(it) } ?: "/")
+  }
+  val smb = watch("_smb._tcp") { host, info -> if (info.port == 445 || info.port <= 0) "smb://$host/" else "smb://$host:${info.port}/" }
+  nsd.discoverServices("_webdav._tcp", NsdManager.PROTOCOL_DNS_SD, webdav)
+  nsd.discoverServices("_smb._tcp", NsdManager.PROTOCOL_DNS_SD, smb)
+  awaitClose {
+    runCatching { nsd.stopServiceDiscovery(webdav) }
+    runCatching { nsd.stopServiceDiscovery(smb) }
+  }
 }

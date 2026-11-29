@@ -46,7 +46,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.emptyFlow
-import okhttp3.HttpUrl
 import pl.ninozaur.audiobooks.Source
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.library.LibraryScanWorker
@@ -56,10 +55,11 @@ import pl.ninozaur.audiobooks.remote.AuthException
 import pl.ninozaur.audiobooks.remote.FoundServer
 import pl.ninozaur.audiobooks.remote.RemoteEntry
 import pl.ninozaur.audiobooks.remote.Server
-import pl.ninozaur.audiobooks.remote.WebDav
+import pl.ninozaur.audiobooks.remote.SmbPath
+import pl.ninozaur.audiobooks.remote.remoteFolders
 import pl.ninozaur.audiobooks.remote.discoverServers
 
-/** Finds WebDAV shares on the WiFi and lets the user add one of their folders to the library. */
+/** Finds shares on the WiFi (WebDAV, or SMB from Windows, macOS and NAS boxes) and lets the user add one of their folders to the library. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
@@ -82,11 +82,11 @@ fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
 
   LaunchedEffect(server, path.lastOrNull(), reload) {
     val s = server ?: return@LaunchedEffect
-    val dav = WebDav(s)
+    val folders = remoteFolders(s)
     entries = null
     error = null
     try {
-      entries = dav.list(path.lastOrNull()?.url ?: dav.url("/"))
+      entries = folders.list(path.lastOrNull()?.uri ?: folders.root)
         .filter { it.isDir || isAudio(it.name) }
         .sortedWith(compareBy<RemoteEntry> { !it.isDir }.thenBy(naturalOrder) { it.name })
     } catch (e: AuthException) {
@@ -108,8 +108,8 @@ fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
 
   fun addCurrent() {
     val s = server ?: return
-    val url: HttpUrl = path.lastOrNull()?.url ?: WebDav(s).url("/")
-    val source = Source(url.toString(), path.lastOrNull()?.name ?: s.name)
+    val uri = path.lastOrNull()?.uri ?: remoteFolders(s).root
+    val source = Source(uri, path.lastOrNull()?.name ?: s.name)
     settings.addSource(source)
     LibraryScanWorker.start(context, source.uri)
     Toast.makeText(context, "Added ${source.name}; its books will appear in a moment", Toast.LENGTH_LONG).show()
@@ -122,12 +122,14 @@ fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
         title = { Text(path.lastOrNull()?.name ?: server?.name ?: "Shared folders") },
         navigationIcon = { IconButton(onClick = ::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
         actions = {
-          if (server == null) IconButton(onClick = { askLogin = FoundServer("", "http://") }) { Icon(Icons.Default.Add, "Add a share by address") }
+          if (server == null) IconButton(onClick = { askLogin = FoundServer("", "") }) { Icon(Icons.Default.Add, "Add a share by address") }
         },
       )
     },
     floatingActionButton = {
-      if (server != null && error == null) {
+      // At the top of an SMB computer the list shows its shares: a whole computer can't be added.
+      val atComputer = server?.isSmb == true && path.isEmpty() && SmbPath.parse(server!!.baseUrl).share.isEmpty()
+      if (server != null && error == null && !atComputer) {
         ExtendedFloatingActionButton(
           onClick = ::addCurrent,
           icon = { Icon(Icons.Default.Add, null) },
@@ -142,7 +144,10 @@ fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
         val all = (saved.map { FoundServer(it.name, it.baseUrl) } + found).distinctBy { it.baseUrl }
         if (found.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (all.isEmpty()) {
-          Text("Looking for computers sharing audiobooks on this WiFi…", modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+          Text(
+            "Looking for computers sharing audiobooks on this WiFi… A Windows PC doesn't show up by itself: add it with + and its name.",
+            modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium,
+          )
         }
         LazyColumn {
           items(all, key = { it.baseUrl }) { f ->
@@ -169,7 +174,7 @@ fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
           TextButton(onClick = { reload++ }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Try again") }
         }
         LazyColumn {
-          items(entries ?: emptyList(), key = { it.url.toString() }) { e ->
+          items(entries ?: emptyList(), key = { it.uri }) { e ->
             ListItem(
               headlineContent = { Text(e.name) },
               supportingContent = if (!e.isDir) ({ Text("%.0f MB".format(e.size / 1e6)) }) else null,
@@ -199,23 +204,35 @@ fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
 
 @Composable
 private fun LoginDialog(initial: FoundServer, onDismiss: () -> Unit, onLogin: (Server) -> Unit) {
-  var url by remember { mutableStateOf(initial.baseUrl) }
+  var address by remember { mutableStateOf(initial.baseUrl) }
   var user by remember { mutableStateOf("") }
   var pass by remember { mutableStateOf("") }
+  // "\\my-pc\Audiobooks", "smb://nas/books" or a bare name: SMB; "http://…": WebDAV.
+  val smb = SmbPath.fromInput(address)
+  val url = smb ?: address.trim()
   AlertDialog(
     onDismissRequest = onDismiss,
     title = { Text(initial.name.ifEmpty { "Add a share" }) },
     text = {
       Column {
-        OutlinedTextField(url, { url = it }, label = { Text("Address") }, singleLine = true)
-        OutlinedTextField(user, { user = it }, label = { Text("User (empty if none)") }, singleLine = true)
+        OutlinedTextField(
+          address, { address = it }, label = { Text("Address") }, singleLine = true,
+          supportingText = { Text("A Windows PC, Mac or NAS: its name, like my-pc or \\\\my-pc\\Audiobooks. This project's share: http://…:8765/") },
+        )
+        OutlinedTextField(user, { user = it }, label = { Text("User (empty if none)") }, singleLine = true,
+          supportingText = if (smb != null) ({ Text("Windows: your user or Microsoft account email. Mac: your Mac user name.") }) else null,
+        )
         OutlinedTextField(pass, { pass = it }, label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
       }
     },
     confirmButton = {
-      TextButton(onClick = { onLogin(Server(initial.name.ifEmpty { url.removePrefix("http://").substringBefore('/') }, url.trim(), user.trim(), pass)) }) {
-        Text("Connect")
-      }
+      TextButton(
+        enabled = url.startsWith("smb://") || url.startsWith("http://") || url.startsWith("https://"),
+        onClick = {
+          val name = initial.name.ifEmpty { if (smb != null) SmbPath.parse(smb).host else url.substringAfter("://").substringBefore('/') }
+          onLogin(Server(name, url, user.trim(), pass))
+        },
+      ) { Text("Connect") }
     },
     dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
   )

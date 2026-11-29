@@ -23,7 +23,11 @@ import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.Chapter
 import pl.ninozaur.audiobooks.data.Track
 import pl.ninozaur.audiobooks.remote.RemoteEntry
+import pl.ninozaur.audiobooks.remote.RemoteFolders
 import pl.ninozaur.audiobooks.remote.WebDav
+import pl.ninozaur.audiobooks.remote.isShareUri
+import pl.ninozaur.audiobooks.remote.remoteFolders
+import pl.ninozaur.audiobooks.remote.streamUrl
 
 private const val TAG = "BookImporter"
 
@@ -62,7 +66,18 @@ fun isImage(name: String) = name.extension() in setOf("jpg", "jpeg", "png", "web
 private fun coverRank(name: String) =
   IMAGE_NAMES.indexOfFirst { name.lowercase().startsWith(it) }.let { if (it < 0) 99 else it }
 
-/** Sorts "2.mp3" before "10.mp3": runs of digits compare as numbers. */
+/**
+ * Compares text the Polish way: Ś after S (before T), Ł after L, and so on, with accents and case
+ * otherwise mattering only to break ties. One collator per thread: they aren't thread-safe.
+ */
+private val polishCollator = ThreadLocal.withInitial {
+  java.text.Collator.getInstance(java.util.Locale.forLanguageTag("pl")).apply { strength = java.text.Collator.SECONDARY }
+}
+
+/** Polish alphabetical order, then the exact text, so different texts never count as equal. */
+val alphabetical: Comparator<String> = Comparator { a, b -> polishCollator.get()!!.compare(a, b).takeIf { it != 0 } ?: a.compareTo(b) }
+
+/** Sorts "2.mp3" before "10.mp3": runs of digits compare as numbers, words alphabetically (Polish order). */
 val naturalOrder: Comparator<String> = Comparator { a, b ->
   val re = Regex("\\d+|\\D+")
   val pa = re.findAll(a.lowercase()).map { it.value }.toList()
@@ -73,7 +88,7 @@ val naturalOrder: Comparator<String> = Comparator { a, b ->
     val c =
       if (x[0].isDigit() && y[0].isDigit()) {
         x.trimStart('0').length.compareTo(y.trimStart('0').length).takeIf { it != 0 } ?: x.compareTo(y)
-      } else x.compareTo(y)
+      } else polishCollator.get()!!.compare(x, y).takeIf { it != 0 } ?: x.compareTo(y)
     if (c != 0) return@Comparator c
   }
   pa.size.compareTo(pb.size)
@@ -148,12 +163,13 @@ class SafNode(
   }
 }
 
-class DavNode(private val dav: WebDav, private val entry: RemoteEntry) : Node {
+/** A file or folder on a share (WebDAV or SMB). */
+class RemoteNode(private val folders: RemoteFolders, private val entry: RemoteEntry) : Node {
   override val name get() = entry.name
-  override val uri get() = entry.url.toString()
+  override val uri get() = entry.uri
   override val isDir get() = entry.isDir
   override val size get() = entry.size
-  override suspend fun children() = dav.list(entry.url).map { DavNode(dav, it) }
+  override suspend fun children() = folders.list(entry.uri).map { RemoteNode(folders, it) }
 }
 
 /** A book found by a scan, before tags are read. Tracks are (uri, path inside the book, size). */
@@ -179,7 +195,7 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
   fun rootNode(source: Source): Node =
     if (source.isRemote) {
       val server = settings.serverFor(source.uri) ?: throw IOException("No share for ${source.uri}")
-      DavNode(WebDav(server), RemoteEntry(source.name, source.uri.toHttpUrl(), true, 0))
+      RemoteNode(remoteFolders(server), RemoteEntry(source.name, source.uri, true, 0))
     } else {
       SafNode.root(context, Uri.parse(source.uri))
     }
@@ -215,7 +231,8 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
     }
     val ex = MediaExtractor()
     return try {
-      ex.setDataSource(context, Uri.parse(uri), settings.authFor(uri)?.let { mapOf("Authorization" to it) })
+      val src = streamUrl(uri)
+      ex.setDataSource(context, Uri.parse(src), settings.authFor(src)?.let { mapOf("Authorization" to it) })
       (0 until ex.trackCount).map { ex.getTrackFormat(it) }
         .firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
         ?.getString(MediaFormat.KEY_LANGUAGE).let(::normalizeLanguage)
@@ -227,7 +244,8 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
   }
 
   /** Random access to a file on the phone, downloaded, or on the computer (by HTTP ranges). */
-  fun openBytes(uri: String): Bytes {
+  fun openBytes(address: String): Bytes {
+    val uri = streamUrl(address)
     val u = Uri.parse(uri)
     return when (u.scheme) {
       "http", "https" -> HttpBytes(uri, settings.authFor(uri))
@@ -285,7 +303,8 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
   }
 
   /** Reads a file on the phone or the computer; the caller closes it. */
-  private fun openStream(uri: String): java.io.InputStream? {
+  private fun openStream(address: String): java.io.InputStream? {
+    val uri = streamUrl(address)
     val u = Uri.parse(uri)
     return when (u.scheme) {
       "http", "https" -> {
@@ -299,7 +318,8 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
   }
 
   /** A file's length from its audio track, or 0. */
-  private fun extractorDuration(uri: String): Long {
+  private fun extractorDuration(address: String): Long {
+    val uri = streamUrl(address)
     val ex = MediaExtractor()
     return try {
       ex.setDataSource(context, Uri.parse(uri), settings.authFor(uri)?.let { mapOf("Authorization" to it) })
@@ -428,7 +448,7 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
     val title = canonicalTitle(author, fromTag.title, names)
 
     val cover = when {
-      found.coverUri?.startsWith("http") == true -> fetchCover(found.key, found.coverUri)
+      found.coverUri?.let(::isShareUri) == true -> fetchCover(found.key, streamUrl(found.coverUri))
       found.coverUri != null -> found.coverUri
       else -> embeddedCover?.let { saveCover(found.key, it) }
     }
@@ -449,7 +469,8 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
     )
   }
 
-  private fun setSource(retriever: MediaMetadataRetriever, uri: String) {
+  private fun setSource(retriever: MediaMetadataRetriever, address: String) {
+    val uri = streamUrl(address)
     val u = Uri.parse(uri)
     when (u.scheme) {
       "file" -> retriever.setDataSource(u.path)
@@ -477,7 +498,8 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
   }.getOrNull()
 
   /** Copies a URI (share or phone folder) to [out], continuing a ".part" file left by an earlier try. */
-  suspend fun fetch(uri: String, out: File, progress: suspend (Long) -> Unit) = withContext(Dispatchers.IO) {
+  suspend fun fetch(address: String, out: File, progress: suspend (Long) -> Unit) = withContext(Dispatchers.IO) {
+    val uri = streamUrl(address)
     val part = File(out.path + ".part")
     part.parentFile?.mkdirs()
     val u = Uri.parse(uri)
