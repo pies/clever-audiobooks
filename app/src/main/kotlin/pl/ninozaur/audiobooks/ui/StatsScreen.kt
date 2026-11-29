@@ -1,5 +1,8 @@
 package pl.ninozaur.audiobooks.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import pl.ninozaur.audiobooks.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -58,21 +61,21 @@ fun StatsScreen(onBack: () -> Unit) {
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text("Statistics") },
+        title = { Text(stringResource(R.string.statistics)) },
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
       )
     },
   ) { padding ->
     Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
       Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Tile("Today", formatLength(perDay[today] ?: 0), Modifier.weight(1f))
-        Tile("This week", formatLength(week), Modifier.weight(1f))
+        Tile(stringResource(R.string.stats_today), formatLength(perDay[today] ?: 0), Modifier.weight(1f))
+        Tile(stringResource(R.string.stats_week), formatLength(week), Modifier.weight(1f))
       }
       Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Tile("Streak", if (streak == 1) "1 day" else "$streak days", Modifier.weight(1f))
-        Tile("Finished", "$finished ($finishedThisYear this year)", Modifier.weight(1f))
+        Tile(stringResource(R.string.stats_streak), pluralStringResource(R.plurals.days_count, streak, streak), Modifier.weight(1f))
+        Tile(stringResource(R.string.stats_finished), stringResource(R.string.stats_finished_value, finished, finishedThisYear), Modifier.weight(1f))
       }
-      Text("Last two weeks", style = MaterialTheme.typography.titleSmall)
+      Text(stringResource(R.string.stats_two_weeks), style = MaterialTheme.typography.titleSmall)
       val top = last14.maxOf { it.second }.coerceAtLeast(60_000)
       Row(Modifier.fillMaxWidth().height(120.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.Bottom) {
         last14.forEach { (_, ms) ->
@@ -84,15 +87,15 @@ fun StatsScreen(onBack: () -> Unit) {
           }
         }
       }
-      Text("On average ${formatLength(avg)} a day.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(stringResource(R.string.stats_average, formatLength(avg)), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
       val reading = books.filter { it.book.starred && !it.book.finished && it.playedMs > 0 }
       if (reading.isNotEmpty()) {
-        Text("At your pace", style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.stats_pace), style = MaterialTheme.typography.titleSmall)
         reading.forEach { b ->
           val left = (b.book.durationMs - b.playedMs).coerceAtLeast(0)
           val days = if (avg > 0) (left + avg - 1) / avg else null
           Text(
-            "${b.book.title}: ${formatLength(left)} left" + (days?.let { if (it <= 1) ", about a day" else ", about $it days" } ?: ""),
+            stringResource(R.string.stats_left, b.book.title, formatLength(left)) + (days?.let { if (it <= 1) stringResource(R.string.stats_about_a_day) else pluralStringResource(R.plurals.about_days, it.toInt(), it.toInt()) } ?: ""),
             style = MaterialTheme.typography.bodyMedium,
           )
         }

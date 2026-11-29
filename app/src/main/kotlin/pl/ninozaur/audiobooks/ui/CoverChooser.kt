@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.R
+import androidx.compose.ui.res.stringResource
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -57,7 +59,7 @@ fun CoverChooser(book: Book, onDismiss: () -> Unit) {
   fun use(uri: Uri) {
     context.app.scope.launch {
       runCatching { context.app.importer.setCustomCover(book.id, uri) }
-        .onFailure { Toast.makeText(context, "Can't get that cover: ${it.message}", Toast.LENGTH_LONG).show() }
+        .onFailure { Toast.makeText(context, context.getString(R.string.cant_get_cover, it.message ?: ""), Toast.LENGTH_LONG).show() }
     }
     onDismiss()
   }
@@ -65,7 +67,7 @@ fun CoverChooser(book: Book, onDismiss: () -> Unit) {
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Cover for ${book.title}", maxLines = 2, overflow = TextOverflow.Ellipsis) },
+    title = { Text(stringResource(R.string.cover_for, book.title), maxLines = 2, overflow = TextOverflow.Ellipsis) },
     text = {
       Column {
         LazyVerticalGrid(
@@ -82,7 +84,7 @@ fun CoverChooser(book: Book, onDismiss: () -> Unit) {
             ) {
               Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Icon(Icons.Default.AddPhotoAlternate, null)
-                Text("Photos", style = MaterialTheme.typography.labelSmall)
+                Text(stringResource(R.string.photos), style = MaterialTheme.typography.labelSmall)
               }
             }
           }
@@ -98,11 +100,11 @@ fun CoverChooser(book: Book, onDismiss: () -> Unit) {
         }
         when {
           choices == null -> Row { CircularProgressIndicator(Modifier.padding(top = 12.dp).size(24.dp)) }
-          choices!!.isEmpty() -> Text("No covers found online.", modifier = Modifier.padding(top = 12.dp))
+          choices!!.isEmpty() -> Text(stringResource(R.string.no_covers), modifier = Modifier.padding(top = 12.dp))
         }
       }
     },
-    confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
   )
 }
 

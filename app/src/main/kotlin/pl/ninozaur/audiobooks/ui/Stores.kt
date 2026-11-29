@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.R
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
@@ -30,14 +32,14 @@ import androidx.compose.ui.unit.dp
  * and others have no API); it opens them in a browser tab where you compare prices and buy, then
  * open or share the downloaded zip with the app.
  */
-data class Store(val name: String, val note: String, val searchUrl: (String) -> String)
+data class Store(val name: String, @androidx.annotation.StringRes val note: Int, val searchUrl: (String) -> String)
 
 val STORES = listOf(
-  Store("upolujebooka.pl", "Polish: compares prices across stores") { q ->
+  Store("upolujebooka.pl", R.string.store_upoluj) { q ->
     // Its search pages are /szukaj,<phrase>.html.
     "https://upolujebooka.pl/szukaj," + Uri.encode(q.trim()) + ".html"
   },
-  Store("Libro.fm", "English: DRM-free audiobooks") { q -> "https://libro.fm/search?q=" + Uri.encode(q.trim()) },
+  Store("Libro.fm", R.string.store_librofm) { q -> "https://libro.fm/search?q=" + Uri.encode(q.trim()) },
 )
 
 fun openStore(context: Context, store: Store, query: String) {
@@ -51,12 +53,12 @@ fun StoreSearchDialog(initial: String, onDismiss: () -> Unit) {
   var query by remember { mutableStateOf(initial) }
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Find to buy") },
+    title = { Text(stringResource(R.string.find_to_buy)) },
     text = {
       Column {
         OutlinedTextField(
           query, { query = it },
-          label = { Text("Title or author") },
+          label = { Text(stringResource(R.string.title_or_author)) },
           singleLine = true,
           keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
           keyboardActions = KeyboardActions(onSearch = { if (query.isNotBlank()) { openStore(context, STORES.first(), query); onDismiss() } }),
@@ -65,7 +67,7 @@ fun StoreSearchDialog(initial: String, onDismiss: () -> Unit) {
         STORES.forEach { store ->
           ListItem(
             headlineContent = { Text(store.name) },
-            supportingContent = { Text(store.note) },
+            supportingContent = { Text(stringResource(store.note)) },
             modifier = Modifier.padding(top = 4.dp).clickable(enabled = query.isNotBlank()) {
               openStore(context, store, query)
               onDismiss()
@@ -73,13 +75,13 @@ fun StoreSearchDialog(initial: String, onDismiss: () -> Unit) {
           )
         }
         Text(
-          "After buying, open the downloaded zip with Clever Audiobooks (or share it) to add the book.",
+          stringResource(R.string.after_buying),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.padding(top = 8.dp),
         )
       }
     },
-    confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
   )
 }

@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.R
 import android.content.Context
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -362,13 +363,13 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
    * the naming rules change. Returns how many books the source has.
    */
   suspend fun scanSource(source: Source, reread: Boolean = false, progress: suspend (String) -> Unit = {}): Int = withContext(Dispatchers.IO) {
-    progress("looking for books…")
+    progress(context.getString(R.string.scan_looking))
     val found = findBooks(rootNode(source))
     val known = db.books().booksInSource(source.uri).associateBy { it.sourceKey }
     // Books found when a folder is first added aren't "new"; the folder is.
     val firstScan = known.isEmpty()
     for ((i, f) in found.withIndex()) {
-      progress("book ${i + 1} of ${found.size}")
+      progress(context.getString(R.string.scan_book_of, i + 1, found.size))
       val old = known[f.key]
       // Reading tags means opening every file (over WiFi for shares); skip books that haven't changed.
       // (A book whose cover was lost, e.g. after a restore, is read again for it.)

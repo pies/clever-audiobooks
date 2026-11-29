@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.data.Track
 import android.content.Context
 import android.media.MediaCodec
@@ -179,7 +180,7 @@ class LanguageWorker(context: Context, params: WorkerParameters) : CoroutineWork
     while (true) {
       val book = dao.nextWithoutLanguage() ?: break
       done++
-      setProgress(workDataOf(KEY_STATUS to "Listening for the language: book $done of $total"))
+      setProgress(workDataOf(KEY_STATUS to applicationContext.getString(R.string.listening_language, done, total)))
       val track = dao.tracks(book.id).maxByOrNull { it.durationMs.coerceAtMost(60 * 60_000L) } ?: dao.tracks(book.id).firstOrNull()
       val result = try {
         track?.let { t -> pl.ninozaur.audiobooks.remote.streamUrl(t.playUri).let { u -> spoken.detect(u, t.durationMs, app.settings.authFor(u)?.let { mapOf("Authorization" to it) }) } }
@@ -535,8 +536,8 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
     // Saved after each file and each pause, so an interruption (unplugging, an update) carries on.
     val progress = WhisperProgress.load(applicationContext, book.id)
     for (t in tracks.filter { it.idx >= progress.next }) {
-      val part = if (tracks.size > 1) " · part ${t.idx + 1} of ${tracks.size}" else ""
-      status("Listening for chapters: ${book.title}$part")
+      val part = if (tracks.size > 1) applicationContext.getString(R.string.part_n_of, t.idx + 1, tracks.size) else ""
+      status(applicationContext.getString(R.string.listening_chapters, book.title + part))
       if (t.durationMs >= 20 * 60_000L) {
         val src = pl.ninozaur.audiobooks.remote.streamUrl(t.playUri)
         val headers = app.settings.authFor(src)?.let { mapOf("Authorization" to it) }
@@ -600,7 +601,7 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
       if (x.a.word != y.a.word) continue
       val missing = ((x.a.number!! + 1) until y.a.number!!).toMutableSet()
       if (missing.isEmpty() || missing.size > 5) continue
-      status("Listening for chapters: ${book.title} · looking for ${x.a.word.lowercase()} ${missing.joinToString()}")
+      status(applicationContext.getString(R.string.looking_for_missing, book.title, x.a.word.lowercase(), missing.joinToString()))
       var budget = missing.size * 4
       for (t in tracks.filter { it.idx in x.track..y.track && it.durationMs >= 20 * 60_000L }) {
         if (missing.isEmpty() || budget <= 0) break

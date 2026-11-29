@@ -60,7 +60,7 @@ class App : Application() {
     settings.migrateFolders { uri -> androidx.documentfile.provider.DocumentFile.fromTreeUri(this, android.net.Uri.parse(uri))?.name }
     importer = BookImporter(this, db, settings)
     getSystemService(NotificationManager::class.java).createNotificationChannel(
-      NotificationChannel(DOWNLOAD_CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW)
+      NotificationChannel(DOWNLOAD_CHANNEL, getString(R.string.channel_downloads), NotificationManager.IMPORTANCE_LOW)
     )
     // After a restore from backup, covers other than chosen ones are missing: forget them, so the
     // scan and the lookup bring them back.

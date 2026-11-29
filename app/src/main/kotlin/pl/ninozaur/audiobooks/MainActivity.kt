@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
     fun startImport(zip: Uri) {
       scope.launch {
         val name = displayName(zip)?.substringBeforeLast('.') ?: "Book"
-        Toast.makeText(this@MainActivity, "Adding $name…", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this@MainActivity, getString(R.string.adding_ellipsis, name), Toast.LENGTH_SHORT).show()
         val cached = File(cacheDir, "import-${System.nanoTime()}.zip")
         try {
           withContext(Dispatchers.IO) {
@@ -100,7 +100,7 @@ class MainActivity : ComponentActivity() {
           ZipImportWorker.enqueue(this@MainActivity, cached, name)
         } catch (e: Exception) {
           cached.delete()
-          Toast.makeText(this@MainActivity, "Can't read the zip: ${e.message}", Toast.LENGTH_LONG).show()
+          Toast.makeText(this@MainActivity, getString(R.string.cant_read_zip, e.message ?: ""), Toast.LENGTH_LONG).show()
         }
       }
     }
@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
       if (canWrite(settings.libraryFolder)) startImport(zip)
       else {
         waitingZip = zip
-        Toast.makeText(this@MainActivity, "Choose the phone folder to keep your books in", Toast.LENGTH_LONG).show()
+        Toast.makeText(this@MainActivity, getString(R.string.choose_library_folder), Toast.LENGTH_LONG).show()
         pickLibraryFolder()
       }
     }

@@ -291,12 +291,9 @@ class PlaybackService : MediaLibraryService() {
         player.play()
         return@launch
       }
-      val share = pl.ninozaur.audiobooks.remote.Shares.serverFor(track.uri)?.name ?: "the shared folder"
+      val share = pl.ninozaur.audiobooks.remote.Shares.serverFor(track.uri)?.name ?: getString(R.string.the_shared_folder)
       val onPhone = tracks.count { it.localUri != null }
-      val message = "Can't reach $share. " + when {
-        onPhone == 0 -> "This book isn't on the phone yet: it plays on the home WiFi, where it can also be downloaded."
-        else -> "The rest of this book isn't on the phone yet: it plays on the home WiFi, where it can also be downloaded."
-      }
+      val message = getString(if (onPhone == 0) R.string.cant_reach_share else R.string.cant_reach_share_rest, share)
       failure = androidx.media3.common.PlaybackException(message, error, androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
       session.setPlaybackException(failure)
     }
@@ -456,8 +453,8 @@ class PlaybackService : MediaLibraryService() {
   private fun sleepButton() = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
     .setCustomIconResId(R.drawable.ic_bedtime)
     .setDisplayName(
-      sleep.takeIf { ::sleep.isInitialized && it.isRunning }?.remainingMs?.let { "Sleep in ${it / 60_000 + 1} min: tap to start over" }
-        ?: "Sleep timer"
+      sleep.takeIf { ::sleep.isInitialized && it.isRunning }?.remainingMs?.let { getString(R.string.sleep_in_min_restart, (it / 60_000 + 1).toInt()) }
+        ?: getString(R.string.sleep_timer)
     )
     .setSessionCommand(SessionCommand(CMD_SLEEP_TOGGLE, Bundle.EMPTY))
     .build()
@@ -488,9 +485,9 @@ class PlaybackService : MediaLibraryService() {
     val forward = settings.skipForwardMs
     return listOf(
       CommandButton.Builder(skipIcon(back, back = true)).setPlayerCommand(Player.COMMAND_SEEK_BACK)
-        .setDisplayName("Back ${back / 1000} s").setSlots(CommandButton.SLOT_BACK).build(),
+        .setDisplayName(getString(R.string.back_s, (back / 1000).toInt())).setSlots(CommandButton.SLOT_BACK).build(),
       CommandButton.Builder(skipIcon(forward, back = false)).setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
-        .setDisplayName("Forward ${forward / 1000} s").setSlots(CommandButton.SLOT_FORWARD).build(),
+        .setDisplayName(getString(R.string.forward_s, (forward / 1000).toInt())).setSlots(CommandButton.SLOT_FORWARD).build(),
     ) + if (carControllers.isEmpty()) listOf(sleepButton()) else carButtons()
   }
 
@@ -519,10 +516,10 @@ class PlaybackService : MediaLibraryService() {
     }
     return when {
       parentId == ROOT -> listOf(
-        folder(BEDSIDE, "Bedside table", icon = R.drawable.ic_bedtime, playables = GRID),
-        folder(RECENT, "Recent", icon = R.drawable.ic_tab_recent, playables = GRID),
-        folder(AUTHORS, "Authors", icon = R.drawable.ic_tab_authors, folders = LIST),
-        folder(ALL, "All books", icon = R.drawable.ic_tab_all, playables = LIST),
+        folder(BEDSIDE, getString(R.string.home_title), icon = R.drawable.ic_bedtime, playables = GRID),
+        folder(RECENT, getString(R.string.car_recent), icon = R.drawable.ic_tab_recent, playables = GRID),
+        folder(AUTHORS, getString(R.string.car_authors), icon = R.drawable.ic_tab_authors, folders = LIST),
+        folder(ALL, getString(R.string.car_all), icon = R.drawable.ic_tab_all, playables = LIST),
       )
       // Books that can play now first: ones on a share that's out of reach go last.
       parentId == BEDSIDE -> withProgress(db.books().filter { it.starred }.sortedByDescending { it.lastPlayedAt }.sortedBy { !app.playableNow(it) })
@@ -617,7 +614,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onGetLibraryRoot(
       session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?,
     ): ListenableFuture<LibraryResult<MediaItem>> =
-      Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, "Audiobooks"), params))
+      Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, getString(R.string.car_root)), params))
 
     override fun onGetChildren(
       session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String,
@@ -702,7 +699,7 @@ class PlaybackService : MediaLibraryService() {
     .setMediaMetadata(
       MediaMetadata.Builder().setTitle(book.title).setArtist(book.author).setAlbumTitle(book.title)
         .setSubtitle(
-          (if (app.playableNow(book)) "" else "Home WiFi only · ") +
+          (if (app.playableNow(book)) "" else getString(R.string.home_wifi_only)) +
             (book.series?.let { s -> s + (book.seriesIndex?.let { " #${formatIndex(it)}" } ?: "") } ?: book.author.orEmpty())
         )
         .setExtras(Bundle().apply {

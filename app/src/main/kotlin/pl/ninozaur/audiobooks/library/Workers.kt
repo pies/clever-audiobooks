@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.R
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
@@ -63,9 +64,9 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
     // Android may refuse a foreground notification for a scan started in the background (the
     // periodic one); it then runs as ordinary background work.
     suspend fun show(status: String) {
-      runCatching { setForeground(applicationContext.progressNotification(NOTIFICATION, "Updating the library", status)) }
+      runCatching { setForeground(applicationContext.progressNotification(NOTIFICATION, applicationContext.getString(R.string.notif_updating), status)) }
     }
-    show("Looking for books…")
+    show(applicationContext.getString(R.string.looking_for_books))
     var failed = false
     // When the rules for titles and authors change, every book's name is read again once.
     val reread = app.settings.namingVersion < NAMING_VERSION
@@ -75,7 +76,7 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
       try {
         app.importer.scanSource(s, reread) { step ->
           // "Scanning: 1/2 · book 12 of 150": which source of how many, and how far in it.
-          val status = "Scanning: ${k + 1}/${sources.size} · $step"
+          val status = applicationContext.getString(R.string.scanning, k + 1, sources.size, step)
           setProgress(workDataOf(KEY_STATUS to status))
           show(status)
         }
@@ -142,7 +143,7 @@ class ZipImportWorker(context: Context, params: WorkerParameters) : CoroutineWor
     val name = inputData.getString(KEY_NAME)!!
     val library = app.settings.libraryFolder ?: return Result.failure()
     val nid = id.hashCode()
-    setForeground(applicationContext.progressNotification(nid, "Adding $name", "Unpacking…"))
+    setForeground(applicationContext.progressNotification(nid, applicationContext.getString(R.string.adding_named, name), applicationContext.getString(R.string.unpacking)))
     return try {
       val root = DocumentFile.fromTreeUri(applicationContext, Uri.parse(library)) ?: throw IOException("Can't open the library folder")
       val bookDir = root.createDirectory(uniqueName(root, name)) ?: throw IOException("Can't create a folder in the library folder")
@@ -159,12 +160,12 @@ class ZipImportWorker(context: Context, params: WorkerParameters) : CoroutineWor
       }
       zip.delete()
       LibraryScanWorker.start(applicationContext, library)
-      applicationContext.notifyDone(nid, "Added $name ($count files)")
+      applicationContext.notifyDone(nid, applicationContext.getString(R.string.added_files, name, count))
       Result.success()
     } catch (e: Exception) {
       Log.w("ZipImport", "Can't import $name", e)
       zip.delete()
-      applicationContext.notifyDone(nid, "Couldn't add $name: ${e.message}")
+      applicationContext.notifyDone(nid, applicationContext.getString(R.string.could_not_add, name, e.message ?: ""))
       Result.failure()
     }
   }
@@ -212,7 +213,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
       val tracks = db.tracks(bookId).filter { it.idx <= until }.sortedWith(compareBy({ it.idx < from }, { it.idx }))
       val total = tracks.sumOf { it.size }
       var done = tracks.filter { it.localUri != null }.sumOf { it.size }
-      setForeground(applicationContext.progressNotification(nid, book.title, "Starting…"))
+      setForeground(applicationContext.progressNotification(nid, book.title, applicationContext.getString(R.string.starting)))
       for (t in tracks) {
         if (t.localUri != null) continue
         val fileName = "%03d %s".format(t.idx + 1, Uri.parse(t.uri).lastPathSegment ?: "track.mp3")
@@ -225,12 +226,12 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         // Saved per file, so playback switches to the local copy as soon as each one is there.
         db.upsertTracks(listOf(t.copy(localUri = Uri.fromFile(out).toString())))
       }
-      applicationContext.notifyDone(nid, if (until == Int.MAX_VALUE) "Downloaded ${book.title}" else "Downloaded the next part of ${book.title}")
+      applicationContext.notifyDone(nid, applicationContext.getString(if (until == Int.MAX_VALUE) R.string.downloaded_named else R.string.downloaded_next_part, book.title))
       Result.success()
     } catch (e: IOException) {
       Log.w("Download", "Download of ${book.title} failed", e)
       if (runAttemptCount < 5) Result.retry()
-      else Result.failure().also { applicationContext.notifyDone(nid, "Couldn't download ${book.title}: ${e.message}") }
+      else Result.failure().also { applicationContext.notifyDone(nid, applicationContext.getString(R.string.could_not_download, book.title, e.message ?: "")) }
     }
   }
 
@@ -274,7 +275,7 @@ class ChapterWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     while (true) {
       val book = dao.nextForChapters() ?: break
       done++
-      setProgress(workDataOf(KEY_STATUS to "Reading chapters: book $done"))
+      setProgress(workDataOf(KEY_STATUS to applicationContext.getString(R.string.reading_chapters, done)))
       try {
         val n = app.importer.readChapters(book)
         if (n > 0) Log.i("Chapters", "${book.title}: $n chapters")
