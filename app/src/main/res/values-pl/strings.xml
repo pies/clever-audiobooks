@@ -178,6 +178,8 @@
     <string name="play">Odtwórz</string>
     <string name="plays_on_home_wifi">Gra w domowym WiFi</string>
     <string name="previous_chapter">Poprzedni rozdział</string>
+    <string name="privacy_policy">Polityka prywatności</string>
+    <string name="privacy_policy_sub">Co trafia do sieci, a co zostaje w telefonie</string>
     <string name="reachable">Dostępny</string>
     <string name="reached_away">Połączono przez adres spoza domu</string>
     <string name="reading_chapters">Czytanie rozdziałów: książka %1$d</string>
@@ -198,6 +200,7 @@
     <string name="search_hint">Tytuł, autor lub seria</string>
     <string name="seconds_short">%1$d s</string>
     <string name="settings">Ustawienia</string>
+    <string name="settings_about">O aplikacji</string>
     <string name="settings_downloads">Pobieranie</string>
     <string name="settings_hidden_sub">Ukryte książki, do ponownego pokazania</string>
     <string name="settings_library">Biblioteka</string>
@@ -248,6 +251,8 @@
     <string name="sound_speech">Wyraźna mowa</string>
     <string name="sound_speech_about">Mniej dudnienia, wyraźniejsze głosy, łagodniejsze „s”</string>
     <string name="sound_use_library">Użyj profilu biblioteki</string>
+    <string name="source_code">Kod źródłowy</string>
+    <string name="source_code_sub">Otwarte źródło, licencja MIT</string>
     <string name="sources_about">Książki z tych folderów pojawiają się same. Foldery udostępnione grają przez WiFi, dopóki nie pobierzesz książki. Dodane pliki zip są rozpakowywane do wybranego folderu w telefonie.</string>
     <string name="speed">Prędkość</string>
     <string name="spoken_chapters">Znajduj czytane rozdziały</string>
@@ -282,6 +287,7 @@
     <string name="untable">Zdejmij z nocnego stolika</string>
     <string name="user_help">Windows: Twój użytkownik lub e-mail konta Microsoft. Mac: nazwa użytkownika Maca.</string>
     <string name="user_optional">Użytkownik (puste, jeśli brak)</string>
+    <string name="version">Wersja %1$s</string>
     <string name="welcome_books_text">Dodaj folder; jego książki pojawią się same, a nowe zostaną dodane później. Więcej folderów dodasz w Ustawieniach.</string>
     <string name="welcome_books_title">Gdzie są Twoje książki?</string>
     <string name="welcome_by_itself_title">Co aplikacja robi sama</string>

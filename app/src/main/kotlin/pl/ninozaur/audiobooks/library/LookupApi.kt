@@ -27,12 +27,18 @@ object LookupApi {
     val pending: Boolean = false, val retryAfterS: Int = 0,
   )
 
+  /** The service is busy (too many requests from here, or its daily share of new books is used): wait. */
+  class Busy(val retryAfterS: Int) : Exception("Lookup service busy for ${retryAfterS}s")
+
   val enabled get() = BuildConfig.LOOKUP_API_URL.isNotEmpty() && BuildConfig.LOOKUP_API_KEY.isNotEmpty()
 
   // A new book can take the server a while (it spaces out its requests to each source).
   private val client by lazy { WebDav.client.newBuilder().callTimeout(60, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build() }
 
-  /** The service's answer, or null when it's off, unreachable or fails: the app then looks the book up itself. */
+  /**
+   * The service's answer, or null when it's off, unreachable or fails: the app then looks the book
+   * up itself. Throws [Busy] when the service asks to wait.
+   */
   suspend fun lookup(title: String, author: String?, language: String?, hasCover: Boolean): Answer? {
     if (!enabled) return null
     val url = "${BuildConfig.LOOKUP_API_URL.trimEnd('/')}/v1/lookup".toHttpUrl().newBuilder()
@@ -45,6 +51,9 @@ object LookupApi {
     return withContext(Dispatchers.IO) {
       try {
         client.newCall(request).execute().use { r ->
+          if (r.code == 429 || r.code == 503) {
+            throw Busy(r.header("Retry-After")?.toIntOrNull()?.coerceIn(5, 86_400) ?: 60)
+          }
           if (!r.isSuccessful) {
             Log.w("LookupApi", "HTTP ${r.code}")
             null

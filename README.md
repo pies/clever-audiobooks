@@ -47,3 +47,7 @@ in Android Auto's developer settings.
 ## Licence
 
 MIT, see `LICENSE`. whisper.cpp is MIT-licensed; the Whisper model is MIT-licensed by OpenAI.
+
+## Privacy
+
+No account, no ads, no analytics. Lookups send only a book's title, author and language. See [PRIVACY.md](PRIVACY.md).

@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks.ui
 
+import androidx.compose.material.icons.filled.Info
 import pl.ninozaur.audiobooks.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.filled.Download
@@ -252,6 +253,21 @@ fun SettingsScreen(
         whisperChapters = it; s.whisperChapters = it
         if (it) pl.ninozaur.audiobooks.library.WhisperChapterWorker.start(context)
       }
+
+      Section(stringResource(R.string.settings_about))
+      fun open(url: String) = androidx.browser.customtabs.CustomTabsIntent.Builder().build().launchUrl(context, android.net.Uri.parse(url))
+      LinkRow(Icons.Default.Info, stringResource(R.string.privacy_policy), stringResource(R.string.privacy_policy_sub)) {
+        open("https://github.com/pies/clever-audiobooks/blob/main/PRIVACY.md")
+      }
+      LinkRow(Icons.Default.Info, stringResource(R.string.source_code), stringResource(R.string.source_code_sub)) {
+        open("https://github.com/pies/clever-audiobooks")
+      }
+      Text(
+        stringResource(R.string.version, pl.ninozaur.audiobooks.BuildConfig.VERSION_NAME),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+      )
     }
   }
 }

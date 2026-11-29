@@ -417,7 +417,15 @@ class LookupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
       var language = book.language ?: dao.allCopies().firstOrNull { it.hiddenBy == book.id && it.language != null }?.language
       // The lookup service first: one request, answered from its cache or by the sources it asks.
       // Unreachable or off: the app asks the sources itself, as below.
-      LookupApi.lookup(book.title, author, language, hasCover = book.coverUri != null)?.let { a ->
+      val answer = try {
+        LookupApi.lookup(book.title, author, language, hasCover = book.coverUri != null)
+      } catch (busy: LookupApi.Busy) {
+        // The service asks to wait: carry on then, rather than asking the sources from here.
+        Log.i("Lookup", busy.message.orEmpty())
+        startLater(applicationContext, busy.retryAfterS * 1000L)
+        return Result.success()
+      }
+      answer?.let { a ->
         var series = a.series
         var seriesIndex = a.index
         var coverUrl = a.coverUrl
