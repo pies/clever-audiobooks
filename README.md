@@ -29,8 +29,8 @@ An Android audiobook player for books on your phone and on your computer.
 You need JDK 21, the Android SDK with NDK 30 and CMake, and the whisper.cpp submodule:
 
 ```sh
-git clone --recurse-submodules https://github.com/pies/clever-audiobook-player
-cd clever-audiobook-player
+git clone --recurse-submodules https://github.com/pies/clever-audiobooks
+cd clever-audiobooks
 ./gradlew assembleFullDebug
 ```
 
