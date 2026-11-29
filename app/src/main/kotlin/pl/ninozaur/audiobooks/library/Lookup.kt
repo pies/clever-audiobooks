@@ -405,6 +405,8 @@ class LookupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     val dao = app.db.books()
     while (true) {
       val book = dao.nextToLookUp() ?: run {
+        // Books queued by the lookup service: wake up when the next one is due.
+        dao.nextLookupDue()?.let { due -> startLater(applicationContext, due - System.currentTimeMillis()) }
         // Books the lookup couldn't place in a language: Whisper listens to them.
         if (dao.countWithoutLanguage() > 0) LanguageWorker.start(applicationContext)
         return Result.success()
@@ -426,8 +428,13 @@ class LookupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
           if (series == null && au?.series != null) { series = au.series; seriesIndex = au.seriesIndex }
           if (coverUrl == null) coverUrl = au?.coverUrl
         }
-        Log.i("Lookup", "${book.title}: ${series ?: "no series"}${seriesIndex?.let { " #$it" } ?: ""}, ${lang ?: "language unknown"} (${LookupApi.NAME})")
-        save(book, series, seriesIndex, coverUrl, lang)
+        Log.i("Lookup", "${book.title}: ${series ?: "no series"}${seriesIndex?.let { " #$it" } ?: ""}, ${lang ?: "language unknown"} (${LookupApi.NAME}${if (a.pending) ", more to come" else ""})")
+        if (a.pending && book.lookupTries < MAX_TRIES) {
+          // Queued for the shops: what's known now goes in, and the book is asked again later,
+          // waiting twice as long each time (up to an hour).
+          val waitS = (maxOf(a.retryAfterS, 30).toLong() shl book.lookupTries).coerceAtMost(3_600)
+          save(book, series, seriesIndex, coverUrl, lang, again = System.currentTimeMillis() + waitS * 1000)
+        } else save(book, series, seriesIndex, coverUrl, lang)
         learnNames(book, BookInfo(null, null, null, LookupApi.NAME, title = a.title, authors = listOfNotNull(a.author)))
         continue
       }
@@ -492,8 +499,11 @@ class LookupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     }
   }
 
-  /** Fills what the book lacks (a series, number, cover or language it has stays) and marks it looked up. */
-  private suspend fun save(book: Book, series: String?, seriesIndex: Float?, coverUrl: String?, language: String?) {
+  /**
+   * Fills what the book lacks (a series, number, cover or language it has stays) and marks it
+   * looked up — or, with [again], to be asked again at that time.
+   */
+  private suspend fun save(book: Book, series: String?, seriesIndex: Float?, coverUrl: String?, language: String?, again: Long? = null) {
     val app = applicationContext.app
     val dao = app.db.books()
     val cover = if (book.coverUri == null) coverUrl?.let { app.importer.downloadCover(book.sourceKey, it) } else null
@@ -504,7 +514,9 @@ class LookupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         seriesIndex = fresh.seriesIndex ?: seriesIndex,
         coverUri = fresh.coverUri ?: cover,
         language = fresh.language ?: language,
-        lookedUp = true,
+        lookedUp = again == null,
+        lookupAfter = again ?: 0,
+        lookupTries = if (again != null) fresh.lookupTries + 1 else 0,
       )
     )
   }
@@ -576,6 +588,21 @@ class LookupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
   }
 
   companion object {
+    /** How many times a book is asked again while the lookup service's queue works on it. */
+    const val MAX_TRIES = 8
+
+    /** Runs again in [delayMs], for books the lookup service queued. */
+    fun startLater(context: Context, delayMs: Long) {
+      WorkManager.getInstance(context).enqueueUniqueWork(
+        "lookup-later",
+        ExistingWorkPolicy.REPLACE,
+        OneTimeWorkRequestBuilder<LookupWorker>()
+          .setInitialDelay(delayMs.coerceAtLeast(5_000), java.util.concurrent.TimeUnit.MILLISECONDS)
+          .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+          .build(),
+      )
+    }
+
     fun start(context: Context) {
       WorkManager.getInstance(context).enqueueUniqueWork(
         "lookup",

@@ -23,6 +23,8 @@ object LookupApi {
   data class Answer(
     val series: String?, val index: Float?, val language: String?, val coverUrl: String?,
     val title: String?, val author: String?,
+    /** The service queued the book for the shops: ask again in [retryAfterS] seconds. */
+    val pending: Boolean = false, val retryAfterS: Int = 0,
   )
 
   val enabled get() = BuildConfig.LOOKUP_API_URL.isNotEmpty() && BuildConfig.LOOKUP_API_KEY.isNotEmpty()
@@ -68,6 +70,8 @@ object LookupApi {
       coverUrl = str("coverUrl"),
       title = str("title"),
       author = str("author"),
+      pending = o.optBoolean("pending", false),
+      retryAfterS = o.optInt("retryAfter", 0),
     )
   }
 }

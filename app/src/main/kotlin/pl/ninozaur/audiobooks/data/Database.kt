@@ -55,6 +55,10 @@ data class Book(
   val series: String? = null,
   val seriesIndex: Float? = null,
   @ColumnInfo(defaultValue = "0") val lookedUp: Boolean = false,
+  /** Not looked up again before this time (ms): the lookup service queued it for the shops. */
+  @ColumnInfo(defaultValue = "0") val lookupAfter: Long = 0,
+  /** How many times the lookup service has answered "pending" for it. */
+  @ColumnInfo(defaultValue = "0") val lookupTries: Int = 0,
   /** "pl", "en", or null when not known: from the tags, else from the lookup. */
   val language: String? = null,
   /** Equaliser preset for this book; null: the default one (Settings). */
@@ -198,10 +202,15 @@ interface BookDao {
   )
   suspend fun savePosition(id: Long, trackIndex: Int, positionMs: Long, finished: Boolean, now: Long = System.currentTimeMillis())
 
-  @Query("SELECT * FROM books WHERE lookedUp = 0 AND hiddenBy IS NULL AND hidden = 0 ORDER BY lastPlayedAt DESC, starred DESC LIMIT 1")
-  suspend fun nextToLookUp(): Book?
+  @Query("SELECT * FROM books WHERE lookedUp = 0 AND lookupAfter <= :now AND hiddenBy IS NULL AND hidden = 0 ORDER BY lastPlayedAt DESC, starred DESC LIMIT 1")
+  suspend fun nextToLookUp(now: Long = System.currentTimeMillis()): Book?
 
-  @Query("SELECT COUNT(*) FROM books WHERE lookedUp = 0 AND hiddenBy IS NULL AND hidden = 0")
+  /** When the next book waiting for the lookup service is due, if any. */
+  @Query("SELECT MIN(lookupAfter) FROM books WHERE lookedUp = 0 AND lookupAfter > 0 AND hiddenBy IS NULL AND hidden = 0")
+  suspend fun nextLookupDue(): Long?
+
+  // Books waiting for the lookup service's queue don't count: the status line is for work now.
+  @Query("SELECT COUNT(*) FROM books WHERE lookedUp = 0 AND lookupTries = 0 AND hiddenBy IS NULL AND hidden = 0")
   fun observeToLookUp(): Flow<Int>
 
   @Query("SELECT COUNT(*) FROM books WHERE hiddenBy IS NULL AND hidden = 0")
@@ -388,7 +397,7 @@ interface NameDao {
   suspend fun add(name: Name): Long
 }
 
-@Database(entities = [Book::class, Track::class, Name::class, Chapter::class, Listening::class], version = 13, exportSchema = false)
+@Database(entities = [Book::class, Track::class, Name::class, Chapter::class, Listening::class], version = 14, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
   abstract fun books(): BookDao
   abstract fun names(): NameDao
@@ -396,10 +405,18 @@ abstract class AppDatabase : RoomDatabase() {
   companion object {
     fun create(context: Context): AppDatabase =
       Room.databaseBuilder(context, AppDatabase::class.java, "audiobooks.db")
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
         .build()
 
     /** Sound options per book, combinable, replacing one equaliser preset. */
+    /** Books the lookup service queued for the shops are asked again later. */
+    private val MIGRATION_13_14 = object : Migration(13, 14) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE books ADD COLUMN lookupAfter INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE books ADD COLUMN lookupTries INTEGER NOT NULL DEFAULT 0")
+      }
+    }
+
     /**
      * Learned titles that added an edition note in brackets ("Roadkill (Original Recording)") are
      * forgotten, and books renamed by them get their own title back.

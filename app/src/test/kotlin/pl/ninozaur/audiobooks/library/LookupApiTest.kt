@@ -17,4 +17,11 @@ class LookupApiTest {
     assertNull(a.language)
     assertNull(a.coverUrl)
   }
+
+  @Test fun pending() {
+    val a = LookupApi.parse("""{"coverUrl":"https://x/c.jpg","language":"pl","pending":true,"retryAfter":60}""")
+    assertEquals(true, a.pending)
+    assertEquals(60, a.retryAfterS)
+    assertEquals(false, LookupApi.parse("""{"series":"Wiedźmin","index":1}""").pending)
+  }
 }
