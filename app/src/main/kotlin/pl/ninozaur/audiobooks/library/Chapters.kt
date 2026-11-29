@@ -242,3 +242,24 @@ fun bookChapters(perTrack: List<List<FileChapter>>): List<Triple<Int, Long, Stri
       .map { Triple(t, it.startMs, it.title) }
   }
 }
+
+/**
+ * Names for a book's files when they stand in for chapters: without what all the names share,
+ * like "Discworld 21 - Jingo - 01" … "- 24" → "Part 1" … "Part 24". Names that already say
+ * "Chapter 3" or "Rozdział 3" are kept, and so is everything when the files share nothing.
+ */
+fun partTitles(titles: List<String>): List<String> {
+  if (titles.size < 2) return titles
+  fun cut(n: Int, s: String) = n.coerceAtMost(s.length)
+  var pre = titles.reduce { a, b -> a.commonPrefixWith(b) }
+  while (pre.isNotEmpty() && pre.last().isLetterOrDigit()) pre = pre.dropLast(1)
+  var suf = titles.reduce { a, b -> a.commonSuffixWith(b) }
+  while (suf.isNotEmpty() && suf.first().isLetterOrDigit()) suf = suf.drop(1)
+  if (pre.isBlank() && suf.isBlank()) return titles
+  if (PART_WORD.containsMatchIn(pre)) return titles
+  val rest = titles.map { t -> t.substring(cut(pre.length, t), (t.length - suf.length).coerceAtLeast(cut(pre.length, t))).trim(' ', '-', '_', '.', ':', '–', '—') }
+  if (rest.any { it.isEmpty() }) return titles
+  return rest.map { r -> r.toIntOrNull()?.let { "Part $it" } ?: r }
+}
+
+private val PART_WORD = Regex("""(?i)(chapter|part|rozdzia[łl]|cz[ęe][śs][ćc]|track)\W*$""")

@@ -1,5 +1,11 @@
 package pl.ninozaur.audiobooks.ui
 
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -72,11 +78,11 @@ fun soundSummary(sound: Sound): String = SoundOption.entries.filter { sound[it] 
 
 /** The current book's sound: each option on or off, stronger or weaker; or back to the defaults. */
 @Composable
-fun SoundDialog(controller: MediaController?, sound: Sound, own: Boolean, onDismiss: () -> Unit) {
+fun SoundDialog(controller: MediaController?, sound: Sound, own: Boolean, onDismiss: () -> Unit, onSettings: () -> Unit) {
   val s = LocalContext.current.app.settings
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Sound for this book") },
+    title = { Text(if (own) "Book sound profile" else "Library sound profile") },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SoundOption.entries.forEach { o ->
@@ -88,13 +94,18 @@ fun SoundDialog(controller: MediaController?, sound: Sound, own: Boolean, onDism
           )
         }
         Text(
-          if (own) "This book has its own sound." else "This book uses your defaults (Settings).",
+          buildAnnotatedString {
+            if (own) append("Only this book uses it. The library profile is ") else append("All books use it; change it ")
+            val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
+            withLink(LinkAnnotation.Clickable("settings", link) { onDismiss(); onSettings() }) { append("in Settings") }
+            append(if (own) "." else ". Changing it here gives this book its own.")
+          },
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
     },
     confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
-    dismissButton = if (own) ({ TextButton(onClick = { controller?.setBookSound(null) }) { Text("Use my defaults") } }) else null,
+    dismissButton = if (own) ({ TextButton(onClick = { controller?.setBookSound(null) }) { Text("Use library profile") } }) else null,
   )
 }

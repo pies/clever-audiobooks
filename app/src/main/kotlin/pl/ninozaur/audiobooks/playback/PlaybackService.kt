@@ -42,6 +42,7 @@ import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.Track
+import pl.ninozaur.audiobooks.library.partTitles
 import pl.ninozaur.audiobooks.library.AutoDownloadWorker
 import pl.ninozaur.audiobooks.library.authorKey
 import pl.ninozaur.audiobooks.library.formatIndex
@@ -268,7 +269,8 @@ class PlaybackService : MediaLibraryService() {
     player.chapters = db.chapters(bookId)
     player.setPlaybackSpeed(book.speed)
     applyAudio(book)
-    return MediaItemsWithStartPosition(tracks.map { trackItem(book, it) }, book.trackIndex.coerceIn(0, tracks.size - 1), start)
+    val names = partTitles(tracks.map { it.title })
+    return MediaItemsWithStartPosition(tracks.mapIndexed { i, t -> trackItem(book, t, names[i]) }, book.trackIndex.coerceIn(0, tracks.size - 1), start)
   }
 
   // ---------- sound ----------
@@ -541,16 +543,16 @@ class PlaybackService : MediaLibraryService() {
         .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK).build()
     ).build()
 
-  private fun trackItem(book: Book, track: Track) = MediaItem.Builder()
+  private fun trackItem(book: Book, track: Track, name: String = track.title) = MediaItem.Builder()
     .setMediaId("book:${book.id}:${track.idx}")
     .setUri(Uri.parse(track.playUri))
     .setMediaMetadata(
       MediaMetadata.Builder()
-        .setTitle(track.title)
+        .setTitle(name)
         .setArtist(book.author)
         .setAlbumTitle(book.title)
         .setDisplayTitle(book.title)
-        .setSubtitle(track.title)
+        .setSubtitle(name)
         .setArtworkUri(CoverProvider.uriFor(this, book))
         .setTrackNumber(track.idx + 1)
         .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK_CHAPTER)

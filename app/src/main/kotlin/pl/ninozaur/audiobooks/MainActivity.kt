@@ -148,19 +148,26 @@ class MainActivity : ComponentActivity() {
       screen = "player"
     }
 
+    // Settings opened from the player's sleep or sound dialog starts at that section and goes back there.
+    var settingsSection by remember { mutableStateOf<String?>(null) }
+    var settingsBack by remember { mutableStateOf("home") }
     BackHandler(screen != "home") {
       screen = when (screen) {
         "computer" -> "sources"
         "sources", "stats", "hidden" -> "settings"
+        "settings" -> settingsBack
         else -> "home"
       }
     }
     when (screen) {
-      "player" -> PlayerScreen(controller, ui, onBack = { screen = "home" })
+      "player" -> PlayerScreen(controller, ui, onBack = { screen = "home" }, onSettings = { section ->
+        settingsSection = section; settingsBack = "player"; screen = "settings"
+      })
       "sources" -> SourcesScreen(onBack = { screen = "settings" }, onAddShare = { screen = "computer" })
       "settings" -> pl.ninozaur.audiobooks.ui.SettingsScreen(
         controller = controller,
-        onBack = { screen = "home" },
+        scrollTo = settingsSection,
+        onBack = { screen = settingsBack },
         onSources = { screen = "sources" },
         onImportZip = { pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
         onStats = { screen = "stats" },
@@ -191,7 +198,7 @@ class MainActivity : ComponentActivity() {
           screen = "library"
         },
         onSources = { screen = "sources" },
-        onSettings = { screen = "settings" },
+        onSettings = { settingsSection = null; settingsBack = "home"; screen = "settings" },
       )
     }
   }

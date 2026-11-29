@@ -1,5 +1,11 @@
 package pl.ninozaur.audiobooks.ui
 
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -41,7 +47,7 @@ private fun label(ms: Long) = when {
 /** Choose a sleep timer, or turn it off. How it fades, steps back and reacts to shaking is in Settings. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SleepDialog(leftMs: Long?, onSet: (Long) -> Unit, onOff: () -> Unit, onDismiss: () -> Unit) {
+fun SleepDialog(leftMs: Long?, onSet: (Long) -> Unit, onOff: () -> Unit, onDismiss: () -> Unit, onSettings: () -> Unit) {
   val settings = LocalContext.current.app.settings
   val last = settings.sleepDurationMs
 
@@ -62,8 +68,13 @@ fun SleepDialog(leftMs: Long?, onSet: (Long) -> Unit, onOff: () -> Unit, onDismi
             )
           }
         }
+        val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
         Text(
-          "Fading, stepping back, shaking and the night timer are in Settings.",
+          buildAnnotatedString {
+            append("Fading, stepping back, shaking and the night timer are ")
+            withLink(LinkAnnotation.Clickable("settings", link) { onDismiss(); onSettings() }) { append("in Settings") }
+            append(".")
+          },
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

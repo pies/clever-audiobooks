@@ -39,6 +39,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -63,6 +66,7 @@ import pl.ninozaur.audiobooks.playback.refreshAudio
 @Composable
 fun SettingsScreen(
   controller: MediaController?,
+  scrollTo: String? = null,
   onBack: () -> Unit,
   onSources: () -> Unit,
   onImportZip: () -> Unit,
@@ -88,6 +92,15 @@ fun SettingsScreen(
   var language by remember { mutableStateOf(s.languageDetection) }
   var whisperChapters by remember { mutableStateOf(s.whisperChapters) }
   val app = context.app
+  val scroll = rememberScrollState()
+  // Where each section starts, to open at the one asked for ([scrollTo]: "sleep" or "sound").
+  var sectionY by remember { mutableStateOf(mapOf<String, Int>()) }
+  var scrolled by remember { mutableStateOf(false) }
+  LaunchedEffect(sectionY) {
+    val y = sectionY[scrollTo ?: return@LaunchedEffect] ?: return@LaunchedEffect
+    if (!scrolled) { scrolled = true; scroll.scrollTo(y) }
+  }
+  fun Modifier.marks(key: String) = onGloballyPositioned { sectionY = sectionY + (key to it.positionInParent().y.toInt()) }
 
   Scaffold(
     topBar = {
@@ -97,7 +110,7 @@ fun SettingsScreen(
       )
     },
   ) { padding ->
-    Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+    Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll).padding(bottom = 24.dp)) {
       Section("Library")
       LinkRow(Icons.Default.FolderOpen, "Folders and shares", "Where books come from", onSources)
       LinkRow(Icons.Default.FolderZip, "Add a book from a zip", "As bought from web stores", onImportZip)
@@ -109,9 +122,9 @@ fun SettingsScreen(
       ChipRow("Skip forward", listOf(10_000L, 15_000L, 30_000L, 60_000L), skipForward, ::seconds) { skipForward = it; s.skipForwardMs = it }
       SwitchRow("Smart rewind", "Step back a little after a short pause, more after a long one", smartRewind) { smartRewind = it; s.smartRewind = it }
 
-      Section("Sound")
+      Section("Library sound profile", Modifier.marks("sound"))
       Text(
-        "For all books; each book can have its own (the Sound button on the player). Levels here are also what turning an option on for one book gives.",
+        "For all books, unless a book has its own profile (the Sound button on the player). Turning an option on for one book uses the level set here.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp),
@@ -126,7 +139,7 @@ fun SettingsScreen(
         }
       }
 
-      Section("Sleep timer")
+      Section("Sleep timer", Modifier.marks("sleep"))
       ChipRow("Fade out over the last", listOf(0L, 10_000L, 30_000L, 60_000L, 120_000L), fade, ::seconds) { fade = it; s.sleepFadeMs = it }
       ChipRow("Then step back", listOf(0L, 10_000L, 30_000L, 60_000L), rewind, ::seconds) { rewind = it; s.sleepRewindMs = it }
       SwitchRow("Shake to start over", "Also up to a minute after it stopped", shake) { shake = it; s.shakeToExtend = it }
@@ -175,8 +188,8 @@ private fun seconds(ms: Long) = if (ms == 0L) "Off" else if (ms < 60_000) "${ms 
 private fun clock(minutes: Int) = "%d:%02d".format(minutes / 60, minutes % 60)
 
 @Composable
-private fun Section(title: String) {
-  HorizontalDivider(Modifier.padding(top = 12.dp))
+private fun Section(title: String, modifier: Modifier = Modifier) {
+  HorizontalDivider(modifier.padding(top = 12.dp))
   Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp))
 }
 

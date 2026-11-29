@@ -78,6 +78,7 @@ import androidx.media3.session.MediaController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import pl.ninozaur.audiobooks.library.partTitles
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.library.firstAuthor
 import pl.ninozaur.audiobooks.playback.PlayerUi
@@ -91,7 +92,7 @@ private data class Part(val track: Int, val startMs: Long, val title: String)
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
-fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit) {
+fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit, onSettings: (section: String) -> Unit) {
   val context = LocalContext.current
   val app = context.app
   val db = app.db.books()
@@ -110,7 +111,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit)
 
   // Chapters: the files' lists, else each file is one.
   val parts = if (chapters.size > 1) chapters.map { Part(it.trackIdx, it.startMs, it.title) }
-  else tracks.map { Part(it.idx, 0, it.title) }
+  else partTitles(tracks.map { it.title }).let { names -> tracks.mapIndexed { i, t -> Part(t.idx, 0, names[i]) } }
   val current = parts.indexOfLast { it.track < ui.trackIndex || (it.track == ui.trackIndex && it.startMs <= ui.positionMs + 500) }.coerceAtLeast(0)
 
   Scaffold(
@@ -213,7 +214,10 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit)
         Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { chapterList = true }.padding(vertical = 4.dp)) {
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatTime(shown), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Whole book", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+              "${if (chapters.size > 1) "Chapter" else "Part"} ${current + 1} of ${parts.size}",
+              style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Text("-" + formatTime((total - shown).coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
           }
           Spacer(Modifier.height(6.dp))
@@ -237,14 +241,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit)
         val from = if (byChapter) starts[current] else abs(ui.trackIndex, 0)
         val to = if (byChapter) starts.getOrNull(current + 1) ?: total else abs(ui.trackIndex, ui.durationMs.coerceAtLeast(0))
         val span = (to - from).coerceAtLeast(1)
-        if (parts.size > 1) {
-          Text(
-            "${current + 1} / ${parts.size} · ${parts[current].title}",
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.align(Alignment.CenterHorizontally).clickable { chapterList = true },
-          )
-        }
+        if (byChapter) Spacer(Modifier.height(12.dp))
         Slider(
           value = dragging ?: ((shown - from).toFloat() / span).coerceIn(0f, 1f),
           onValueChange = { dragging = it },
@@ -305,7 +302,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit)
       }
     }
   }
-  if (soundMenu) SoundDialog(controller, ui.sound, ui.soundOwn, onDismiss = { soundMenu = false })
+  if (soundMenu) SoundDialog(controller, ui.sound, ui.soundOwn, onDismiss = { soundMenu = false }, onSettings = { onSettings("sound") })
   if (choosingCover) book?.let { b -> CoverChooser(b, onDismiss = { choosingCover = false }) }
   if (shopping) book?.let { b ->
     StoreSearchDialog(listOfNotNull(firstAuthor(b.author), b.series ?: b.title).joinToString(" "), onDismiss = { shopping = false })
@@ -316,6 +313,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit)
       onSet = { controller?.setSleep(it) },
       onOff = { controller?.sleepOff() },
       onDismiss = { sleepDialog = false },
+      onSettings = { onSettings("sleep") },
     )
   }
   if (chapterList) {
