@@ -64,6 +64,12 @@ class App : Application() {
       }
       settings.chapterTitlesTidied = true
     }
+    // Publishers' collections saved as series before they were told apart: cleared, once.
+    if (!settings.collectionsCleared) scope.launch {
+      val dao = db.books()
+      dao.allCopies().filter { b -> b.series?.let { pl.ninozaur.audiobooks.library.notSeries(it, b.author) } == true }.forEach { dao.clearSeries(it.id) }
+      settings.collectionsCleared = true
+    }
     // Nothing counts as new before the library has ever been opened.
     if (settings.libraryBrowsedAt == 0L) settings.libraryBrowsedAt = System.currentTimeMillis()
     settings.migrateFolders { uri -> androidx.documentfile.provider.DocumentFile.fromTreeUri(this, android.net.Uri.parse(uri))?.name }
@@ -224,6 +230,10 @@ class Settings(private val prefs: SharedPreferences) {
   var mp3LengthsFixed: Boolean
     get() = prefs.getBoolean("mp3Lengths2", false)
     set(v) = prefs.edit().putBoolean("mp3Lengths2", v).apply()
+
+  var collectionsCleared: Boolean
+    get() = prefs.getBoolean("collectionsCleared", false)
+    set(v) = prefs.edit().putBoolean("collectionsCleared", v).apply()
 
   /** When the last full scan finished. */
   var scannedAt: Long

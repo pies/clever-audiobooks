@@ -320,6 +320,10 @@ interface BookDao {
   @Query("UPDATE books SET series = NULL, seriesIndex = NULL, lookedUp = 0")
   suspend fun resetSeries()
 
+  /** A series found to be no series: cleared, and the book looked up again for a real one. */
+  @Query("UPDATE books SET series = NULL, seriesIndex = NULL, lookedUp = 0 WHERE id = :id")
+  suspend fun clearSeries(id: Long)
+
   @Query("UPDATE books SET starred = :starred WHERE id = :id")
   suspend fun setStarred(id: Long, starred: Boolean)
 

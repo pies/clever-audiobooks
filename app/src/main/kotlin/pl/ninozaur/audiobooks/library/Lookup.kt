@@ -282,7 +282,6 @@ object OpenLibrary : BookService {
 object BibliotekaNarodowa : BookService {
   override val name = "Biblioteka Narodowa"
   private val KINDS = setOf("książka", "audiobook", "dokument elektroniczny")
-  private val COLLECTION = Regex("""(?i)kolekcj|lektur|bestseller|klasyka|biblioteka|dzieła|pisma|utwory|wybór""")
 
   override suspend fun search(title: String, author: String?, other: Boolean, polish: Boolean): List<BookInfo> {
     if (other) return emptyList()
@@ -516,10 +515,12 @@ class LookupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     val dao = app.db.books()
     val cover = if (book.coverUri == null) coverUrl?.let { app.importer.downloadCover(book.sourceKey, it) } else null
     val fresh = dao.book(book.id) ?: return
+    // Whichever source said so, a publisher's collection or the author's name isn't a series.
+    val real = series?.takeIf { !notSeries(it, book.author) }
     dao.upsertBook(
       fresh.copy(
-        series = fresh.series ?: series,
-        seriesIndex = fresh.seriesIndex ?: seriesIndex,
+        series = fresh.series ?: real,
+        seriesIndex = fresh.seriesIndex ?: seriesIndex.takeIf { real != null },
         coverUri = fresh.coverUri ?: cover,
         language = fresh.language ?: language,
         lookedUp = again == null,
@@ -622,3 +623,10 @@ class LookupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     }
   }
 }
+
+/** Publishers' collections ("Dzieła Stanisława Lema", "Wielka kolekcja", "Lektury"): not series. */
+internal val COLLECTION = Regex("""(?i)kolekcj|lektur|bestseller|klasyka|biblioteka|dzieła|pisma|utwory|wybór""")
+
+/** A "series" that's really a publisher's collection, or the author's own name. */
+fun notSeries(series: String, author: String?): Boolean =
+  COLLECTION.containsMatchIn(series) || authors(author).any { authorKey(it) == authorKey(series) }
