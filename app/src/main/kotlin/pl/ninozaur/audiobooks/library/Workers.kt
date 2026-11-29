@@ -61,6 +61,7 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
   private suspend fun scan(): Result {
     val app = applicationContext.app
     val only = inputData.getString(KEY_SOURCE)
+    val fresh = inputData.getBoolean(KEY_FRESH, false)
     val sources = app.settings.sources.filter { only == null || it.uri == only }
     // Android may refuse a foreground notification for a scan started in the background (the
     // periodic one); it then runs as ordinary background work.
@@ -77,12 +78,17 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
     // the books of all of them together ("book 40 of 211").
     val counts = java.util.concurrent.ConcurrentHashMap<Int, Pair<Int, Int>>()
     val statusLock = Mutex()
+    var shownAt = 0L
     kotlinx.coroutines.coroutineScope {
       sources.mapIndexed { k, s ->
         launch {
           try {
-            app.importer.scanSource(s, reread) { done, total ->
+            app.importer.scanSource(s, reread, fresh) { done, total ->
               counts[k] = done to total
+              // Four times a second at most: each update is a notification, and slow.
+              val now = android.os.SystemClock.elapsedRealtime()
+              if (now - shownAt < 250 && done < total) return@scanSource
+              shownAt = now
               statusLock.withLock {
                 val status = applicationContext.getString(R.string.scanning_all, counts.values.sumOf { it.first }, counts.values.sumOf { it.second })
                 setProgress(workDataOf(KEY_STATUS to status))
@@ -121,6 +127,7 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
     /** One scan at a time: the one after it then finds little to do. */
     private val scanLock = Mutex()
     private const val KEY_SOURCE = "source"
+    private const val KEY_FRESH = "fresh"
     private const val NOTIFICATION = 1001
 
     /** Rescans everything every few hours, so new books on the phone or the shares show up. */
@@ -140,9 +147,10 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
       start(context)
     }
 
-    fun start(context: Context, sourceUri: String? = null) {
+    /** [fresh]: every phone folder listed again, not only the changed ones (the refresh button). */
+    fun start(context: Context, sourceUri: String? = null, fresh: Boolean = false) {
       val req = OneTimeWorkRequestBuilder<LibraryScanWorker>()
-        .setInputData(workDataOf(KEY_SOURCE to sourceUri))
+        .setInputData(workDataOf(KEY_SOURCE to sourceUri, KEY_FRESH to fresh))
         .addTag(TAG)
         .build()
       // A full scan already queued covers everything; a single folder queues behind it.

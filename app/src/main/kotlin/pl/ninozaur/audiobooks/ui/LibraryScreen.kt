@@ -231,7 +231,7 @@ fun LibraryScreen(
               }
             }
           }
-          if (query == null) IconButton(onClick = { LibraryScanWorker.start(context) }) { Icon(Icons.Default.Refresh, stringResource(R.string.rescan)) }
+          if (query == null) IconButton(onClick = { LibraryScanWorker.start(context, fresh = true) }) { Icon(Icons.Default.Refresh, stringResource(R.string.rescan)) }
         },
       )
     },

@@ -1,5 +1,10 @@
 package pl.ninozaur.audiobooks.library
 
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import pl.ninozaur.audiobooks.R
 import android.content.Context
 import android.media.MediaExtractor
@@ -100,6 +105,8 @@ fun compareNatural(pa: List<String>, pb: List<String>): Int {
   for (i in 0 until minOf(pa.size, pb.size)) {
     val x = pa[i]
     val y = pb[i]
+    // Most parts are the same ("Chapter " and "Chapter "): no need to ask the collator.
+    if (x == y) continue
     val c =
       if (x[0].isDigit() && y[0].isDigit()) {
         x.trimStart('0').length.compareTo(y.trimStart('0').length).takeIf { it != 0 } ?: x.compareTo(y)
@@ -138,6 +145,9 @@ interface Node {
  * A file in a phone folder. Children are listed with one query per folder: DocumentFile asks the
  * system separately for every file's name, type and size, which takes minutes for a few thousand
  * files. The URIs are the same ones DocumentFile makes.
+ *
+ * Even so, Android takes 50–500 ms per folder; with [listings], a folder whose modified time is the
+ * same as at the last scan (nothing added, removed or renamed in it) isn't asked again.
  */
 class SafNode(
   private val context: Context,
@@ -146,35 +156,86 @@ class SafNode(
   override val name: String,
   override val isDir: Boolean,
   override val size: Long,
+  private val modified: Long = 0,
+  private val listings: SafListings? = null,
 ) : Node {
   override val uri: String = DocumentsContract.buildDocumentUriUsingTree(tree, docId).toString()
 
   override suspend fun children(): List<Node> = withContext(Dispatchers.IO) {
-    val out = mutableListOf<Node>()
+    val rows = listings?.get(docId, modified) ?: query().also { listings?.put(docId, modified, it) }
+    rows.map { r -> SafNode(context, tree, r.docId, r.name, r.isDir, r.size, r.modified, listings) }
+  }
+
+  private fun query(): List<SafListings.Row> {
+    val out = mutableListOf<SafListings.Row>()
     val projection = arrayOf(
       DocumentsContract.Document.COLUMN_DOCUMENT_ID,
       DocumentsContract.Document.COLUMN_DISPLAY_NAME,
       DocumentsContract.Document.COLUMN_MIME_TYPE,
       DocumentsContract.Document.COLUMN_SIZE,
+      DocumentsContract.Document.COLUMN_LAST_MODIFIED,
     )
     context.contentResolver.query(DocumentsContract.buildChildDocumentsUriUsingTree(tree, docId), projection, null, null, null)?.use { c ->
       while (c.moveToNext()) {
-        out += SafNode(
-          context, tree, c.getString(0), c.getString(1) ?: "?",
+        out += SafListings.Row(
+          c.getString(0), c.getString(1) ?: "?",
           c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR,
           if (c.isNull(3)) 0 else c.getLong(3),
+          if (c.isNull(4)) 0 else c.getLong(4),
         )
       }
     }
-    out
+    return out
   }
 
   companion object {
-    fun root(context: Context, tree: Uri): SafNode {
+    fun root(context: Context, tree: Uri, listings: SafListings? = null): SafNode {
       val id = DocumentsContract.getTreeDocumentId(tree)
       val name = DocumentFile.fromTreeUri(context, tree)?.name ?: "?"
-      return SafNode(context, tree, id, name, true, 0)
+      // The top folder's own time isn't known without asking: it's always listed.
+      return SafNode(context, tree, id, name, true, 0, 0, listings)
     }
+  }
+}
+
+/**
+ * Phone folders' listings from the last scan, by folder and its modified time. Only folders seen in
+ * the latest scan are kept.
+ */
+class SafListings(private val file: File, private val reuse: Boolean = true) {
+  data class Row(val docId: String, val name: String, val isDir: Boolean, val size: Long, val modified: Long)
+
+  private val old = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<Row>>>()
+  private val seen = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<Row>>>()
+
+  init {
+    runCatching {
+      val o = org.json.JSONObject(file.readText())
+      for (k in o.keys()) {
+        val e = o.getJSONObject(k)
+        val a = e.getJSONArray("rows")
+        old[k] = e.getLong("t") to (0 until a.length()).map { i ->
+          a.getJSONArray(i).let { r -> Row(r.getString(0), r.getString(1), r.getBoolean(2), r.getLong(3), r.getLong(4)) }
+        }
+      }
+    }
+  }
+
+  fun get(docId: String, modified: Long): List<Row>? =
+    if (modified == 0L || !reuse) null else old[docId]?.takeIf { it.first == modified }?.second?.also { seen[docId] = modified to it }
+
+  fun put(docId: String, modified: Long, rows: List<Row>) {
+    if (modified != 0L) seen[docId] = modified to rows
+  }
+
+  fun save() {
+    val o = org.json.JSONObject()
+    seen.forEach { (k, v) ->
+      o.put(k, org.json.JSONObject().put("t", v.first).put("rows", org.json.JSONArray().apply {
+        v.second.forEach { r -> put(org.json.JSONArray().put(r.docId).put(r.name).put(r.isDir).put(r.size).put(r.modified)) }
+      }))
+    }
+    file.writeText(o.toString())
   }
 }
 
@@ -207,12 +268,12 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
   /** Covers the user chose: kept apart, as the only covers in the backup (the rest come back by themselves). */
   private val customCoversDir: File = File(context.filesDir, "custom-covers").apply { mkdirs() }
 
-  fun rootNode(source: Source): Node =
+  fun rootNode(source: Source, listings: SafListings? = null): Node =
     if (source.isRemote) {
       val server = settings.serverFor(source.uri) ?: throw IOException("No share for ${source.uri}")
       RemoteNode(remoteFolders(server), RemoteEntry(source.name, source.uri, true, 0))
     } else {
-      SafNode.root(context, Uri.parse(source.uri))
+      SafNode.root(context, Uri.parse(source.uri), listings)
     }
 
   /**
@@ -221,21 +282,23 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
    * - an audio file next to other books' folders, or at the top, is a book of its own.
    * Zips are ignored here; they are imported on purpose with [ZipImport].
    */
-  suspend fun findBooks(root: Node, onFound: (Int) -> Unit = {}): List<FoundBook> {
-    val out = mutableListOf<FoundBook>()
-    suspend fun visit(dir: Node, depth: Int, parent: String?) {
-      val children = dir.children().filter { !it.name.startsWith(".") }
+  suspend fun findBooks(root: Node, onFound: (Int) -> Unit = {}): List<FoundBook> = coroutineScope {
+    // Sub-folders are listed several at a time: each listing waits on the system or the share.
+    val gate = Semaphore(6)
+    val found = java.util.concurrent.atomic.AtomicInteger()
+    suspend fun list(n: Node) = gate.withPermit { n.children() }.filter { !it.name.startsWith(".") }
+    suspend fun visit(dir: Node, children: List<Node>, depth: Int, parent: String?): List<FoundBook> {
       val audio = children.filter { !it.isDir && isAudio(it.name) }
       if (depth > 0 && audio.isNotEmpty() && !isShelf(audio.map { it.name })) {
-        out += bookFromFolder(dir, children).copy(parent = parent)
-      } else {
-        audio.forEach { out += singleFileBook(it) }
-        children.filter { it.isDir }.forEach { if (depth < 5) visit(it, depth + 1, if (depth > 0) dir.name else null) }
+        return listOf(bookFromFolder(dir, children).copy(parent = parent)).also { onFound(found.incrementAndGet()) }
       }
-      onFound(out.size)
+      val here = audio.map { singleFileBook(it) }.also { if (it.isNotEmpty()) onFound(found.addAndGet(it.size)) }
+      val below = children.filter { it.isDir && depth < 5 }
+        .map { d -> async { visit(d, list(d), depth + 1, if (depth > 0) dir.name else null) } }
+        .awaitAll().flatten()
+      return here + below
     }
-    visit(root, 0, null)
-    return out
+    visit(root, list(root), 0, null)
   }
 
   /** The language a file's tags give: the audio track's (.m4b), or ID3 TLAN / TXXX LANGUAGE (.mp3). */
@@ -365,8 +428,7 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
       copies.minBy { c -> preferred.indexOf(c.second.extension()).let { if (it < 0) 99 else it } }
     }
     tracks.clear()
-    tracks += deduped
-    tracks.sortWith(compareBy(naturalOrder) { it.second })
+    tracks += deduped.sortedNaturally { it.second }
     val cover = kids.filter { !it.isDir && isImage(it.name) }.minByOrNull { coverRank(it.name) }
     return FoundBook(dir.uri, dir.name, tracks, cover?.uri)
   }
@@ -376,8 +438,12 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
    * from it (unless they were downloaded). [reread] refreshes names of unchanged books too, after
    * the naming rules change. Returns how many books the source has.
    */
-  suspend fun scanSource(source: Source, reread: Boolean = false, progress: suspend (done: Int, total: Int) -> Unit = { _, _ -> }): Int = withContext(Dispatchers.IO) {
-    val found = findBooks(rootNode(source))
+  suspend fun scanSource(source: Source, reread: Boolean = false, fresh: Boolean = false, progress: suspend (done: Int, total: Int) -> Unit = { _, _ -> }): Int = withContext(Dispatchers.IO) {
+    // Phone folders unchanged since the last scan aren't listed again, unless asked to look afresh
+    // (a file changed in place leaves its folder's time as it was).
+    val listings = if (source.isRemote) null else SafListings(File(context.filesDir, "listings-" + Integer.toHexString(source.uri.hashCode()) + ".json"), reuse = !fresh)
+    val found = findBooks(rootNode(source, listings))
+    listings?.save()
     val known = db.books().booksInSource(source.uri).associateBy { it.sourceKey }
     // Books found when a folder is first added aren't "new"; the folder is.
     val firstScan = known.isEmpty()
