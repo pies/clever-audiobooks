@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.R
+import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.os.Build
 import android.widget.Toast
@@ -112,17 +114,17 @@ fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
     val source = Source(uri, path.lastOrNull()?.name ?: s.name)
     settings.addSource(source)
     LibraryScanWorker.start(context, source.uri)
-    Toast.makeText(context, "Added ${source.name}; its books will appear in a moment", Toast.LENGTH_LONG).show()
+    Toast.makeText(context, context.getString(R.string.added_source, source.name), Toast.LENGTH_LONG).show()
     onAdded()
   }
 
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text(path.lastOrNull()?.name ?: server?.name ?: "Shared folders") },
-        navigationIcon = { IconButton(onClick = ::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+        title = { Text(path.lastOrNull()?.name ?: server?.name ?: stringResource(R.string.shared_folders)) },
+        navigationIcon = { IconButton(onClick = ::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         actions = {
-          if (server == null) IconButton(onClick = { askLogin = FoundServer("", "") }) { Icon(Icons.Default.Add, "Add a share by address") }
+          if (server == null) IconButton(onClick = { askLogin = FoundServer("", "") }) { Icon(Icons.Default.Add, stringResource(R.string.add_share_by_address)) }
         },
       )
     },
@@ -133,7 +135,7 @@ fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
         ExtendedFloatingActionButton(
           onClick = ::addCurrent,
           icon = { Icon(Icons.Default.Add, null) },
-          text = { Text("Add this folder") },
+          text = { Text(stringResource(R.string.add_this_folder)) },
         )
       }
     },
@@ -145,7 +147,7 @@ fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
         if (found.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (all.isEmpty()) {
           Text(
-            "Looking for computers sharing audiobooks on this WiFi… A Windows PC doesn't show up by itself: add it with + and its name.",
+            stringResource(R.string.looking_for_computers),
             modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium,
           )
         }
@@ -170,8 +172,8 @@ fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
       } else {
         if (entries == null && error == null) LinearProgressIndicator(Modifier.fillMaxWidth())
         error?.let {
-          Text("Can't reach ${s.name}: $it", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
-          TextButton(onClick = { reload++ }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Try again") }
+          Text(stringResource(R.string.cannot_reach, s.name, it), color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
+          TextButton(onClick = { reload++ }, modifier = Modifier.padding(horizontal = 8.dp)) { Text(stringResource(R.string.try_again)) }
         }
         LazyColumn {
           items(entries ?: emptyList(), key = { it.uri }) { e ->
@@ -212,17 +214,17 @@ private fun LoginDialog(initial: FoundServer, onDismiss: () -> Unit, onLogin: (S
   val url = smb ?: address.trim()
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(initial.name.ifEmpty { "Add a share" }) },
+    title = { Text(initial.name.ifEmpty { stringResource(R.string.add_share) }) },
     text = {
       Column {
         OutlinedTextField(
-          address, { address = it }, label = { Text("Address") }, singleLine = true,
-          supportingText = { Text("A Windows PC, Mac or NAS: its name, like my-pc or \\\\my-pc\\Audiobooks. This project's share: http://…:8765/") },
+          address, { address = it }, label = { Text(stringResource(R.string.address)) }, singleLine = true,
+          supportingText = { Text(stringResource(R.string.address_help)) },
         )
-        OutlinedTextField(user, { user = it }, label = { Text("User (empty if none)") }, singleLine = true,
-          supportingText = if (smb != null) ({ Text("Windows: your user or Microsoft account email. Mac: your Mac user name.") }) else null,
+        OutlinedTextField(user, { user = it }, label = { Text(stringResource(R.string.user_optional)) }, singleLine = true,
+          supportingText = if (smb != null) ({ Text(stringResource(R.string.user_help)) }) else null,
         )
-        OutlinedTextField(pass, { pass = it }, label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+        OutlinedTextField(pass, { pass = it }, label = { Text(stringResource(R.string.password)) }, singleLine = true, visualTransformation = PasswordVisualTransformation())
       }
     },
     confirmButton = {
@@ -232,8 +234,8 @@ private fun LoginDialog(initial: FoundServer, onDismiss: () -> Unit, onLogin: (S
           val name = initial.name.ifEmpty { if (smb != null) SmbPath.parse(smb).host else url.substringAfter("://").substringBefore('/') }
           onLogin(Server(name, url, user.trim(), pass))
         },
-      ) { Text("Connect") }
+      ) { Text(stringResource(R.string.connect)) }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
   )
 }

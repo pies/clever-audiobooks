@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.TextButton
@@ -56,7 +58,7 @@ fun rememberFolderPicker(onAdded: (Source) -> Unit = {}): () -> Unit {
     if (uri != null) {
       // Write access lets zips be unpacked into the folder.
       context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-      val name = DocumentFile.fromTreeUri(context, uri)?.name ?: "Phone folder"
+      val name = DocumentFile.fromTreeUri(context, uri)?.name ?: context.getString(R.string.phone_folder)
       val source = Source(uri.toString(), name)
       context.app.settings.addSource(source)
       LibraryScanWorker.start(context, source.uri)
@@ -99,15 +101,14 @@ fun SourcesScreen(onBack: () -> Unit, onAddShare: () -> Unit) {
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text("Library folders") },
-        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+        title = { Text(stringResource(R.string.library_folders)) },
+        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
       )
     },
   ) { padding ->
     Column(Modifier.padding(padding).fillMaxSize()) {
       Text(
-        "Books in these folders are listed automatically. Shared folders play over WiFi until you download a book. " +
-          "Zips you add are unpacked into the selected phone folder.",
+        stringResource(R.string.sources_about),
         style = MaterialTheme.typography.bodyMedium,
         modifier = Modifier.padding(16.dp),
       )
@@ -117,7 +118,7 @@ fun SourcesScreen(onBack: () -> Unit, onAddShare: () -> Unit) {
           ListItem(
             headlineContent = { Text(s.name) },
             supportingContent = {
-              if (lost) Text("Needs access again (after a restore): tap to allow", color = MaterialTheme.colorScheme.error)
+              if (lost) Text(stringResource(R.string.needs_access), color = MaterialTheme.colorScheme.error)
               else if (s.isRemote) {
                 val server = settings.serverFor(s.uri)
                 val up = remember(reach, server) { server?.let { pl.ninozaur.audiobooks.remote.Shares.isReachable(it) } ?: true }
@@ -126,14 +127,14 @@ fun SourcesScreen(onBack: () -> Unit, onAddShare: () -> Unit) {
                   Text(s.uri)
                   Text(
                     when {
-                      !up -> "Out of reach now" + if (server?.altUrl.isNullOrBlank()) " · tap to add an address for away from home" else ""
-                      viaAway -> "Reached at its address for away from home"
-                      else -> "Reachable" + if (server?.altUrl.isNullOrBlank()) " · tap to add an address for away from home" else ""
+                      !up -> stringResource(R.string.out_of_reach) + if (server?.altUrl.isNullOrBlank()) stringResource(R.string.add_away_hint) else ""
+                      viaAway -> stringResource(R.string.reached_away)
+                      else -> stringResource(R.string.reachable) + if (server?.altUrl.isNullOrBlank()) stringResource(R.string.add_away_hint) else ""
                     },
                     color = if (up) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
                   )
                 }
-              } else Text(if (s.uri == libraryFolder) "Phone folder · zips are unpacked here" else "Phone folder")
+              } else Text(if (s.uri == libraryFolder) stringResource(R.string.phone_folder_zips) else stringResource(R.string.phone_folder))
             },
             // Choosing the same folder again gives access back; its books keep their places. A
             // shared folder: its share's address for away from home.
@@ -149,18 +150,18 @@ fun SourcesScreen(onBack: () -> Unit, onAddShare: () -> Unit) {
                 libraryFolder = s.uri
               })
             },
-            trailingContent = { IconButton(onClick = { remove(s) }) { Icon(Icons.Default.Close, "Remove ${s.name}") } },
+            trailingContent = { IconButton(onClick = { remove(s) }) { Icon(Icons.Default.Close, stringResource(R.string.remove_named, s.name)) } },
           )
         }
       }
       Row(Modifier.padding(16.dp)) {
         OutlinedButton(onClick = addFolder, modifier = Modifier.padding(end = 8.dp)) {
           Icon(Icons.Default.PhoneAndroid, null, Modifier.padding(end = 8.dp))
-          Text("Phone folder")
+          Text(stringResource(R.string.phone_folder))
         }
         OutlinedButton(onClick = onAddShare) {
           Icon(Icons.Default.Computer, null, Modifier.padding(end = 8.dp))
-          Text("Shared folder")
+          Text(stringResource(R.string.shared_folder))
         }
       }
     }
@@ -186,21 +187,21 @@ private fun AwayAddressDialog(server: pl.ninozaur.audiobooks.remote.Server, onDi
   val ok = address.isEmpty() || (if (server.isSmb) address.startsWith("smb://") else address.startsWith("http"))
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("${server.name} away from home") },
+    title = { Text(stringResource(R.string.away_title, server.name)) },
     text = {
       Column {
         Text(
-          "At home it's ${server.baseUrl}. If the computer can be reached over a VPN when you're out, give that address and books on it play anywhere.",
+          stringResource(R.string.away_about, server.baseUrl),
           style = MaterialTheme.typography.bodyMedium,
         )
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
-          text, { text = it }, label = { Text("Address away from home") }, singleLine = true,
-          supportingText = { Text(if (server.isSmb) "e.g. smb://100.64.0.5/" else "e.g. http://100.64.0.5:8765/") },
+          text, { text = it }, label = { Text(stringResource(R.string.away_address)) }, singleLine = true,
+          supportingText = { Text(stringResource(R.string.example, if (server.isSmb) "smb://100.64.0.5/" else "http://100.64.0.5:8765/")) },
         )
       }
     },
-    confirmButton = { TextButton(enabled = ok, onClick = { onSave(address) }) { Text("Save") } },
-    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    confirmButton = { TextButton(enabled = ok, onClick = { onSave(address) }) { Text(stringResource(R.string.save)) } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
   )
 }
