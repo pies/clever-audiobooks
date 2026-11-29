@@ -154,7 +154,7 @@ def write_android(res, look):
     """The adaptive icon's layers: background (a colour, or a vignette drawable), foreground, monochrome."""
     shapes = build(look)
     fg = vector([vd_path(x) for x in shapes],
-                'Clever Audiobook Player: a lightbulb head with a book inside the glass and headphones on.')
+                'Clever Audiobooks: a lightbulb head with a book inside the glass and headphones on.')
     # Themed (one colour) icon: the bulb with the book cut out of it, the thread, and the headphones.
     mono = vector([
         f'<path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="{GLASS} {rr(43.5, 34, 21, 26, 1.8)}"/>',

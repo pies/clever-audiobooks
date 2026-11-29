@@ -1,6 +1,6 @@
 # Roadmap
 
-Planned features for Clever Audiobook Player, in a sensible build order. Each has a short note on how.
+Planned features for Clever Audiobooks, in a sensible build order. Each has a short note on how.
 
 ## Playback
 

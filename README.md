@@ -1,4 +1,4 @@
-# Clever Audiobook Player
+# Clever Audiobooks
 
 An Android audiobook player for books on your phone and on your computer.
 

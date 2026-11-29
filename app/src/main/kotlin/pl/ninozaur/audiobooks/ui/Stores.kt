@@ -73,7 +73,7 @@ fun StoreSearchDialog(initial: String, onDismiss: () -> Unit) {
           )
         }
         Text(
-          "After buying, open the downloaded zip with Clever Audiobook Player (or share it) to add the book.",
+          "After buying, open the downloaded zip with Clever Audiobooks (or share it) to add the book.",
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.padding(top = 8.dp),

@@ -1,4 +1,4 @@
-# Ten icon ideas for "Clever Audiobook Player": 108x108 adaptive-icon canvases (content inside the
+# Ten icon ideas for "Clever Audiobooks": 108x108 adaptive-icon canvases (content inside the
 # middle 72), shown on one sheet in a rounded-square mask, large and small.
 D = {}
 
