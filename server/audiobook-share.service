@@ -3,7 +3,7 @@ Description=Audiobook WebDAV share (read-only, LAN)
 After=network-online.target
 
 [Service]
-ExecStart=%h/ai/audiobooks/server/audiobook-share.sh
+ExecStart=%h/ai/clever-audiobooks/server/audiobook-share.sh
 Restart=on-failure
 
 [Install]
