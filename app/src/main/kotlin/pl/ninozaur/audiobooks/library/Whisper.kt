@@ -219,7 +219,7 @@ class LanguageWorker(context: Context, params: WorkerParameters) : CoroutineWork
  * Decodes the whole file once, measuring loudness in 50 ms steps; a pause is at least [minPauseMs]
  * well below the file's usual quiet level.
  */
-fun pauses(context: Context, uri: String, headers: Map<String, String>?, minPauseMs: Long = 1_200): List<Long> {
+fun pauses(context: Context, uri: String, headers: Map<String, String>?, minPauseMs: Long = 1_200): List<Pause> {
   val ex = MediaExtractor()
   var codec: MediaCodec? = null
   val levels = ArrayList<Float>()
@@ -273,22 +273,42 @@ fun pauses(context: Context, uri: String, headers: Map<String, String>?, minPaus
     codec?.release()
     ex.release()
   }
-  return findPauses(levels, 50, minPauseMs)
+  return findPauseRuns(levels, 50, minPauseMs)
 }
 
+/** A pause in speech: where it ends (speech starts again) and how long it was. */
+data class Pause(val endMs: Long, val lengthMs: Long)
+
 /** Ends of quiet stretches in loudness steps of [stepMs]; quiet: some 23 dB below typical speech (the 60th percentile). */
-fun findPauses(levels: List<Float>, stepMs: Long, minPauseMs: Long): List<Long> {
+fun findPauses(levels: List<Float>, stepMs: Long, minPauseMs: Long): List<Long> = findPauseRuns(levels, stepMs, minPauseMs).map { it.endMs }
+
+fun findPauseRuns(levels: List<Float>, stepMs: Long, minPauseMs: Long): List<Pause> {
   if (levels.isEmpty()) return emptyList()
   val quiet = levels.sorted()[levels.size * 3 / 5] * 0.005f + 1e-9f
-  val out = mutableListOf<Long>()
+  val out = mutableListOf<Pause>()
   var run = 0
   for ((i, l) in levels.withIndex()) {
     if (l < quiet) run++ else {
-      if (run * stepMs >= minPauseMs) out += i * stepMs
+      if (run * stepMs >= minPauseMs) out += Pause(i * stepMs, run * stepMs)
       run = 0
     }
   }
   return out
+}
+
+/**
+ * Where to listen for a chapter announcement in a file: after its longest pauses only (chapter
+ * breaks are the longest), at least 2 s long, not in the first seconds, a minute apart, and at
+ * most about ten per hour of audio. Listening after every short pause made a long book take hours.
+ */
+fun chapterCandidates(pauses: List<Pause>, durationMs: Long): List<Long> {
+  val most = maxOf(3, (durationMs / 360_000L).toInt())
+  val chosen = mutableListOf<Long>()
+  for (p in pauses.filter { it.lengthMs >= 2_000 && it.endMs > 5_000 }.sortedByDescending { it.lengthMs }) {
+    if (chosen.size >= most) break
+    if (chosen.none { kotlin.math.abs(it - p.endMs) < 60_000 }) chosen += p.endMs
+  }
+  return chosen.sorted()
 }
 
 private val SPOKEN_CHAPTER = Regex(
@@ -320,30 +340,52 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
       while (true) {
         val book = dao.nextForWhisper(20 * 60_000L) ?: break
         done++
-        setProgress(workDataOf(LanguageWorker.KEY_STATUS to "Listening for chapters: ${book.title}"))
         if (handle == 0L) handle = Whisper.load(spoken.model().path).takeIf { it != 0L } ?: return Result.failure()
         val lang = book.language?.takeIf { it == "pl" || it == "en" } ?: "auto"
         val tracks = dao.tracks(book.id)
-        val perTrack = tracks.map { t ->
-          if (t.durationMs < 20 * 60_000L) return@map emptyList()
-          val src = pl.ninozaur.audiobooks.remote.streamUrl(t.playUri)
-          val headers = app.settings.authFor(src)?.let { mapOf("Authorization" to it) }
-          val found = mutableListOf<FileChapter>()
-          var last = -60_000L
-          for (at in pauses(applicationContext, src, headers).filter { it > 5_000 }) {
-            if (at - last < 60_000) continue  // chapters aren't a minute apart
-            val pcm = spoken.decode(src, (at - 300) * 1000, headers, seconds = 6) ?: continue
-            val text = Whisper.transcribe(handle, pcm, lang, 4)?.let { String(it, Charsets.UTF_8) } ?: continue
-            spokenChapterTitle(text)?.let { found += FileChapter(at, it); last = at }
+        // Saved after each file, so an interruption (unplugging, an update) carries on from there.
+        val progress = WhisperProgress.load(applicationContext, book.id)
+        for (t in tracks.filter { it.idx >= progress.next }) {
+          val part = if (tracks.size > 1) " · part ${t.idx + 1} of ${tracks.size}" else ""
+          setProgress(workDataOf(LanguageWorker.KEY_STATUS to "Listening for chapters: ${book.title}$part"))
+          if (t.durationMs >= 20 * 60_000L) {
+            val src = pl.ninozaur.audiobooks.remote.streamUrl(t.playUri)
+            val headers = app.settings.authFor(src)?.let { mapOf("Authorization" to it) }
+            // The pauses to listen after are found once (decoding the whole file) and saved; then
+            // each one is saved as it's done, so nothing is decoded or listened to twice.
+            val candidates = progress.candidates ?: chapterCandidates(pauses(applicationContext, src, headers), t.durationMs).also {
+              progress.candidates = it
+              progress.save(applicationContext, book.id)
+            }
+            while (progress.checked < candidates.size) {
+              val at = candidates[progress.checked]
+              val text = spoken.decode(src, (at - 300) * 1000, headers, seconds = 6)
+                ?.let { pcm -> Whisper.transcribe(handle, pcm, lang, 4)?.let { String(it, Charsets.UTF_8) } }
+              text?.let(::spokenChapterTitle)?.let { progress.found[t.idx] = progress.found[t.idx].orEmpty() + FileChapter(at, it) }
+              progress.checked++
+              progress.save(applicationContext, book.id)
+            }
+            progress.heardMs += t.durationMs
           }
-          found
+          progress.found.putIfAbsent(t.idx, emptyList())
+          progress.next = t.idx + 1
+          progress.candidates = null
+          progress.checked = 0
+          progress.save(applicationContext, book.id)
+          // Nothing announced in the first hour and a half: this book doesn't say its chapters.
+          if (progress.found.values.all { it.isEmpty() } && progress.heardMs >= 90 * 60_000L) {
+            Log.i("WhisperChapters", "${book.title}: no spoken chapters in the first 90 minutes; stopping")
+            break
+          }
         }
+        val perTrack = tracks.map { progress.found[it.idx].orEmpty() }
         val chapters = bookChapters(perTrack.map { list -> if (list.isEmpty()) list else listOf(FileChapter(0, "Beginning")) + list })
           .filter { it.third.isNotEmpty() || it.second == 0L }
           .mapIndexed { i, (track, start, title) -> pl.ninozaur.audiobooks.data.Chapter(book.id, i, track, start, title.ifBlank { "Chapter ${i + 1}" }, "whisper") }
         if (chapters.count { it.startMs > 0 } >= 2) dao.replaceChapters(book.id, chapters)
         Log.i("WhisperChapters", "${book.title}: ${chapters.size} chapters")
         dao.setWhisperChecked(book.id)
+        WhisperProgress.clear(applicationContext, book.id)
       }
     } catch (e: IOException) {
       return Result.retry()
@@ -364,5 +406,51 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
           .build(),
       )
     }
+  }
+}
+
+/**
+ * How far listening for a book's chapters got: the file being listened to ([next]), the pauses in
+ * it to listen after ([candidates], once found) and how many of them are done ([checked]), what
+ * each file announced, and how much was heard.
+ */
+class WhisperProgress(
+  var next: Int = 0,
+  var heardMs: Long = 0,
+  val found: MutableMap<Int, List<FileChapter>> = mutableMapOf(),
+  var candidates: List<Long>? = null,
+  var checked: Int = 0,
+) {
+  fun save(context: Context, bookId: Long) {
+    val f = org.json.JSONObject()
+    found.forEach { (track, list) ->
+      f.put(track.toString(), org.json.JSONArray().apply { list.forEach { put(org.json.JSONArray().put(it.startMs).put(it.title)) } })
+    }
+    val o = org.json.JSONObject().put("next", next).put("heard", heardMs).put("found", f).put("checked", checked)
+    candidates?.let { c -> o.put("candidates", org.json.JSONArray().apply { c.forEach { put(it) } }) }
+    prefs(context).edit().putString(bookId.toString(), o.toString()).apply()
+  }
+
+  companion object {
+    private fun prefs(context: Context) = context.getSharedPreferences("whisper-chapters", Context.MODE_PRIVATE)
+
+    fun load(context: Context, bookId: Long): WhisperProgress {
+      val json = prefs(context).getString(bookId.toString(), null) ?: return WhisperProgress()
+      return runCatching {
+        val o = org.json.JSONObject(json)
+        val f = o.getJSONObject("found")
+        WhisperProgress(
+          o.getInt("next"), o.getLong("heard"),
+          f.keys().asSequence().associate { k ->
+            val a = f.getJSONArray(k)
+            k.toInt() to (0 until a.length()).map { a.getJSONArray(it).let { c -> FileChapter(c.getLong(0), c.getString(1)) } }
+          }.toMutableMap(),
+          o.optJSONArray("candidates")?.let { a -> (0 until a.length()).map { a.getLong(it) } },
+          o.optInt("checked", 0),
+        )
+      }.getOrDefault(WhisperProgress())
+    }
+
+    fun clear(context: Context, bookId: Long) = prefs(context).edit().remove(bookId.toString()).apply()
   }
 }
