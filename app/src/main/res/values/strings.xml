@@ -56,6 +56,10 @@
     <string name="could_not_import">Couldn\'t import: %1$s</string>
     <string name="could_not_save">Couldn\'t save: %1$s</string>
     <string name="cover_for">Cover for %1$s</string>
+    <string name="crash_dismiss">Not now</string>
+    <string name="crash_send">Send report</string>
+    <string name="crash_text">Sending the report helps fix it. It opens on GitHub for you to read first; it holds the app and Android versions, the phone model and where the app failed.</string>
+    <string name="crash_title">The app stopped unexpectedly last time</string>
     <string name="db_12">+12 dB</string>
     <string name="db_3">+3 dB</string>
     <string name="db_6">+6 dB</string>

@@ -69,6 +69,7 @@ fun HomeScreen(
   onSettings: () -> Unit,
 ) {
   val context = LocalContext.current
+  var crash by remember { mutableStateOf(pl.ninozaur.audiobooks.CrashReports.pending(context)) }
   val app = context.app
   val scope = rememberCoroutineScope()
   val books by remember { app.db.books().observeLibrary() }.collectAsState(initial = null)
@@ -121,6 +122,24 @@ fun HomeScreen(
         return@Column
       }
       LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+        // The last crash, if any: offered to send (it opens as a GitHub issue to read first).
+        crash?.let { report ->
+          item {
+            Card(Modifier.fillMaxWidth().padding(16.dp)) {
+              Column(Modifier.padding(16.dp)) {
+                Text(stringResource(R.string.crash_title), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.crash_text), style = MaterialTheme.typography.bodyMedium)
+                Row(Modifier.align(Alignment.End)) {
+                  TextButton(onClick = { pl.ninozaur.audiobooks.CrashReports.dismiss(context); crash = null }) { Text(stringResource(R.string.crash_dismiss)) }
+                  TextButton(onClick = {
+                    androidx.browser.customtabs.CustomTabsIntent.Builder().build().launchUrl(context, pl.ninozaur.audiobooks.CrashReports.issueUrl(report))
+                    pl.ninozaur.audiobooks.CrashReports.dismiss(context); crash = null
+                  }) { Text(stringResource(R.string.crash_send)) }
+                }
+              }
+            }
+          }
+        }
         // After a restore from backup: phone folders need access again.
         val lost = app.settings.sources.filter { context.needsAccess(it) }
         if (lost.isNotEmpty()) {

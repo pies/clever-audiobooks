@@ -37,6 +37,7 @@ class App : Application() {
 
   override fun onCreate() {
     super.onCreate()
+    CrashReports.install(this)
     AppLanguage.apply(this)
     db = AppDatabase.create(this)
     settings = Settings(getSharedPreferences("settings", MODE_PRIVATE))

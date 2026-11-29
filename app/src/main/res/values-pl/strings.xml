@@ -55,6 +55,10 @@
     <string name="could_not_import">Nie udało się zaimportować: %1$s</string>
     <string name="could_not_save">Nie udało się zapisać: %1$s</string>
     <string name="cover_for">Okładka: %1$s</string>
+    <string name="crash_dismiss">Nie teraz</string>
+    <string name="crash_send">Wyślij raport</string>
+    <string name="crash_text">Wysłanie raportu pomoże to naprawić. Otworzy się na GitHubie do przeczytania; zawiera wersję aplikacji i Androida, model telefonu i miejsce błędu.</string>
+    <string name="crash_title">Ostatnio aplikacja nieoczekiwanie się zamknęła</string>
     <string name="db_12">+12 dB</string>
     <string name="db_3">+3 dB</string>
     <string name="db_6">+6 dB</string>

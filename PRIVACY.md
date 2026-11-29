@@ -42,6 +42,15 @@ Each of these services sees your network address, as any website you visit does,
 
 **Shops.** "Find to buy" opens a shop's search page in your browser, with the title or series you searched for. This is only in the edition installed from outside the Play Store. What happens there is up to the shop.
 
+## Crash reports
+
+If the app crashes, it saves a short report on the phone. The report holds:
+- the app and Android versions;
+- the phone model;
+- where in the app's code it failed.
+
+Next time the app opens, it asks whether to send the report. "Send report" opens a new GitHub issue with the report filled in, for you to read, edit and post yourself. Nothing is sent without that. For the Play Store edition, Google Play also gathers crash reports, if you allowed Android to share usage and diagnostics data.
+
 ## Exporting and importing
 
 "Export your places and settings" writes a file wherever you choose to save it. It holds your places, stars, statistics and settings. The addresses of shared folders are included, but their passwords are not.
