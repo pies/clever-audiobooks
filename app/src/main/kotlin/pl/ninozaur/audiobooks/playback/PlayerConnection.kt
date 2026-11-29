@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks.playback
 
+import pl.ninozaur.audiobooks.app
 import android.content.ComponentName
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -39,7 +40,14 @@ data class PlayerUi(
 fun rememberPlayer(): Pair<MediaController?, PlayerUi> {
   val context = LocalContext.current
   var controller by remember { mutableStateOf<MediaController?>(null) }
-  var ui by remember { mutableStateOf(PlayerUi()) }
+  // Until the player has said which book it has, the last one played: the bar under the bedside
+  // table and the library shows as soon as the screen does.
+  val last = remember { context.app.settings.lastBookId.takeIf { it > 0 } }
+  var ui by remember { mutableStateOf(PlayerUi(bookId = last)) }
+  fun update(c: MediaController) {
+    val now = c.snapshot()
+    ui = if (now.bookId == null && c.mediaItemCount == 0) now.copy(bookId = last) else now
+  }
 
   DisposableEffect(Unit) {
     val future = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java))).buildAsync()
@@ -47,10 +55,19 @@ fun rememberPlayer(): Pair<MediaController?, PlayerUi> {
     onDispose { MediaController.releaseFuture(future) }
   }
 
+  // Changes straight away (a book loaded, play, pause), and the position ticking while playing.
+  DisposableEffect(controller) {
+    val c = controller ?: return@DisposableEffect onDispose {}
+    val listener = object : androidx.media3.common.Player.Listener {
+      override fun onEvents(player: androidx.media3.common.Player, events: androidx.media3.common.Player.Events) = update(c)
+    }
+    c.addListener(listener)
+    onDispose { c.removeListener(listener) }
+  }
   LaunchedEffect(controller) {
     val c = controller ?: return@LaunchedEffect
     while (true) {
-      ui = c.snapshot()
+      update(c)
       delay(if (c.isPlaying) 250 else 1000)
     }
   }
