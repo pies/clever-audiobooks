@@ -2,7 +2,7 @@
 
 Clever Audiobooks is an audiobook player for books you already have. It has no account, no ads and no analytics, and it doesn't collect anything about you.
 
-Last updated: 29 November 2026.
+Last updated: 29 November 2026 (sync between devices added).
 
 ## What stays on your phone
 
@@ -39,6 +39,8 @@ Each of these services sees your network address, as any website you visit does,
 **Covers.** Cover pictures are downloaded from wherever the lookup found them (for example covers.openlibrary.org).
 
 **Your own shared folders.** Books on a computer or NAS are read straight from it, over your network or your VPN. They go to no one else.
+
+**Sync between devices.** Off unless you turn it on. When it's on, the app keeps a file in a hidden folder of your own Google Drive that only this app can see (Google calls it the app data folder); the app can't see anything else in your Drive. The file holds each book's title and author, where you are in it, stars, hidden books, sound, series corrections and language, and your listening statistics, along with the device's model name, so your other devices can carry on where you left off. Folders, shares and settings are not in it. Turning sync off removes this device's file. The file is stored by Google, under Google's privacy policy; it is never sent anywhere else.
 
 **Shops.** "Find to buy" opens a shop's search page in your browser, with the title or series you searched for. This is only in the edition installed from outside the Play Store. What happens there is up to the shop.
 

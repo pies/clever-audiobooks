@@ -48,6 +48,17 @@ class MainActivity : ComponentActivity() {
 
   override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(AppLanguage.wrap(base))
 
+  // Synced when opened (to carry on where another device left off) and when left.
+  override fun onStart() {
+    super.onStart()
+    pl.ninozaur.audiobooks.library.Sync.soon(this, 0)
+  }
+
+  override fun onStop() {
+    super.onStop()
+    pl.ninozaur.audiobooks.library.Sync.soon(this, 5)
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()

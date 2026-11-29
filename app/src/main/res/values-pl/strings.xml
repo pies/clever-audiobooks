@@ -54,6 +54,7 @@
     <string name="could_not_download">Nie udało się pobrać %1$s: %2$s</string>
     <string name="could_not_import">Nie udało się zaimportować: %1$s</string>
     <string name="could_not_save">Nie udało się zapisać: %1$s</string>
+    <string name="could_not_sign_in">Nie udało się zalogować: %1$s</string>
     <string name="cover_for">Okładka: %1$s</string>
     <string name="crash_dismiss">Nie teraz</string>
     <string name="crash_send">Wyślij raport</string>
@@ -276,6 +277,18 @@
     <string name="stop_download">Zatrzymaj pobieranie</string>
     <string name="store_librofm">Po angielsku: audiobooki bez DRM</string>
     <string name="store_upoluj">Po polsku: porównuje ceny w sklepach</string>
+    <string name="sync_last">zsynchronizowano %1$s</string>
+    <string name="sync_never">jeszcze nie zsynchronizowano</string>
+    <string name="sync_now">Synchronizuj teraz</string>
+    <string name="sync_off_sub">Te same miejsca, gwiazdki i statystyki na wszystkich Twoich telefonach i tabletach, przez Twój Dysk Google</string>
+    <string name="sync_on_sub">Włączona, konto %1$s · %2$s</string>
+    <string name="sync_on_sub_plain">Włączona · %1$s</string>
+    <string name="sync_problem">Ostatnia próba się nie udała: %1$s</string>
+    <string name="sync_sign_in_again">Zaloguj się ponownie, by dalej synchronizować</string>
+    <string name="sync_stop">Wyłącz</string>
+    <string name="sync_stop_note">Wyłączenie usuwa kopię tego urządzenia z Twojego Dysku. Pozostałe urządzenia zachowają swoje.</string>
+    <string name="sync_title">Synchronizacja między urządzeniami</string>
+    <string name="sync_what">Miejsce w każdej książce, gwiazdki, ukryte książki, dźwięk, poprawki serii i statystyki słuchania. Foldery i ustawienia każde urządzenie ma swoje.\n\nTylko ta aplikacja widzi swój folder na Twoim Dysku i nic poza nim.</string>
     <string name="table">Połóż na nocnym stoliku</string>
     <string name="the_shared_folder">folderu udostępnionego</string>
     <string name="then_step_back">Potem cofnij o</string>

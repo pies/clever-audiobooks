@@ -5,6 +5,8 @@ import pl.ninozaur.audiobooks.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -177,6 +179,7 @@ fun SettingsScreen(
       LinkRow(Icons.Default.Download, stringResource(R.string.import_backup), stringResource(R.string.import_backup_sub)) {
         importFrom.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
       }
+      SyncRow()
 
       Section(stringResource(R.string.settings_playback))
       ChipRow(stringResource(R.string.skip_back), listOf(10_000L, 15_000L, 30_000L, 60_000L), skipBack, ::seconds) { skipBack = it; s.skipBackMs = it }
@@ -317,5 +320,66 @@ private fun ChipRow(title: String, values: List<Long>, selected: Long, label: @C
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       values.forEach { v -> FilterChip(selected = v == selected, onClick = { onPick(v) }, label = { Text(label(v)) }) }
     }
+  }
+}
+
+/** Sync between devices: off (tap to sign in), or on (tap for sync now / stop). */
+@Composable
+private fun SyncRow() {
+  val context = LocalContext.current
+  val scope = androidx.compose.runtime.rememberCoroutineScope()
+  val status by pl.ninozaur.audiobooks.library.Sync.status.collectAsState()
+  var asking by remember { mutableStateOf(false) }
+  fun failed(e: Throwable) = Toast.makeText(context, context.getString(R.string.could_not_sign_in, e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
+  val signIn = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
+    runCatching { com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(r.data) }
+      .onSuccess { res -> res.accessToken?.let { t -> scope.launch { pl.ninozaur.audiobooks.library.Sync.turnOn(context, t) } } }
+      .onFailure(::failed)
+  }
+  fun startSignIn() {
+    scope.launch {
+      runCatching { pl.ninozaur.audiobooks.library.Drive.authorize(context, null) }
+        .onSuccess { res ->
+          val pending = res.pendingIntent
+          if (res.hasResolution() && pending != null) signIn.launch(androidx.activity.result.IntentSenderRequest.Builder(pending.intentSender).build())
+          else res.accessToken?.let { pl.ninozaur.audiobooks.library.Sync.turnOn(context, it) }
+        }
+        .onFailure(::failed)
+    }
+  }
+  val subtitle = when {
+    !status.on -> stringResource(R.string.sync_off_sub)
+    status.signInNeeded -> stringResource(R.string.sync_sign_in_again)
+    else -> {
+      val whenText = if (status.syncedAt == 0L) stringResource(R.string.sync_never)
+        else stringResource(R.string.sync_last, android.text.format.DateUtils.getRelativeTimeSpanString(status.syncedAt).toString())
+      val line = status.account?.let { stringResource(R.string.sync_on_sub, it, whenText) } ?: stringResource(R.string.sync_on_sub_plain, whenText)
+      status.problem?.let { line + "\n" + stringResource(R.string.sync_problem, it) } ?: line
+    }
+  }
+  LinkRow(Icons.Default.Sync, stringResource(R.string.sync_title), subtitle) {
+    when {
+      !status.on || status.signInNeeded -> startSignIn()
+      else -> asking = true
+    }
+  }
+  if (asking) {
+    androidx.compose.material3.AlertDialog(
+      onDismissRequest = { asking = false },
+      title = { Text(stringResource(R.string.sync_title)) },
+      text = {
+        Column {
+          Text(stringResource(R.string.sync_what))
+          Spacer(Modifier.height(8.dp))
+          Text(stringResource(R.string.sync_stop_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = { asking = false; pl.ninozaur.audiobooks.library.Sync.soon(context, 0) }) { Text(stringResource(R.string.sync_now)) }
+      },
+      dismissButton = {
+        TextButton(onClick = { asking = false; scope.launch { pl.ninozaur.audiobooks.library.Sync.turnOff(context) } }) { Text(stringResource(R.string.sync_stop)) }
+      },
+    )
   }
 }

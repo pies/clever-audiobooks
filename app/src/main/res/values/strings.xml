@@ -55,6 +55,7 @@
     <string name="could_not_download">Couldn\'t download %1$s: %2$s</string>
     <string name="could_not_import">Couldn\'t import: %1$s</string>
     <string name="could_not_save">Couldn\'t save: %1$s</string>
+    <string name="could_not_sign_in">Couldn\'t sign in: %1$s</string>
     <string name="cover_for">Cover for %1$s</string>
     <string name="crash_dismiss">Not now</string>
     <string name="crash_send">Send report</string>
@@ -277,6 +278,18 @@
     <string name="stop_download">Stop download</string>
     <string name="store_librofm">English: DRM-free audiobooks</string>
     <string name="store_upoluj">Polish: compares prices across stores</string>
+    <string name="sync_last">synced %1$s</string>
+    <string name="sync_never">not synced yet</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_off_sub">The same places, stars and listening on all your phones and tablets, through your Google Drive</string>
+    <string name="sync_on_sub">On, with %1$s · %2$s</string>
+    <string name="sync_on_sub_plain">On · %1$s</string>
+    <string name="sync_problem">The last try failed: %1$s</string>
+    <string name="sync_sign_in_again">Sign in again to keep syncing</string>
+    <string name="sync_stop">Stop syncing</string>
+    <string name="sync_stop_note">Stopping removes this device\'s copy from your Drive. Your other devices keep theirs.</string>
+    <string name="sync_title">Sync between devices</string>
+    <string name="sync_what">Where you are in each book, stars, hidden books, sound, series corrections and listening statistics. Folders and settings stay each device\'s own.\n\nOnly this app can see its folder in your Drive, and it sees nothing else there.</string>
     <string name="table">Put on the bedside table</string>
     <string name="the_shared_folder">the shared folder</string>
     <string name="then_step_back">Then step back</string>

@@ -73,6 +73,25 @@ class PlaybackService : MediaLibraryService() {
 
   /** When the listener paused (0: playing, or a fresh book): for smart rewind. */
   private var pausedAt = 0L
+
+  /** A seek to where another device left off: already saved, not a change of this device's. */
+  private var syncedSeek = false
+
+  /** Another device moved a book's place: if it's loaded here and paused, it goes there too. */
+  private fun followSync() {
+    scope.launch {
+      pl.ninozaur.audiobooks.library.Sync.placeMoved.collect { id ->
+        if (currentBookId() != id || player.isPlaying) return@collect
+        val book = db.book(id) ?: return@collect
+        if (book.trackIndex >= player.mediaItemCount) return@collect
+        syncedSeek = true
+        player.seekTo(book.trackIndex, book.positionMs)
+        player.setPlaybackSpeed(book.speed)
+        // Smart rewind on resuming counts from when it was played there.
+        pausedAt = book.lastPlayedAt
+      }
+    }
+  }
   /** Listening time not yet counted in the statistics. */
   private var listenTick = 0L
   private var loadedBook: Book? = null
@@ -102,6 +121,7 @@ class PlaybackService : MediaLibraryService() {
       .setWakeMode(C.WAKE_MODE_NETWORK)
       .build()
     player = BookPlayer(exo, settings)
+    followSync()
     player.addListener(object : Player.Listener {
       override fun onIsPlayingChanged(isPlaying: Boolean) {
         savePosition()
@@ -109,7 +129,7 @@ class PlaybackService : MediaLibraryService() {
       }
 
       override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-        if (!playWhenReady) { pausedAt = System.currentTimeMillis(); return }
+        if (!playWhenReady) { pausedAt = System.currentTimeMillis(); pl.ninozaur.audiobooks.library.Sync.soon(this@PlaybackService); return }
         resumed()
       }
 
@@ -124,7 +144,7 @@ class PlaybackService : MediaLibraryService() {
       // Seeks, including the sleep timer's step back, are saved right away.
       override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
         if (reason == Player.DISCONTINUITY_REASON_SEEK) {
-          savePosition()
+          if (syncedSeek) syncedSeek = false else savePosition()
           if (sleep.isRunning) sleep.noteInteraction()
           player.refreshTitle()
         }

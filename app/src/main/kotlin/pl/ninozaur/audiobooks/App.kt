@@ -81,6 +81,7 @@ class App : Application() {
     LibraryScanWorker.start(this)
     LibraryScanWorker.schedule(this)
     pl.ninozaur.audiobooks.library.AutoDownloadWorker.schedule(this)
+    pl.ninozaur.audiobooks.library.Sync.init(this)
   }
 
   companion object {

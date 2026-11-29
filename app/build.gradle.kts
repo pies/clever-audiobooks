@@ -170,6 +170,9 @@ dependencies {
   implementation(libs.bouncycastle)
   implementation(libs.browser)
   implementation(libs.coroutines.guava)
+  // Sync between devices: Google sign-in for the app's own hidden folder in the listener's Drive.
+  implementation(libs.play.services.auth)
+  implementation(libs.coroutines.play.services)
 
   // Navigation
   implementation(libs.androidx.navigation3.ui)

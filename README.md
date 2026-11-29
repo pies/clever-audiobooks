@@ -22,7 +22,10 @@ An Android audiobook player for books on your phone and on your computer.
 - **Series:** shows the next book in each series and tells you about gaps.
 - **Android Auto:** browse, search and voice search; skip, speed and sound buttons.
 - **Statistics:** listening time, streaks and finished books.
-- **Backup:** positions, settings and chosen covers go to the Google account's Android backup.
+- **Sync between devices:** places, stars, hidden books, sound, series corrections and listening
+  statistics, through a hidden folder in your own Google Drive that only the app can see.
+- **Backup:** positions, settings and chosen covers go to the Google account's Android backup;
+  export and import as a file, for another phone or the other edition.
 
 ## Build
 
@@ -40,6 +43,10 @@ sources (Wikidata, Open Library). Polish books get fewer series and covers in it
 
 The build downloads the Whisper model (`ggml-tiny-q5_1.bin`, 32 MB) and checks its SHA-256. The
 native library is built for arm64-v8a phones only.
+
+Sync between devices signs in with Google. Your own build needs an OAuth client of type Android
+in a Google Cloud project (with the Drive API turned on), for its app id and the SHA-1 of the key
+it's signed with; nothing goes in the code.
 
 To use Android Auto with a build that doesn't come from the Play Store, turn on **Unknown sources**
 in Android Auto's developer settings.

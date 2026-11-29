@@ -26,6 +26,7 @@ documentfile = "1.1.0"
 smbj = "0.15.0"
 dcerpc = "0.12.13"
 bouncycastle = "1.87"
+playServicesAuth = "22.0.0"
 
 [libraries]
 media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
@@ -43,6 +44,8 @@ documentfile = { module = "androidx.documentfile:documentfile", version.ref = "d
 smbj = { module = "com.hierynomus:smbj", version.ref = "smbj" }
 dcerpc = { module = "com.rapid7.client:dcerpc", version.ref = "dcerpc" }
 bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
+play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "playServicesAuth" }
+coroutines-play-services = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-play-services", version.ref = "coroutines" }
 coroutines-guava = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-guava", version.ref = "coroutines" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "androidxCore" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "androidxActivity" }
