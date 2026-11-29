@@ -130,6 +130,7 @@
     <string name="in_settings">w Ustawieniach</string>
     <string name="keep_going">Kontynuuj</string>
     <string name="language">Język</string>
+    <string name="later">Później</string>
     <string name="less">Mniej</string>
     <string name="level_gentle">delikatnie</string>
     <string name="level_light">lekko</string>
@@ -152,6 +153,7 @@
     <string name="more">Więcej</string>
     <string name="needs_access">Wymaga ponownego dostępu (po przywróceniu): dotknij, by zezwolić</string>
     <string name="new_count">nowe: %1$d</string>
+    <string name="next">Dalej</string>
     <string name="next_chapter">Następny rozdział</string>
     <string name="night_timer">W nocy włączaj go sam</string>
     <string name="night_timer_sub">Gdy odtwarzanie zaczyna się między %1$s a %2$s</string>
@@ -280,6 +282,20 @@
     <string name="untable">Zdejmij z nocnego stolika</string>
     <string name="user_help">Windows: Twój użytkownik lub e-mail konta Microsoft. Mac: nazwa użytkownika Maca.</string>
     <string name="user_optional">Użytkownik (puste, jeśli brak)</string>
+    <string name="welcome_books_text">Dodaj folder; jego książki pojawią się same, a nowe zostaną dodane później. Więcej folderów dodasz w Ustawieniach.</string>
+    <string name="welcome_books_title">Gdzie są Twoje książki?</string>
+    <string name="welcome_by_itself_title">Co aplikacja robi sama</string>
+    <string name="welcome_car">Android Auto: aplikacje zainstalowane spoza Sklepu Play pojawiają się tam po włączeniu „Nieznanych źródeł” w ustawieniach programisty Android Auto.</string>
+    <string name="welcome_import_sub">Z innego telefonu albo z drugiej wersji aplikacji</string>
+    <string name="welcome_notifications">Za chwilę aplikacja zapyta o powiadomienia: do sterowania odtwarzaczem, pobierania i wyłącznika czasowego.</string>
+    <string name="welcome_on_phone">Gdy książka nie podaje języka ani rozdziałów, aplikacja może ich posłuchać, w telefonie i podczas ładowania.</string>
+    <string name="welcome_online">Żeby znaleźć serie i okładki, wysyła tytuł i autora każdej książki do usługi wyszukiwania Clever Audiobooks i publicznych katalogów, takich jak Wikidata i Open Library. Nic o Tobie nie jest wysyłane: nie ma konta, a to, czego słuchasz, zostaje w telefonie.</string>
+    <string name="welcome_phone_folder_sub">Audiobooki, które już są w telefonie</string>
+    <string name="welcome_settings_note">Obie funkcje wyłączysz w Ustawieniach.</string>
+    <string name="welcome_shared_folder_sub">Komputer lub NAS w domu: książki grają przez WiFi albo pobierają się na później</string>
+    <string name="welcome_start">Zacznij słuchać</string>
+    <string name="welcome_text">Odtwarzacz audiobooków, które masz: w telefonie albo na komputerze w domu. Pamięta, gdzie skończono każdą książkę, odnajduje serie i okładki, a następną książkę podsuwa pod rękę.</string>
+    <string name="welcome_title">Clever Audiobooks</string>
     <string name="where_downloaded">Pobrana do tego telefonu; gra bez komputera.</string>
     <string name="where_downloading">Pobieranie do tego telefonu.</string>
     <string name="where_local">W tym telefonie.</string>

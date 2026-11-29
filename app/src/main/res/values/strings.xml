@@ -131,6 +131,7 @@
     <string name="in_settings">in Settings</string>
     <string name="keep_going">Keep going</string>
     <string name="language">Language</string>
+    <string name="later">Later</string>
     <string name="less">Less</string>
     <string name="level_gentle">gentle</string>
     <string name="level_light">light</string>
@@ -153,6 +154,7 @@
     <string name="more">More</string>
     <string name="needs_access">Needs access again (after a restore): tap to allow</string>
     <string name="new_count">%1$d new</string>
+    <string name="next">Next</string>
     <string name="next_chapter">Next chapter</string>
     <string name="night_timer">At night, start it by itself</string>
     <string name="night_timer_sub">Whenever playback starts between %1$s and %2$s</string>
@@ -281,6 +283,20 @@
     <string name="untable">Take off the bedside table</string>
     <string name="user_help">Windows: your user or Microsoft account email. Mac: your Mac user name.</string>
     <string name="user_optional">User (empty if none)</string>
+    <string name="welcome_books_text">Add a folder; its books appear by themselves, and new ones are picked up later. You can add more folders in Settings.</string>
+    <string name="welcome_books_title">Where are your books?</string>
+    <string name="welcome_by_itself_title">What the app does by itself</string>
+    <string name="welcome_car">Android Auto: apps installed outside the Play Store show there once “Unknown sources” is on in Android Auto\'s developer settings.</string>
+    <string name="welcome_import_sub">From another phone, or the other edition of the app</string>
+    <string name="welcome_notifications">Next, the app asks to show notifications: for the player\'s controls, downloads and the sleep timer.</string>
+    <string name="welcome_on_phone">Where a book doesn\'t say its language or chapters, the app can listen for them, on the phone and while it charges.</string>
+    <string name="welcome_online">To find series and covers, it sends each book\'s title and author to the Clever Audiobooks lookup service and public catalogues such as Wikidata and Open Library. Nothing about you is sent: there\'s no account, and your listening stays on the phone.</string>
+    <string name="welcome_phone_folder_sub">Audiobooks already on this phone</string>
+    <string name="welcome_settings_note">Both can be turned off in Settings.</string>
+    <string name="welcome_shared_folder_sub">A computer or NAS at home: books play over WiFi, or download for later</string>
+    <string name="welcome_start">Start listening</string>
+    <string name="welcome_text">An audiobook player for books you own: on this phone, or on a computer at home. It remembers where you are in each book, finds series and covers, and puts the next one within reach.</string>
+    <string name="welcome_title">Clever Audiobooks</string>
     <string name="where_downloaded">Downloaded to this phone; plays without the computer.</string>
     <string name="where_downloading">Downloading to this phone.</string>
     <string name="where_local">On this phone.</string>

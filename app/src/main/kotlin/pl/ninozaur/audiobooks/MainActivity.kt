@@ -51,7 +51,10 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
-    if (Build.VERSION.SDK_INT >= 33) {
+    // Installs from before the guide, with folders already: no guide.
+    if (!app.settings.welcomed && app.settings.sources.isNotEmpty()) app.settings.welcomed = true
+    // New installs ask for notifications at the end of the guide, with a reason.
+    if (Build.VERSION.SDK_INT >= 33 && app.settings.welcomed) {
       registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
     if (savedInstanceState == null) incomingZip = zipFrom(intent)
@@ -78,7 +81,9 @@ class MainActivity : ComponentActivity() {
     val settings = app.settings
     val scope = rememberCoroutineScope()
     // Screens: "home", "library", "player", "sources", "computer".
-    var screen by rememberSaveable { mutableStateOf("home") }
+    // Debug builds: "adb shell am start -n pl.ninozaur.audiobooks/.MainActivity --ez showWelcome true" shows the guide again.
+    val showWelcome = BuildConfig.DEBUG && intent.getBooleanExtra("showWelcome", false)
+    var screen by rememberSaveable { mutableStateOf(if (settings.welcomed && !showWelcome) "home" else "welcome") }
     var browsedAt by remember { mutableLongStateOf(settings.libraryBrowsedAt) }
     // Books added after this show as "New" in the library; set when the library is opened.
     var newSince by rememberSaveable { mutableLongStateOf(browsedAt) }
@@ -153,7 +158,7 @@ class MainActivity : ComponentActivity() {
     // Settings opened from the player's sleep or sound dialog starts at that section and goes back there.
     var settingsSection by remember { mutableStateOf<String?>(null) }
     var settingsBack by remember { mutableStateOf("home") }
-    BackHandler(screen != "home") {
+    BackHandler(screen != "home" && screen != "welcome") {
       screen = when (screen) {
         "computer" -> "sources"
         "sources", "stats", "hidden" -> "settings"
@@ -162,6 +167,7 @@ class MainActivity : ComponentActivity() {
       }
     }
     when (screen) {
+      "welcome" -> pl.ninozaur.audiobooks.ui.WelcomeScreen(onDone = { screen = "home" }, onSharedFolder = { screen = "computer" })
       "player" -> PlayerScreen(controller, ui, onBack = { screen = "home" }, onSettings = { section ->
         settingsSection = section; settingsBack = "player"; screen = "settings"
       })

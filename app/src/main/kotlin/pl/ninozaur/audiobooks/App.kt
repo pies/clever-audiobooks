@@ -227,6 +227,11 @@ class Settings(private val prefs: SharedPreferences) {
     set(v) = prefs.edit().putLong("skipForwardMs", v).apply()
 
   /** Step back more the longer playback was paused (else a fixed 3 seconds). */
+  /** The first-run guide has been seen (or skipped by an install that already had folders). */
+  var welcomed: Boolean
+    get() = prefs.getBoolean("welcomed", false)
+    set(v) = prefs.edit().putBoolean("welcomed", v).apply()
+
   var smartRewind: Boolean
     get() = prefs.getBoolean("smartRewind", true)
     set(v) = prefs.edit().putBoolean("smartRewind", v).apply()
