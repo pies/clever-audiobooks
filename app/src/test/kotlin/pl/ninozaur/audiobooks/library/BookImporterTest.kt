@@ -452,8 +452,8 @@ class SoundTest {
   }
 
   @Test fun labelsAndSummary() {
-    assertEquals("+9 dB", O.LOUDER.label(3)); assertEquals("off", O.EVEN.label(0))
+    assertEquals(pl.ninozaur.audiobooks.R.string.db_9, O.LOUDER.label(3)); assertEquals(pl.ninozaur.audiobooks.R.string.level_off, O.EVEN.label(0))
+    assertEquals(pl.ninozaur.audiobooks.R.string.level_strong, O.SPEECH.label(7))
     assertEquals(4, S(emptyMap()).with(O.LOUDER, 9)[O.LOUDER])
-    assertEquals("Speech · +6 dB", pl.ninozaur.audiobooks.ui.soundSummary(S(mapOf(O.SPEECH to 2, O.LOUDER to 2))))
   }
 }

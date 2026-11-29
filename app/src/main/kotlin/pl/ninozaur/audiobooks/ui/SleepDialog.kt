@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -37,11 +39,12 @@ private val DURATIONS = listOf(5, 10, 15, 20, 30, 45, 60, 90).map { it * 60_000L
 private val FADES = listOf(0L, 10_000L, 30_000L, 60_000L, 120_000L)
 private val REWINDS = listOf(0L, 10_000L, 30_000L, 60_000L)
 
+@Composable
 private fun label(ms: Long) = when {
-  ms == SleepTimer.END_OF_CHAPTER -> "End of chapter"
-  ms == 0L -> "Off"
-  ms < 60_000 -> "${ms / 1000} s"
-  else -> "${ms / 60_000} min"
+  ms == SleepTimer.END_OF_CHAPTER -> stringResource(R.string.sleep_end_of_chapter)
+  ms == 0L -> stringResource(R.string.off)
+  ms < 60_000 -> stringResource(R.string.seconds_short, (ms / 1000).toInt())
+  else -> stringResource(R.string.minutes_short, (ms / 60_000).toInt())
 }
 
 /** Choose a sleep timer, or turn it off. How it fades, steps back and reacts to shaking is in Settings. */
@@ -53,7 +56,7 @@ fun SleepDialog(leftMs: Long?, onSet: (Long) -> Unit, onOff: () -> Unit, onDismi
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(if (leftMs != null) "Sleep in ${formatTime(leftMs)}" else "Sleep timer") },
+    title = { Text(if (leftMs != null) stringResource(R.string.sleep_in, formatTime(leftMs)) else stringResource(R.string.sleep_timer)) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -69,18 +72,21 @@ fun SleepDialog(leftMs: Long?, onSet: (Long) -> Unit, onOff: () -> Unit, onDismi
           }
         }
         val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
+        val before = stringResource(R.string.sleep_settings_before)
+        val inSettings = stringResource(R.string.in_settings)
+        val after = stringResource(R.string.sleep_settings_after)
         Text(
           buildAnnotatedString {
-            append("Fading, stepping back, shaking and the night timer are ")
-            withLink(LinkAnnotation.Clickable("settings", link) { onDismiss(); onSettings() }) { append("in Settings") }
-            append(".")
+            append(before)
+            withLink(LinkAnnotation.Clickable("settings", link) { onDismiss(); onSettings() }) { append(inSettings) }
+            append(after)
           },
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
     },
-    confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
-    dismissButton = if (leftMs != null) ({ TextButton(onClick = { onOff(); onDismiss() }) { Text("Turn off") } }) else null,
+    confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
+    dismissButton = if (leftMs != null) ({ TextButton(onClick = { onOff(); onDismiss() }) { Text(stringResource(R.string.turn_off)) } }) else null,
   )
 }

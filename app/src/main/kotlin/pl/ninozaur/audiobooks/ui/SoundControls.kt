@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -51,37 +53,38 @@ fun SoundOptionRow(o: SoundOption, on: Boolean, level: Int, onOn: (Boolean) -> U
   Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Column(Modifier.weight(1f)) {
-        Text(o.title, style = MaterialTheme.typography.bodyLarge)
-        Text(o.about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(o.title), style = MaterialTheme.typography.bodyLarge)
+        Text(stringResource(o.about), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
       Spacer(Modifier.width(8.dp))
       Switch(checked = on, onCheckedChange = onOn)
     }
     if (o.max > 1) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { onLevel(level - 1) }, enabled = level > 1) { Icon(Icons.Default.Remove, "Less") }
+        IconButton(onClick = { onLevel(level - 1) }, enabled = level > 1) { Icon(Icons.Default.Remove, stringResource(R.string.less)) }
         Text(
-          o.label(level),
+          stringResource(o.label(level)),
           style = MaterialTheme.typography.labelLarge,
           color = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
           textAlign = TextAlign.Center,
           modifier = Modifier.width(72.dp),
         )
-        IconButton(onClick = { onLevel(level + 1) }, enabled = level < o.max) { Icon(Icons.Default.Add, "More") }
+        IconButton(onClick = { onLevel(level + 1) }, enabled = level < o.max) { Icon(Icons.Default.Add, stringResource(R.string.more)) }
       }
     }
   }
 }
 
 /** Short summary of what's on: "Speech · +6 dB · Even", or "Sound" when nothing is. */
-fun soundSummary(sound: Sound): String = SoundOption.entries.filter { sound[it] > 0 }.joinToString(" · ") { o ->
+@Composable
+fun soundSummary(sound: Sound): String = SoundOption.entries.filter { sound[it] > 0 }.map { o ->
   when (o) {
-    SoundOption.SPEECH -> "Speech"
-    SoundOption.LOUDER -> o.label(sound[o])
-    SoundOption.EVEN -> "Even"
-    SoundOption.SKIP -> "Skip"
+    SoundOption.SPEECH -> stringResource(R.string.sound_short_speech)
+    SoundOption.LOUDER -> stringResource(o.label(sound[o]))
+    SoundOption.EVEN -> stringResource(R.string.sound_short_even)
+    SoundOption.SKIP -> stringResource(R.string.sound_short_skip)
   }
-}.ifEmpty { "Sound" }
+}.joinToString(" · ").ifEmpty { stringResource(R.string.sound) }
 
 /** Whether two sounds have the same level for every option (an absent option is off). */
 private fun same(a: Sound, b: Sound) = SoundOption.entries.all { a[it] == b[it] }
@@ -121,7 +124,7 @@ fun SoundDialog(controller: MediaController?, sound: Sound, own: Boolean, onDism
   }
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(if (own) "Book sound profile" else "Library sound profile") },
+    title = { Text(stringResource(if (own) R.string.sound_book_profile else R.string.sound_library_profile)) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         SoundOption.entries.forEach { o ->
@@ -132,19 +135,22 @@ fun SoundDialog(controller: MediaController?, sound: Sound, own: Boolean, onDism
             onLevel = { change(shown.with(o, it)) },
           )
         }
+        val before = stringResource(if (own) R.string.sound_own_before else R.string.sound_all_before)
+        val inSettings = stringResource(R.string.in_settings)
+        val after = stringResource(if (own) R.string.sound_own_after else R.string.sound_all_after)
         Text(
           buildAnnotatedString {
-            if (own) append("Only this book uses it. The library profile is ") else append("All books use it; change it ")
+            append(before)
             val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
-            withLink(LinkAnnotation.Clickable("settings", link) { onDismiss(); onSettings() }) { append("in Settings") }
-            append(if (own) "." else ". Changing it here gives this book its own.")
+            withLink(LinkAnnotation.Clickable("settings", link) { onDismiss(); onSettings() }) { append(inSettings) }
+            append(after)
           },
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }
     },
-    confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
-    dismissButton = if (own) ({ TextButton(onClick = { change(null) }) { Text("Use library profile") } }) else null,
+    confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } },
+    dismissButton = if (own) ({ TextButton(onClick = { change(null) }) { Text(stringResource(R.string.sound_use_library)) } }) else null,
   )
 }

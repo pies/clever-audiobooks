@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.playback
 
+import pl.ninozaur.audiobooks.R
+import androidx.annotation.StringRes
 import android.media.audiofx.DynamicsProcessing
 import android.os.Build
 import android.util.Log
@@ -10,13 +12,13 @@ import pl.ninozaur.audiobooks.Settings
  * The sound options, which can be combined: each is off (level 0) or on at a level from 1 to
  * [max]. [labels] name the levels.
  */
-enum class SoundOption(val key: String, val title: String, val max: Int, val labels: List<String>, val about: String) {
-  SPEECH("speech", "Clear speech", 3, listOf("gentle", "medium", "strong"), "Less rumble, clearer voices, softer “s” sounds"),
-  LOUDER("louder", "Louder", 4, listOf("+3 dB", "+6 dB", "+9 dB", "+12 dB"), "Amplification; never distorts"),
-  EVEN("even", "Even volume", 3, listOf("light", "medium", "strong"), "Quiet passages up, loud ones down"),
-  SKIP("skip", "Skip silence", 1, listOf("on"), "Shortens long pauses");
+enum class SoundOption(val key: String, @StringRes val title: Int, val max: Int, @StringRes val labels: List<Int>, @StringRes val about: Int) {
+  SPEECH("speech", R.string.sound_speech, 3, listOf(R.string.level_gentle, R.string.level_medium, R.string.level_strong), R.string.sound_speech_about),
+  LOUDER("louder", R.string.sound_louder, 4, listOf(R.string.db_3, R.string.db_6, R.string.db_9, R.string.db_12), R.string.sound_louder_about),
+  EVEN("even", R.string.sound_even, 3, listOf(R.string.level_light, R.string.level_medium, R.string.level_strong), R.string.sound_even_about),
+  SKIP("skip", R.string.sound_skip, 1, listOf(R.string.level_on), R.string.sound_skip_about);
 
-  fun label(level: Int) = if (level <= 0) "off" else labels[(level - 1).coerceIn(0, labels.lastIndex)]
+  @StringRes fun label(level: Int) = if (level <= 0) R.string.level_off else labels[(level - 1).coerceIn(0, labels.lastIndex)]
 }
 
 /** A level for each option (0: off). */

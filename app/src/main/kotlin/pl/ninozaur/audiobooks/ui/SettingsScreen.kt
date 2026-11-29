@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Upload
 import kotlinx.coroutines.Dispatchers
@@ -120,7 +122,24 @@ fun SettingsScreen(
     },
   ) { padding ->
     Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll).padding(bottom = 24.dp)) {
-      Section("Library")
+      // Language: the two choices by their own names, chosen on first start from the phone's.
+      val activity = context as? android.app.Activity
+      val lang = remember { pl.ninozaur.audiobooks.AppLanguage.current(context) }
+      Column(Modifier.padding(16.dp, 10.dp)) {
+        Text(stringResource(R.string.language), style = MaterialTheme.typography.bodyLarge)
+        Spacer(Modifier.height(4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          pl.ninozaur.audiobooks.AppLanguage.CHOICES.forEach { (tag, name) ->
+            FilterChip(
+              selected = tag == lang,
+              onClick = { if (tag != lang && activity != null) pl.ninozaur.audiobooks.AppLanguage.set(activity, tag) },
+              label = { Text(name) },
+            )
+          }
+        }
+      }
+
+      Section(stringResource(R.string.settings_library))
       LinkRow(Icons.Default.FolderOpen, "Folders and shares", "Where books come from", onSources)
       LinkRow(Icons.Default.FolderZip, "Add a book from a zip", "As bought from web stores", onImportZip)
       LinkRow(Icons.Default.BarChart, "Statistics", "Listening time, streaks, finished books", onStats)

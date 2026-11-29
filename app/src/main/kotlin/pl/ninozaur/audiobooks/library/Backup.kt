@@ -21,7 +21,7 @@ object Backup {
   const val VERSION = 1
 
   /** Settings that describe this phone, not the listener: not carried over. */
-  private val LOCAL_ONLY = setOf("namingVersion", "chapterTitlesTidied", "lastBookId", "libraryFolder", "libraryBrowsedAt")
+  private val LOCAL_ONLY = setOf("namingVersion", "chapterTitlesTidied", "lastBookId", "libraryFolder", "libraryBrowsedAt", "language")
 
   data class Entry(
     val key: String, val title: String, val author: String?,

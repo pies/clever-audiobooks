@@ -1,5 +1,8 @@
 package pl.ninozaur.audiobooks.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import pl.ninozaur.audiobooks.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -90,10 +93,10 @@ fun HomeScreen(
     snackbarHost = { SnackbarHost(snackbar) },
     topBar = {
       TopAppBar(
-        title = { Text("Bedside table") },
+        title = { Text(stringResource(R.string.home_title)) },
         actions = {
-          IconButton(onClick = { shopping = true }) { Icon(Icons.Default.ShoppingBag, "Find a book to buy") }
-          IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Settings") }
+          IconButton(onClick = { shopping = true }) { Icon(Icons.Default.ShoppingBag, stringResource(R.string.home_shop)) }
+          IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, stringResource(R.string.settings)) }
         },
       )
     },
@@ -109,10 +112,10 @@ fun HomeScreen(
       if (books != null && all.isEmpty() && app.settings.sources.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
           Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("No books yet", style = MaterialTheme.typography.titleLarge)
-            Text("Add a folder on this phone, or a folder shared from a computer on your WiFi.", style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = addFolder) { Text("Add a phone folder") }
-            TextButton(onClick = onSources) { Text("Add a shared folder") }
+            Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.home_empty_text), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = addFolder) { Text(stringResource(R.string.add_phone_folder)) }
+            TextButton(onClick = onSources) { Text(stringResource(R.string.add_shared_folder)) }
           }
         }
         return@Column
@@ -124,7 +127,7 @@ fun HomeScreen(
           item {
             Card(onClick = onSources, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
               Text(
-                "Allow access to ${lost.joinToString { it.name }} again: your places were restored, the folder needs choosing once more.",
+                stringResource(R.string.home_access_again, lost.joinToString { it.name }),
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(16.dp),
               )
@@ -134,7 +137,7 @@ fun HomeScreen(
         if (table.isEmpty() && books != null) {
           item {
             Text(
-              "Books you start, and books you star in the library, are kept here.",
+              stringResource(R.string.home_table_empty),
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.padding(16.dp),
@@ -156,7 +159,7 @@ fun HomeScreen(
         if (next.isNotEmpty()) {
           item {
             Text(
-              "Next in your series",
+              stringResource(R.string.home_next_in_series),
               style = MaterialTheme.typography.titleSmall,
               color = MaterialTheme.colorScheme.primary,
               modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
@@ -168,11 +171,11 @@ fun HomeScreen(
               TextButton(onClick = {
                 shopFor = listOfNotNull(firstAuthor(m.author), m.series, "${m.index}").joinToString(" ")
                 shopping = true
-              }) { Text("Find") }
+              }) { Text(stringResource(R.string.find)) }
               IconButton(onClick = {
                 dismissed = dismissed + m.key
                 app.settings.dismissedNext = dismissed
-              }) { Icon(Icons.Default.Close, "Not interested") }
+              }) { Icon(Icons.Default.Close, stringResource(R.string.not_interested)) }
             }
           }
         }
@@ -181,12 +184,10 @@ fun HomeScreen(
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
               Icon(Icons.AutoMirrored.Filled.LibraryBooks, null, Modifier.padding(end = 16.dp))
               Column {
-                Text("Choose from the library", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.home_choose_library), style = MaterialTheme.typography.titleMedium)
                 Text(
-                  buildString {
-                    append(if (all.size == 1) "1 book" else "${all.size} books")
-                    if (new > 0) append(" · $new new")
-                  },
+                  pluralStringResource(R.plurals.books_count, all.size, all.size) +
+                    if (new > 0) " · " + stringResource(R.string.new_count, new) else "",
                   style = MaterialTheme.typography.bodyMedium,
                   color = if (new > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )

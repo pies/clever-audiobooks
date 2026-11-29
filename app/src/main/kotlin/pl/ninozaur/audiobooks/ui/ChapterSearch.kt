@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.R
+import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.runtime.Composable
@@ -24,11 +26,11 @@ fun chapterSearchLabel(book: Book): String? {
   val ch = chapters ?: return null
   val tr = tracks ?: return null
   if (ch.any { it.source == "file" } || tr.none { it.durationMs >= 20 * 60_000L }) return null
-  return if (book.whisperChecked) "Find chapters again" else "Find chapters now"
+  return stringResource(if (book.whisperChecked) R.string.find_chapters_again else R.string.find_chapters_now)
 }
 
 /** Listens for the book's chapter announcements straight away; the status line shows how far it got. */
 fun findChaptersNow(context: Context, book: Book) {
   WhisperChapterWorker.startFor(context, book.id)
-  Toast.makeText(context, "Listening for chapters in ${book.title}…", Toast.LENGTH_SHORT).show()
+  Toast.makeText(context, context.getString(R.string.finding_chapters_in, book.title), Toast.LENGTH_SHORT).show()
 }

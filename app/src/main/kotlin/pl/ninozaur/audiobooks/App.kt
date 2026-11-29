@@ -33,8 +33,11 @@ class App : Application() {
   fun playableNow(book: pl.ninozaur.audiobooks.data.Book): Boolean =
     !book.isRemote || book.id in fullyLocal.value || pl.ninozaur.audiobooks.remote.Shares.isReachable(book.sourceKey)
 
+  override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(AppLanguage.wrap(base))
+
   override fun onCreate() {
     super.onCreate()
+    AppLanguage.apply(this)
     db = AppDatabase.create(this)
     settings = Settings(getSharedPreferences("settings", MODE_PRIVATE))
     // SMB files are played and read through a local proxy, which needs each share's login.

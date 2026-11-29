@@ -46,6 +46,8 @@ class MainActivity : ComponentActivity() {
   /** A zip opened or shared from another app (a browser's downloads, Files). */
   private var incomingZip by mutableStateOf<Uri?>(null)
 
+  override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(AppLanguage.wrap(base))
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()

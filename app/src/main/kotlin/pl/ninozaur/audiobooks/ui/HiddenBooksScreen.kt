@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -42,14 +44,14 @@ fun HiddenBooksScreen(onBack: () -> Unit) {
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text("Hidden books") },
-        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+        title = { Text(stringResource(R.string.hidden_books)) },
+        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
       )
     },
   ) { padding ->
     if (hidden?.isEmpty() == true) {
       Box(Modifier.padding(padding).fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-        Text("No hidden books. Hide one from its menu (touch and hold it in the library).", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(R.string.hidden_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
       return@Scaffold
     }
@@ -62,7 +64,7 @@ fun HiddenBooksScreen(onBack: () -> Unit) {
             Text(b.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             b.author?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
           }
-          TextButton(onClick = { app.scope.launch { app.db.books().setHidden(b.id, false) } }) { Text("Unhide") }
+          TextButton(onClick = { app.scope.launch { app.db.books().setHidden(b.id, false) } }) { Text(stringResource(R.string.unhide)) }
         }
       }
     }

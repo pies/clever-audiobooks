@@ -79,6 +79,8 @@ class PlaybackService : MediaLibraryService() {
   /** Android Auto's connections, which get their own buttons (speed, equaliser). */
   private val carControllers = mutableSetOf<MediaSession.ControllerInfo>()
 
+  override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(pl.ninozaur.audiobooks.AppLanguage.wrap(base))
+
   override fun onCreate() {
     super.onCreate()
     // Shares are streamed over HTTP, with the login if the share has one; files and phone
@@ -465,13 +467,13 @@ class PlaybackService : MediaLibraryService() {
     val sound = Sound.forBook(loadedBook?.audio, settings)
     return listOf(
       CommandButton.Builder(CommandButton.ICON_UNDEFINED).setCustomIconResId(R.drawable.ic_speed)
-        .setDisplayName("Speed %.2gx".format(player.playbackParameters.speed))
+        .setDisplayName(getString(R.string.car_speed, "%.2gx".format(player.playbackParameters.speed)))
         .setSessionCommand(SessionCommand(CMD_SPEED_CYCLE, Bundle.EMPTY)).build(),
       CommandButton.Builder(CommandButton.ICON_UNDEFINED).setCustomIconResId(R.drawable.ic_equalizer)
-        .setDisplayName("Clear speech: " + SoundOption.SPEECH.label(sound[SoundOption.SPEECH]))
+        .setDisplayName(getString(R.string.car_clear_speech, getString(SoundOption.SPEECH.label(sound[SoundOption.SPEECH]))))
         .setSessionCommand(SessionCommand(CMD_SPEECH_TOGGLE, Bundle.EMPTY)).build(),
       CommandButton.Builder(CommandButton.ICON_UNDEFINED).setCustomIconResId(R.drawable.ic_volume_up)
-        .setDisplayName("Louder: " + SoundOption.LOUDER.label(sound[SoundOption.LOUDER]))
+        .setDisplayName(getString(R.string.car_louder, getString(SoundOption.LOUDER.label(sound[SoundOption.LOUDER]))))
         .setSessionCommand(SessionCommand(CMD_LOUDER_CYCLE, Bundle.EMPTY)).build(),
     )
   }

@@ -67,7 +67,11 @@ android {
   }
 
   // The model is read whole into memory; stored, it copies out of the APK quickly.
-  androidResources { noCompress += "bin" }
+  androidResources {
+    noCompress += "bin"
+    // English and Polish, listed for the phone's per-app language setting (Android 13+).
+    generateLocaleConfig = true
+  }
 
   packaging {
     resources {
