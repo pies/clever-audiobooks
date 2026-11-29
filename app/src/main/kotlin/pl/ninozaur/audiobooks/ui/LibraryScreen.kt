@@ -1,5 +1,13 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.library.matches
+import pl.ninozaur.audiobooks.library.LibraryFilter
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Badge
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.ui.draw.alpha
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -131,11 +139,18 @@ fun LibraryScreen(
   var sortMenu by remember { mutableStateOf(false) }
   // null: not searching.
   var query by remember { mutableStateOf<String?>(null) }
+  // Ticked filter choices; all of them: not filtered.
+  var filter by remember { mutableStateOf(app.settings.libraryFilter) }
+  var filterMenu by remember { mutableStateOf(false) }
+  val filtered = filter != LibraryFilter.all
+  val onPhone by app.fullyLocal.collectAsState()
+  fun setFilter(f: Set<LibraryFilter>) { filter = f; app.settings.libraryFilter = f }
 
-  val shown = remember(books, query) {
+  val shown = remember(books, query, filter, onPhone) {
     val q = query?.let(::normalizeTitle).orEmpty()
-    if (q.isEmpty()) books.orEmpty()
-    else books.orEmpty().filter { normalizeTitle("${it.book.title} ${it.book.author.orEmpty()} ${it.book.series.orEmpty()}").contains(q) }
+    books.orEmpty()
+      .filter { !filtered || matches(it, filter, onPhone) }
+      .filter { q.isEmpty() || normalizeTitle("${it.book.title} ${it.book.author.orEmpty()} ${it.book.series.orEmpty()}").contains(q) }
   }
   // Grouped by author (co-written books go with the author who has the most books), then series;
   // books by title (so "Discworld 8" comes before "Discworld 10"). By title: one list, no groups.
@@ -144,7 +159,7 @@ fun LibraryScreen(
   val searching = !query.isNullOrBlank()
   // Folded authors ("a:<author>") and series ("s:<author>/<series>"), remembered between visits.
   var folded by remember { mutableStateOf(app.settings.folded) }
-  fun isOpen(key: String) = searching || key !in folded
+  fun isOpen(key: String) = searching || filtered || key !in folded
   fun toggle(key: String) {
     folded = if (key in folded) folded - key else folded + key
     app.settings.folded = folded
@@ -175,6 +190,31 @@ fun LibraryScreen(
           if (query == null) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Search, "Search") }
           else if (query!!.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Clear") }
           Box {
+            IconButton(onClick = { filterMenu = true }) {
+              BadgedBox(badge = { if (filtered) Badge() }) {
+                Icon(Icons.Default.FilterList, if (filtered) "Filter (on)" else "Filter", tint = if (filtered) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+              }
+            }
+            // Ticking keeps the menu open, so several choices can be changed at once.
+            DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
+              LibraryFilter.groupNames.forEachIndexed { g, groupName ->
+                if (g > 0) HorizontalDivider()
+                Text(groupName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(16.dp, 8.dp, 16.dp, 4.dp))
+                LibraryFilter.entries.filter { it.group == g }.forEach { f ->
+                  DropdownMenuItem(
+                    text = { Text(f.label) },
+                    leadingIcon = { Checkbox(checked = f in filter, onCheckedChange = null) },
+                    onClick = { setFilter(if (f in filter) filter - f else filter + f) },
+                  )
+                }
+              }
+              if (filtered) {
+                HorizontalDivider()
+                DropdownMenuItem(text = { Text("Show all") }, onClick = { setFilter(LibraryFilter.all); filterMenu = false })
+              }
+            }
+          }
+          Box {
             IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Sort by") }
             DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
               LibrarySort.entries.forEach { s ->
@@ -199,11 +239,35 @@ fun LibraryScreen(
     },
   ) { padding ->
     Column(Modifier.padding(padding).fillMaxSize()) {
+      // What the filter leaves out, said where the list starts.
+      if (filtered && books != null) {
+        Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
+          Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            val parts = (0..1).mapNotNull { g ->
+              val inGroup = LibraryFilter.entries.filter { it.group == g }
+              val on = inGroup.filter { it in filter }
+              if (on.size == inGroup.size) null else if (on.isEmpty()) "nothing (${LibraryFilter.groupNames[g].lowercase()})" else on.joinToString(" or ") { it.label }
+            }
+            Text(
+              "Filtered: ${parts.joinToString(", ")} · ${shown.size} of ${books!!.size} books",
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSecondaryContainer,
+              modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { setFilter(LibraryFilter.all) }) { Text("Clear") }
+          }
+        }
+      }
       when {
         books == null -> {}
         books!!.isEmpty() && app.settings.sources.isEmpty() -> EmptyLibrary(onAddFolder = addFolder, onSources = onSources)
+        filtered && !searching && shown.isEmpty() -> Text(
+          "No books match the filter.",
+          modifier = Modifier.padding(16.dp),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         searching && shown.isEmpty() -> Text(
-          "No books match “${query!!.trim()}”.",
+          "No books match “${query!!.trim()}”" + if (filtered) " with the filter on." else ".",
           modifier = Modifier.padding(16.dp),
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

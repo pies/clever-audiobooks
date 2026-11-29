@@ -176,6 +176,13 @@ class Settings(private val prefs: SharedPreferences) {
     set(v) = prefs.edit().putBoolean("shakeToExtend", v).apply()
 
   /** Folded author and series headers in the library. */
+  /** The library's filter: the ticked choices (all of them: no filter). */
+  var libraryFilter: Set<pl.ninozaur.audiobooks.library.LibraryFilter>
+    get() = prefs.getString("libraryFilter", null)?.split(',')
+      ?.mapNotNull { n -> pl.ninozaur.audiobooks.library.LibraryFilter.entries.firstOrNull { it.name == n } }?.toSet()
+      ?: pl.ninozaur.audiobooks.library.LibraryFilter.all
+    set(v) = prefs.edit().putString("libraryFilter", v.joinToString(",") { it.name }).apply()
+
   var librarySort: pl.ninozaur.audiobooks.library.LibrarySort
     get() = runCatching { pl.ninozaur.audiobooks.library.LibrarySort.valueOf(prefs.getString("librarySort", null)!!) }
       .getOrDefault(pl.ninozaur.audiobooks.library.LibrarySort.SURNAME)
