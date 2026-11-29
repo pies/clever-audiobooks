@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks.playback
 
+import androidx.media3.session.MediaConstants
 import android.app.PendingIntent
 import android.content.Intent
 import android.view.KeyEvent
@@ -504,21 +505,46 @@ class PlaybackService : MediaLibraryService() {
   }
 
   // ---------- Android Auto's library ----------
-  private suspend fun children(parentId: String): List<MediaItem> = when {
-    parentId == ROOT -> listOf(folder(BEDSIDE, "Bedside table"), folder(RECENT, "Recent"), folder(AUTHORS, "Authors"), folder(ALL, "All books"))
-    // Books that can play now first: ones on a share that's out of reach go last.
-    parentId == BEDSIDE -> db.books().filter { it.starred }.sortedByDescending { it.lastPlayedAt }.sortedBy { !app.playableNow(it) }.map { bookItem(it) }
-    parentId == RECENT -> db.recent(10).sortedBy { !app.playableNow(it) }.map { bookItem(it) }
-    parentId == ALL -> db.books().map { bookItem(it) }
-    parentId == AUTHORS -> shelves(db.library()).map { folder("$AUTHOR${authorKey(it.author)}", it.author, "${it.count} books") }
-    parentId.startsWith(AUTHOR) -> {
-      val key = parentId.removePrefix(AUTHOR)
-      shelves(db.library()).firstOrNull { authorKey(it.author) == key }?.let { shelf ->
-        (shelf.series.flatMap { it.second } + shelf.others).map { bookItem(it.book) }
-      }.orEmpty()
+  /**
+   * The car's book browser. The four sections are Android Auto's tabs (with icons); the bedside
+   * table and recent books are cover grids, the rest lists. Each book shows how far it's been
+   * listened to, and an author's series are folders of their own, in order.
+   */
+  private suspend fun children(parentId: String): List<MediaItem> {
+    suspend fun withProgress(books: List<Book>): List<MediaItem> {
+      val played = db.library().associate { it.book.id to it.playedMs }
+      return books.map { bookItem(it, played[it.id]) }
     }
-    else -> emptyList()
+    return when {
+      parentId == ROOT -> listOf(
+        folder(BEDSIDE, "Bedside table", icon = R.drawable.ic_bedtime, playables = GRID),
+        folder(RECENT, "Recent", icon = R.drawable.ic_tab_recent, playables = GRID),
+        folder(AUTHORS, "Authors", icon = R.drawable.ic_tab_authors, folders = LIST),
+        folder(ALL, "All books", icon = R.drawable.ic_tab_all, playables = LIST),
+      )
+      // Books that can play now first: ones on a share that's out of reach go last.
+      parentId == BEDSIDE -> withProgress(db.books().filter { it.starred }.sortedByDescending { it.lastPlayedAt }.sortedBy { !app.playableNow(it) })
+      parentId == RECENT -> withProgress(db.recent(10).sortedBy { !app.playableNow(it) })
+      parentId == ALL -> withProgress(db.books())
+      parentId == AUTHORS -> shelves(db.library()).map {
+        folder("$AUTHOR${authorKey(it.author)}", it.author, "${it.count} books", folders = LIST, playables = LIST)
+      }
+      parentId.startsWith(AUTHOR) -> {
+        val key = parentId.removePrefix(AUTHOR)
+        shelves(db.library()).firstOrNull { authorKey(it.author) == key }?.let { shelf ->
+          shelf.series.map { (name, books) -> folder("$SERIES$key|$name", name, "${books.size} books", playables = LIST) } +
+            shelf.others.map { bookItem(it.book, it.playedMs) }
+        }.orEmpty()
+      }
+      parentId.startsWith(SERIES) -> {
+        val (key, name) = parentId.removePrefix(SERIES).split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
+        shelves(db.library()).firstOrNull { authorKey(it.author) == key }?.series?.firstOrNull { it.first == name }?.second
+          ?.map { bookItem(it.book, it.playedMs) }.orEmpty()
+      }
+      else -> emptyList()
+    }
   }
+
 
   private inner class Callback : MediaLibrarySession.Callback {
     override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
@@ -646,15 +672,30 @@ class PlaybackService : MediaLibraryService() {
     }
   }
 
-  private fun folder(id: String, title: String, subtitle: String? = null) = MediaItem.Builder()
-    .setMediaId(id)
-    .setMediaMetadata(
-      MediaMetadata.Builder().setTitle(title).setSubtitle(subtitle).setIsBrowsable(true).setIsPlayable(false)
-        .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_AUDIO_BOOKS).build()
-    ).build()
+  /**
+   * A folder in the car's browser. [folders] and [playables] say how Android Auto lays out what's
+   * inside it (list or grid); [icon] shows on its tab.
+   */
+  private fun folder(id: String, title: String, subtitle: String? = null, icon: Int? = null, folders: Int? = null, playables: Int? = null) =
+    MediaItem.Builder()
+      .setMediaId(id)
+      .setMediaMetadata(
+        MediaMetadata.Builder().setTitle(title).setSubtitle(subtitle).setIsBrowsable(true).setIsPlayable(false)
+          .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_AUDIO_BOOKS)
+          .apply { icon?.let { setArtworkUri(Uri.parse("android.resource://$packageName/$it")) } }
+          .setExtras(Bundle().apply {
+            folders?.let { putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, it) }
+            playables?.let { putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, it) }
+          })
+          .build()
+      ).build()
 
-  /** A book in the car's lists; one on a share out of reach says it plays on the home WiFi only. */
-  private fun bookItem(book: Book) = MediaItem.Builder()
+  /**
+   * A book in the car's lists, with how far it's been listened to ([playedMs], when known: Android
+   * Auto draws it as a bar, and marks finished books); one on a share out of reach says it plays on
+   * the home WiFi only.
+   */
+  private fun bookItem(book: Book, playedMs: Long? = null) = MediaItem.Builder()
     .setMediaId("book:${book.id}")
     .setMediaMetadata(
       MediaMetadata.Builder().setTitle(book.title).setArtist(book.author).setAlbumTitle(book.title)
@@ -662,6 +703,15 @@ class PlaybackService : MediaLibraryService() {
           (if (app.playableNow(book)) "" else "Home WiFi only · ") +
             (book.series?.let { s -> s + (book.seriesIndex?.let { " #${formatIndex(it)}" } ?: "") } ?: book.author.orEmpty())
         )
+        .setExtras(Bundle().apply {
+          val fraction = if (book.durationMs > 0 && playedMs != null) (playedMs.toDouble() / book.durationMs).coerceIn(0.0, 1.0) else null
+          putInt(MediaConstants.EXTRAS_KEY_COMPLETION_STATUS, when {
+            book.finished -> MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_FULLY_PLAYED
+            (playedMs ?: 0) > 0 || book.lastPlayedAt > 0 -> MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_PARTIALLY_PLAYED
+            else -> MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_NOT_PLAYED
+          })
+          if (!book.finished && fraction != null && fraction > 0) putDouble(MediaConstants.EXTRAS_KEY_COMPLETION_PERCENTAGE, fraction)
+        })
         .setArtworkUri(CoverProvider.uriFor(this, book))
         .setIsBrowsable(false).setIsPlayable(true)
         .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK).build()
@@ -707,6 +757,9 @@ class PlaybackService : MediaLibraryService() {
     private const val RECENT = "recent"
     private const val AUTHORS = "authors"
     private const val AUTHOR = "author:"
+    private const val SERIES = "series:"
+    private const val LIST = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM
+    private const val GRID = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM
     private const val ALL = "all"
 
     fun parseBookId(mediaId: String): Long? = mediaId.split(':').takeIf { it.size >= 2 && it[0] == "book" }?.get(1)?.toLongOrNull()
