@@ -1,5 +1,8 @@
 package pl.ninozaur.audiobooks.ui
 
+import androidx.compose.ui.res.pluralStringResource
+import pl.ninozaur.audiobooks.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.filled.Hearing
 import pl.ninozaur.audiobooks.library.matches
 import pl.ninozaur.audiobooks.library.LibraryFilter
@@ -171,13 +174,13 @@ fun LibraryScreen(
     topBar = {
       TopAppBar(
         title = {
-          if (query == null) Text("Library")
+          if (query == null) Text(stringResource(R.string.library))
           else {
             val focus = remember { FocusRequester() }
             LaunchedEffect(Unit) { focus.requestFocus() }
             TextField(
               query!!, { query = it },
-              placeholder = { Text("Title, author or series") },
+              placeholder = { Text(stringResource(R.string.search_hint)) },
               singleLine = true,
               colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent),
               modifier = Modifier.fillMaxWidth().focusRequester(focus),
@@ -185,25 +188,25 @@ fun LibraryScreen(
           }
         },
         navigationIcon = {
-          IconButton(onClick = { if (query != null) query = null else onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+          IconButton(onClick = { if (query != null) query = null else onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
         },
         actions = {
-          if (query == null) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Search, "Search") }
-          else if (query!!.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Clear") }
+          if (query == null) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Search, stringResource(R.string.search)) }
+          else if (query!!.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, stringResource(R.string.clear)) }
           Box {
             IconButton(onClick = { filterMenu = true }) {
               BadgedBox(badge = { if (filtered) Badge() }) {
-                Icon(Icons.Default.FilterList, if (filtered) "Filter (on)" else "Filter", tint = if (filtered) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+                Icon(Icons.Default.FilterList, if (filtered) stringResource(R.string.filter_on) else stringResource(R.string.filter), tint = if (filtered) MaterialTheme.colorScheme.primary else LocalContentColor.current)
               }
             }
             // Ticking keeps the menu open, so several choices can be changed at once.
             DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
               LibraryFilter.groupNames.forEachIndexed { g, groupName ->
                 if (g > 0) HorizontalDivider()
-                Text(groupName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(16.dp, 8.dp, 16.dp, 4.dp))
+                Text(stringResource(groupName), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(16.dp, 8.dp, 16.dp, 4.dp))
                 LibraryFilter.entries.filter { it.group == g }.forEach { f ->
                   DropdownMenuItem(
-                    text = { Text(f.label) },
+                    text = { Text(stringResource(f.label)) },
                     leadingIcon = { Checkbox(checked = f in filter, onCheckedChange = null) },
                     onClick = { setFilter(if (f in filter) filter - f else filter + f) },
                   )
@@ -211,23 +214,23 @@ fun LibraryScreen(
               }
               if (filtered) {
                 HorizontalDivider()
-                DropdownMenuItem(text = { Text("Show all") }, onClick = { setFilter(LibraryFilter.all); filterMenu = false })
+                DropdownMenuItem(text = { Text(stringResource(R.string.show_all)) }, onClick = { setFilter(LibraryFilter.all); filterMenu = false })
               }
             }
           }
           Box {
-            IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Sort by") }
+            IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.sort_by)) }
             DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
               LibrarySort.entries.forEach { s ->
                 DropdownMenuItem(
-                  text = { Text(s.label) },
+                  text = { Text(stringResource(s.label)) },
                   leadingIcon = { if (s == sort) Icon(Icons.Default.Check, null) else Spacer(Modifier.size(24.dp)) },
                   onClick = { sort = s; app.settings.librarySort = s; sortMenu = false },
                 )
               }
             }
           }
-          if (query == null) IconButton(onClick = { LibraryScanWorker.start(context) }) { Icon(Icons.Default.Refresh, "Rescan now") }
+          if (query == null) IconButton(onClick = { LibraryScanWorker.start(context) }) { Icon(Icons.Default.Refresh, stringResource(R.string.rescan)) }
         },
       )
     },
@@ -244,18 +247,21 @@ fun LibraryScreen(
       if (filtered && books != null) {
         Surface(color = MaterialTheme.colorScheme.secondaryContainer) {
           Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            val or = stringResource(R.string.filter_or)
+            val names = LibraryFilter.entries.associateWith { stringResource(it.label) }
+            val groups = LibraryFilter.groupNames.map { stringResource(it) }
             val parts = (0..1).mapNotNull { g ->
               val inGroup = LibraryFilter.entries.filter { it.group == g }
               val on = inGroup.filter { it in filter }
-              if (on.size == inGroup.size) null else if (on.isEmpty()) "nothing (${LibraryFilter.groupNames[g].lowercase()})" else on.joinToString(" or ") { it.label }
+              if (on.size == inGroup.size) null else if (on.isEmpty()) stringResource(R.string.filter_nothing, groups[g].lowercase()) else on.joinToString(or) { names.getValue(it) }
             }
             Text(
-              "Filtered: ${parts.joinToString(", ")} · ${shown.size} of ${books!!.size} books",
+              stringResource(R.string.filtered_summary, parts.joinToString(", "), shown.size, books!!.size),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSecondaryContainer,
               modifier = Modifier.weight(1f),
             )
-            TextButton(onClick = { setFilter(LibraryFilter.all) }) { Text("Clear") }
+            TextButton(onClick = { setFilter(LibraryFilter.all) }) { Text(stringResource(R.string.clear)) }
           }
         }
       }
@@ -263,12 +269,12 @@ fun LibraryScreen(
         books == null -> {}
         books!!.isEmpty() && app.settings.sources.isEmpty() -> EmptyLibrary(onAddFolder = addFolder, onSources = onSources)
         filtered && !searching && shown.isEmpty() -> Text(
-          "No books match the filter.",
+          stringResource(R.string.no_match_filter),
           modifier = Modifier.padding(16.dp),
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         searching && shown.isEmpty() -> Text(
-          "No books match “${query!!.trim()}”" + if (filtered) " with the filter on." else ".",
+          stringResource(if (filtered) R.string.no_match_query_filter else R.string.no_match_query, query!!.trim()),
           modifier = Modifier.padding(16.dp),
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -296,7 +302,7 @@ fun LibraryScreen(
                 val seriesOpen = isOpen(seriesKey)
                 // Gaps in the numbers: books of the series the library doesn't have.
                 val gaps = seriesGaps(list.mapNotNull { it.book.seriesIndex })
-                val note = if (gaps.isEmpty()) null else "${gaps.size} missing" + if (gaps.size <= 4) " (${gaps.joinToString(", ")})" else ""
+                val note = if (gaps.isEmpty()) null else pluralStringResource(R.plurals.missing_count, gaps.size, gaps.size) + if (gaps.size <= 4) " (${gaps.joinToString(", ")})" else ""
                 item(key = seriesKey) { FoldHeader(series, list.size, seriesOpen, level = 1, note = note, onClick = { toggle(seriesKey) }) }
                 if (seriesOpen) items(list, key = { it.book.id }) { item ->
                   BookRow(
@@ -333,7 +339,7 @@ fun LibraryScreen(
 /** Says a book was hidden, with Undo, which shows it again. */
 fun undoHide(scope: kotlinx.coroutines.CoroutineScope, snackbar: SnackbarHostState, app: pl.ninozaur.audiobooks.App, book: pl.ninozaur.audiobooks.data.Book) {
   scope.launch {
-    val r = snackbar.showSnackbar("Hidden: ${book.title}", actionLabel = "Undo", duration = SnackbarDuration.Long)
+    val r = snackbar.showSnackbar(app.getString(R.string.hidden_snack, book.title), actionLabel = app.getString(R.string.undo), duration = SnackbarDuration.Long)
     if (r == SnackbarResult.ActionPerformed) app.db.books().setHidden(book.id, false)
   }
 }
@@ -363,33 +369,33 @@ fun BookActions(item: BookProgress, downloading: Map<Long, Float>, onDismiss: ()
       Column {
         Text(
           when {
-            !b.isRemote -> "On this phone."
-            isDownloading -> "Downloading to this phone."
-            b.isDownloaded -> "Downloaded to this phone; plays without the computer."
-            else -> "Plays from the computer over WiFi."
+            !b.isRemote -> stringResource(R.string.where_local)
+            isDownloading -> stringResource(R.string.where_downloading)
+            b.isDownloaded -> stringResource(R.string.where_downloaded)
+            else -> stringResource(R.string.where_remote)
           },
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.padding(bottom = 8.dp),
         )
-        MenuRow(Icons.Default.Image, "Choose cover") { choosingCover = true }
+        MenuRow(Icons.Default.Image, stringResource(R.string.choose_cover)) { choosingCover = true }
         // For a book in a series, this looks for the series, so the next book is easy to find.
-        MenuRow(Icons.Default.ShoppingBag, if (b.series != null) "Find more of ${b.series}" else "Find in stores") { shopping = true }
+        MenuRow(Icons.Default.ShoppingBag, if (b.series != null) stringResource(R.string.find_more_of, b.series) else stringResource(R.string.find_in_stores)) { shopping = true }
         chapterSearchLabel(b)?.let { label -> MenuRow(Icons.Default.Hearing, label) { findChaptersNow(context, b); onDismiss() } }
-        if (!b.finished) MenuRow(Icons.Default.DoneAll, "Mark as finished") { app.scope.launch { markFinished(app, b) }; onDismiss() }
-        if (b.finished || b.lastPlayedAt > 0) MenuRow(Icons.Default.RestartAlt, "Mark as not started") { app.scope.launch { markNotStarted(app, b) }; onDismiss() }
+        if (!b.finished) MenuRow(Icons.Default.DoneAll, stringResource(R.string.mark_finished)) { app.scope.launch { markFinished(app, b) }; onDismiss() }
+        if (b.finished || b.lastPlayedAt > 0) MenuRow(Icons.Default.RestartAlt, stringResource(R.string.mark_not_started)) { app.scope.launch { markNotStarted(app, b) }; onDismiss() }
         if (b.isRemote) {
           when {
-            isDownloading -> MenuRow(Icons.Default.Close, "Stop download") { DownloadWorker.cancel(context, b.id); onDismiss() }
-            b.isDownloaded -> MenuRow(Icons.Default.DeleteOutline, "Remove download") { app.scope.launch { app.importer.removeDownload(b) }; onDismiss() }
-            else -> MenuRow(Icons.Default.Download, "Download") { DownloadWorker.enqueue(context, b.id); onDismiss() }
+            isDownloading -> MenuRow(Icons.Default.Close, stringResource(R.string.stop_download)) { DownloadWorker.cancel(context, b.id); onDismiss() }
+            b.isDownloaded -> MenuRow(Icons.Default.DeleteOutline, stringResource(R.string.remove_download)) { app.scope.launch { app.importer.removeDownload(b) }; onDismiss() }
+            else -> MenuRow(Icons.Default.Download, stringResource(R.string.download)) { DownloadWorker.enqueue(context, b.id); onDismiss() }
           }
         }
         // Hidden books leave the library, the bedside table, the car and search; Settings lists them.
-        MenuRow(Icons.Default.VisibilityOff, "Hide") { app.scope.launch { app.db.books().setHidden(b.id, true) }; onHide(b); onDismiss() }
+        MenuRow(Icons.Default.VisibilityOff, stringResource(R.string.hide)) { app.scope.launch { app.db.books().setHidden(b.id, true) }; onHide(b); onDismiss() }
       }
     },
-    confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+    confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
   )
 }
 
@@ -416,7 +422,7 @@ private fun FoldHeader(title: String, count: Int, open: Boolean, level: Int, not
     ) {
       Icon(
         if (open) Icons.Default.ExpandMore else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-        if (open) "Fold" else "Unfold",
+        if (open) stringResource(R.string.fold) else stringResource(R.string.unfold),
         tint = MaterialTheme.colorScheme.primary,
       )
       Spacer(Modifier.width(4.dp))
@@ -446,7 +452,8 @@ fun rememberDownloads(): Map<Long, Float> {
 }
 
 /** A progress line while the library is being rescanned. */
-private val SCAN_COUNT = Regex("(\\d+) of (\\d+)")
+// "12 of 150", "12 z 150": the count, in any language.
+private val SCAN_COUNT = Regex("(\\d+) \\S+ (\\d+)")
 
 @Composable
 fun ScanStatus(atBottomEdge: Boolean = true) {
@@ -465,11 +472,11 @@ fun ScanStatus(atBottomEdge: Boolean = true) {
   val total by remember { context.app.db.books().observeVisibleCount() }.collectAsState(initial = 0)
   val status = scan?.progress?.getString(LibraryScanWorker.KEY_STATUS)
   val text = when {
-    scan != null -> status ?: "Looking for books…"
+    scan != null -> status ?: stringResource(R.string.looking_for_books)
     // The book being looked up now, of all books: "book 12 of 150", as a scan says it.
     chapterStatus != null && !lookingUp -> chapterStatus
     listen != null && !lookingUp -> listen
-    lookingUp -> "Looking up series and covers: book ${(total - toLookUp + 1).coerceIn(1, total.coerceAtLeast(1))} of $total"
+    lookingUp -> stringResource(R.string.looking_up, (total - toLookUp + 1).coerceIn(1, total.coerceAtLeast(1)), total)
     else -> return
   }
   // How far along: a scan says "… 12 of 150"; the lookup is books done of all books.
@@ -520,7 +527,7 @@ fun BookRow(
     Cover(b, Modifier.size(coverSize.dp))
     Spacer(Modifier.width(16.dp))
     Column(Modifier.weight(1f)) {
-      if (isNew) Text("New", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
+      if (isNew) Text(stringResource(R.string.badge_new), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
       val number = b.seriesIndex?.let { "${formatIndex(it)}. " }.takeIf { inSeries }.orEmpty()
       Text(number + b.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
       if (!inSeries && b.series != null) {
@@ -541,9 +548,9 @@ fun BookRow(
         Spacer(Modifier.width(8.dp))
         Text(
           when {
-            !playable -> "Plays on the home WiFi"
-            b.finished -> "Finished"
-            item.playedMs > 0 -> "${formatLength(b.durationMs - item.playedMs)} left"
+            !playable -> stringResource(R.string.plays_on_home_wifi)
+            b.finished -> stringResource(R.string.finished)
+            item.playedMs > 0 -> stringResource(R.string.time_left, formatLength(b.durationMs - item.playedMs))
             else -> formatLength(b.durationMs)
           },
           style = MaterialTheme.typography.labelSmall,
@@ -560,10 +567,10 @@ fun BookRow(
         CircularProgressIndicator(progress = { downloadProgress }, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
       }
       (b.isRemote && b.isDownloaded) || alsoOnShare -> IconButton(onClick = { asking = true }) {
-        Icon(Icons.Default.CloudDone, "On this phone and the computer: delete the phone copy", tint = MaterialTheme.colorScheme.primary)
+        Icon(Icons.Default.CloudDone, stringResource(R.string.cloud_done), tint = MaterialTheme.colorScheme.primary)
       }
       b.isRemote -> IconButton(onClick = { asking = true }) {
-        Icon(Icons.Default.Cloud, "On the computer: download", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Icon(Icons.Default.Cloud, stringResource(R.string.cloud), tint = MaterialTheme.colorScheme.onSurfaceVariant)
       }
       else -> Box(Modifier.size(24.dp))
     }
@@ -575,7 +582,7 @@ fun BookRow(
     IconButton(onClick = onStar) {
       Icon(
         if (b.starred) Icons.Default.Star else Icons.Default.StarBorder,
-        if (b.starred) "Take off the bedside table" else "Put on the bedside table",
+        if (b.starred) stringResource(R.string.untable) else stringResource(R.string.table),
         tint = if (b.starred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
@@ -593,7 +600,7 @@ fun MiniPlayer(item: BookProgress, ui: PlayerUi, controller: MediaController?, o
         Text(ui.trackTitle, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
       }
       IconButton(onClick = { if (ui.isPlaying) controller?.pause() else controller?.play() }) {
-        Icon(if (ui.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (ui.isPlaying) "Pause" else "Play")
+        Icon(if (ui.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (ui.isPlaying) stringResource(R.string.pause) else stringResource(R.string.play))
       }
     }
   }
@@ -603,10 +610,10 @@ fun MiniPlayer(item: BookProgress, ui: PlayerUi, controller: MediaController?, o
 private fun EmptyLibrary(onAddFolder: () -> Unit, onSources: () -> Unit) {
   Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-      Text("No books yet", style = MaterialTheme.typography.titleLarge)
-      Text("Add a folder on this phone, or a folder shared from a computer on your WiFi.", style = MaterialTheme.typography.bodyMedium)
-      TextButton(onClick = onAddFolder) { Text("Add a phone folder") }
-      TextButton(onClick = onSources) { Text("Add a shared folder") }
+      Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleLarge)
+      Text(stringResource(R.string.home_empty_text), style = MaterialTheme.typography.bodyMedium)
+      TextButton(onClick = onAddFolder) { Text(stringResource(R.string.add_phone_folder)) }
+      TextButton(onClick = onSources) { Text(stringResource(R.string.add_shared_folder)) }
     }
   }
 }

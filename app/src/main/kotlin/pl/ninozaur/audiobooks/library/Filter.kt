@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.R
+import androidx.annotation.StringRes
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.BookProgress
 
@@ -7,16 +9,16 @@ import pl.ninozaur.audiobooks.data.BookProgress
  * What the library can be narrowed to, in two groups: how far a book is ([group] 0) and where it
  * plays from (1). A book shows when it matches a ticked choice in each group.
  */
-enum class LibraryFilter(val group: Int, val label: String) {
-  NEW(0, "New"),
-  STARTED(0, "Started"),
-  FINISHED(0, "Finished"),
-  LOCAL(1, "On the phone"),
-  DOWNLOADED(1, "Downloaded"),
-  SHARED(1, "On a share");
+enum class LibraryFilter(val group: Int, @StringRes val label: Int) {
+  NEW(0, R.string.filter_new),
+  STARTED(0, R.string.filter_started),
+  FINISHED(0, R.string.filter_finished),
+  LOCAL(1, R.string.filter_local),
+  DOWNLOADED(1, R.string.filter_downloaded),
+  SHARED(1, R.string.filter_shared);
 
   companion object {
-    val groupNames = listOf("Progress", "Where")
+    val groupNames = listOf(R.string.filter_group_progress, R.string.filter_group_where)
     val all: Set<LibraryFilter> = entries.toSet()
   }
 }
