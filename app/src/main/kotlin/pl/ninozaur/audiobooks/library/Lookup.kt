@@ -413,6 +413,24 @@ class LookupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
       // The language: from the tags (of this copy or another), else from which of the book's names
       // on Wikidata the title is, else Polish letters in the title.
       var language = book.language ?: dao.allCopies().firstOrNull { it.hiddenBy == book.id && it.language != null }?.language
+      // The lookup service first: one request, answered from its cache or by the sources it asks.
+      // Unreachable or off: the app asks the sources itself, as below.
+      LookupApi.lookup(book.title, author, language, hasCover = book.coverUri != null)?.let { a ->
+        var series = a.series
+        var seriesIndex = a.index
+        var coverUrl = a.coverUrl
+        val lang = language ?: a.language
+        // The full edition also asks Audible, which the service doesn't, for what's still missing.
+        if (BuildConfig.SHOPS && lang != "pl" && (series == null || (coverUrl == null && book.coverUri == null))) {
+          val au = try { Audible.find(book.title, author, false) } catch (e: Exception) { null }
+          if (series == null && au?.series != null) { series = au.series; seriesIndex = au.seriesIndex }
+          if (coverUrl == null) coverUrl = au?.coverUrl
+        }
+        Log.i("Lookup", "${book.title}: ${series ?: "no series"}${seriesIndex?.let { " #$it" } ?: ""}, ${lang ?: "language unknown"} (${LookupApi.NAME})")
+        save(book, series, seriesIndex, coverUrl, lang)
+        learnNames(book, BookInfo(null, null, null, LookupApi.NAME, title = a.title, authors = listOfNotNull(a.author)))
+        continue
+      }
       var wiki: BookInfo? = null
       try {
         if (language == null) Wikidata.resolve(book.title, author).let { (l, i) -> language = l; wiki = i }
@@ -468,20 +486,27 @@ class LookupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
           if (series == null && lc.series != null) { series = lc.series; seriesIndex = lc.seriesIndex }
         } else if (au != null && lc == null) language = "en"
       }
-      val cover = if (book.coverUri == null) coverUrl?.let { app.importer.downloadCover(book.sourceKey, it) } else null
-      val fresh = dao.book(book.id) ?: continue
-      dao.upsertBook(
-        fresh.copy(
-          series = fresh.series ?: series,
-          seriesIndex = fresh.seriesIndex ?: seriesIndex,
-          coverUri = fresh.coverUri ?: cover,
-          language = fresh.language ?: language,
-          lookedUp = true,
-        )
-      )
+      save(book, series, seriesIndex, coverUrl, language)
       named?.let { learnNames(book, it) }
       delay(1_500)
     }
+  }
+
+  /** Fills what the book lacks (a series, number, cover or language it has stays) and marks it looked up. */
+  private suspend fun save(book: Book, series: String?, seriesIndex: Float?, coverUrl: String?, language: String?) {
+    val app = applicationContext.app
+    val dao = app.db.books()
+    val cover = if (book.coverUri == null) coverUrl?.let { app.importer.downloadCover(book.sourceKey, it) } else null
+    val fresh = dao.book(book.id) ?: return
+    dao.upsertBook(
+      fresh.copy(
+        series = fresh.series ?: series,
+        seriesIndex = fresh.seriesIndex ?: seriesIndex,
+        coverUri = fresh.coverUri ?: cover,
+        language = fresh.language ?: language,
+        lookedUp = true,
+      )
+    )
   }
 
   private fun fromOwnLanguage(polish: Boolean, info: BookInfo) =
@@ -533,9 +558,11 @@ class LookupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     }
     val known = names.all().associate { it.key to it.value }
     val author = canonicalAuthor(book.author, known)
-    // Only spelling: accents, punctuation, capitals; never another title.
+    // Only spelling: accents, punctuation, capitals; never another title. Brackets don't count when
+    // comparing, so a name that adds some ("Roadkill (Original Recording)") isn't learned either.
     val t = info.title
-    if (t != null && t != book.title && normalizeTitle(t) == normalizeTitle(book.title)) {
+    fun brackets(s: String) = s.count { it == '(' || it == '[' }
+    if (t != null && t != book.title && normalizeTitle(t) == normalizeTitle(book.title) && brackets(t) <= brackets(book.title)) {
       names.add(Name(titleNameKey(author, book.title), t, info.source))
     }
     val all = names.all().associate { it.key to it.value }

@@ -375,7 +375,7 @@ interface NameDao {
   suspend fun add(name: Name): Long
 }
 
-@Database(entities = [Book::class, Track::class, Name::class, Chapter::class, Listening::class], version = 11, exportSchema = false)
+@Database(entities = [Book::class, Track::class, Name::class, Chapter::class, Listening::class], version = 13, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
   abstract fun books(): BookDao
   abstract fun names(): NameDao
@@ -383,10 +383,30 @@ abstract class AppDatabase : RoomDatabase() {
   companion object {
     fun create(context: Context): AppDatabase =
       Room.databaseBuilder(context, AppDatabase::class.java, "audiobooks.db")
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13)
         .build()
 
     /** Sound options per book, combinable, replacing one equaliser preset. */
+    /**
+     * Learned titles that added an edition note in brackets ("Roadkill (Original Recording)") are
+     * forgotten, and books renamed by them get their own title back.
+     */
+    private val MIGRATION_12_13 = object : Migration(12, 13) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        for (note in listOf("(Original Recording)", "(Unabridged)", "(Abridged)", "(Dramatized)", "(Dramatised)")) {
+          db.execSQL("UPDATE books SET title = rtrim(substr(title, 1, length(title) - length(?))) WHERE title LIKE ?", arrayOf<Any>(note, "% $note"))
+          db.execSQL("DELETE FROM names WHERE key LIKE 't:%' AND value LIKE ?", arrayOf<Any>("% $note"))
+        }
+      }
+    }
+
+    /** The lookup service and new sources: books still without a series or cover are asked once more (gaps only are filled). */
+    private val MIGRATION_11_12 = object : Migration(11, 12) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("UPDATE books SET lookedUp = 0 WHERE series IS NULL OR coverUri IS NULL")
+      }
+    }
+
     private val MIGRATION_10_11 = object : Migration(10, 11) {
       override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE books ADD COLUMN audio TEXT")

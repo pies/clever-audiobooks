@@ -1,5 +1,6 @@
 import java.net.URI
 import java.security.MessageDigest
+import java.util.Properties
 
 plugins {
   alias(libs.plugins.android.application)
@@ -17,6 +18,11 @@ android {
     targetSdk = 37
     versionCode = 1
     versionName = "1.0"
+    // The lookup service: address and key from local.properties (not in git). Without them the
+    // app looks books up itself.
+    val local = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
+    buildConfigField("String", "LOOKUP_API_URL", "\"${local.getProperty("LOOKUP_API_URL", "")}\"")
+    buildConfigField("String", "LOOKUP_API_KEY", "\"${local.getProperty("LOOKUP_API_KEY", "")}\"")
     // Whisper (spoken-language detection) is built for 64-bit ARM phones only.
     ndk { abiFilters += "arm64-v8a" }
   }
