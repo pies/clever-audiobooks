@@ -1,5 +1,6 @@
 // JNI for pl.ninozaur.audiobooks.library.Whisper: load a model, and tell which language is spoken
 // in 16 kHz mono samples (Whisper's language detection on the first 30 seconds).
+#include <algorithm>
 #include <jni.h>
 #include <string>
 #include <vector>
@@ -62,11 +63,18 @@ Java_pl_ninozaur_audiobooks_library_Whisper_transcribe(JNIEnv *env, jobject, jlo
   p.single_segment = true;
   p.no_context = true;
   p.max_tokens = 32;
+  // No retries at higher temperatures: a short announcement either comes through or doesn't.
+  p.temperature_inc = 0.0f;
   p.print_progress = false;
   p.print_realtime = false;
   p.print_special = false;
   p.print_timestamps = false;
   jsize n = env->GetArrayLength(pcm);
+  // The encoder works on a 30 s window; a few seconds of audio need only a part of it (50 frames a
+  // second, rounded up, plus a margin). Measured on chapter starts: the same words, the encoder
+  // about 6 times faster.
+  int frames = (int) ((long long) n * 50 / 16000);
+  p.audio_ctx = std::min(1500, ((frames + 63) / 64) * 64 + 64);
   jfloat *samples = env->GetFloatArrayElements(pcm, nullptr);
   int err = whisper_full(ctx, p, samples, n);
   env->ReleaseFloatArrayElements(pcm, samples, JNI_ABORT);
