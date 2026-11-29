@@ -51,8 +51,19 @@ android {
 
   buildTypes {
     release {
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
+    // The release build, shrunk the same way, signed with the debug key and installed beside the
+    // everyday copy (its own app id and data), to try before a release.
+    create("shrunk") {
+      initWith(getByName("release"))
+      signingConfig = signingConfigs.getByName("debug")
+      applicationIdSuffix = ".shrunk"
+      versionNameSuffix = "-shrunk"
+      resValue("string", "app_name", "Clever Audiobooks (shrunk)")
+      matchingFallbacks += "release"
     }
   }
   compileOptions {
@@ -63,6 +74,7 @@ android {
     compose = true
     aidl = false
     buildConfig = true
+    resValues = true
     shaders = false
   }
 
