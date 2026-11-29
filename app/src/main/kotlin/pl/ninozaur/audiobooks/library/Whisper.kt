@@ -276,6 +276,122 @@ fun pauses(context: Context, uri: String, headers: Map<String, String>?, minPaus
   return findPauseRuns(levels, 50, minPauseMs)
 }
 
+/**
+ * Like [pauses], but quicker: the decoder is given input whenever it will take some (instead of
+ * one frame, then waiting for output), each decoded block is copied at once, and loudness is
+ * measured on every fourth sample of one channel, plenty to tell speech from silence.
+ */
+fun pausesFast(context: Context, uri: String, headers: Map<String, String>?, minPauseMs: Long = 1_200): List<Pause> {
+  val (_, levels) = levelsBetween(context, uri, headers, 0, Long.MAX_VALUE) ?: return emptyList()
+  return findPauseRuns(levels.asList(), 50, minPauseMs)
+}
+
+/**
+ * Like [pausesFast], with the file cut into [parts] decoded at once on separate threads (each
+ * with its own decoder): the phone's decoder is the slow part, and it has cores to spare.
+ */
+fun pausesParallel(context: Context, uri: String, headers: Map<String, String>?, minPauseMs: Long = 1_200, parts: Int = 4): List<Pause> {
+  val durationUs = MediaExtractor().run {
+    try {
+      setDataSource(context, Uri.parse(uri), headers)
+      (0 until trackCount).map { getTrackFormat(it) }.firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
+        ?.takeIf { it.containsKey(MediaFormat.KEY_DURATION) }?.getLong(MediaFormat.KEY_DURATION)
+    } catch (e: Exception) { null } finally { release() }
+  } ?: return pausesFast(context, uri, headers, minPauseMs)
+  val pool = java.util.concurrent.Executors.newFixedThreadPool(parts)
+  try {
+    val pieces = (0 until parts).map { k ->
+      pool.submit<Pair<Long, FloatArray>?> { levelsBetween(context, uri, headers, durationUs * k / parts, durationUs * (k + 1) / parts) }
+    }.map { it.get() }
+    if (pieces.any { it == null }) return pausesFast(context, uri, headers, minPauseMs)
+    // Each piece's levels go where its first decoded sample falls (50 ms each).
+    val total = (durationUs / 50_000 + 1).toInt()
+    val levels = FloatArray(total) { Float.NaN }
+    for ((startUs, l) in pieces.filterNotNull()) {
+      val first = (startUs / 50_000).toInt()
+      for (i in l.indices) if (first + i in 0 until total) levels[first + i] = l[i]
+    }
+    // A gap between pieces counts as loud, so it can't make a pause.
+    return findPauseRuns(levels.map { if (it.isNaN()) 1f else it }, 50, minPauseMs)
+  } finally {
+    pool.shutdown()
+  }
+}
+
+/**
+ * Loudness every 50 ms from [fromUs] to [toUs], and where the first measurement falls. The decoder
+ * is given input whenever it will take some, each decoded block is copied at once, and loudness is
+ * measured on every fourth sample of one channel, plenty to tell speech from silence.
+ */
+private fun levelsBetween(context: Context, uri: String, headers: Map<String, String>?, fromUs: Long, toUs: Long): Pair<Long, FloatArray>? {
+  val ex = MediaExtractor()
+  var codec: MediaCodec? = null
+  val levels = ArrayList<Float>()
+  var firstUs = -1L
+  try {
+    ex.setDataSource(context, Uri.parse(uri), headers)
+    val track = (0 until ex.trackCount).firstOrNull { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: return null
+    ex.selectTrack(track)
+    if (fromUs > 0) ex.seekTo(fromUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+    val format = ex.getTrackFormat(track)
+    codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!).apply { configure(format, null, null, 0); start() }
+    var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+    var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+    var floatPcm = false
+    val step = 4
+    var window = rate / 20 / step
+    var sum = 0.0
+    var count = 0
+    var shorts = ShortArray(0)
+    var floats = FloatArray(0)
+    val info = MediaCodec.BufferInfo()
+    var inputDone = false
+    while (true) {
+      while (!inputDone) {
+        val i = codec.dequeueInputBuffer(0)
+        if (i < 0) break
+        val n = ex.readSampleData(codec.getInputBuffer(i)!!, 0)
+        if (n < 0 || ex.sampleTime >= toUs) { codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputDone = true }
+        else { codec.queueInputBuffer(i, 0, n, ex.sampleTime, 0); ex.advance() }
+      }
+      val o = codec.dequeueOutputBuffer(info, 2_000)
+      if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+        val f = codec.outputFormat
+        rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE); channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT); window = rate / 20 / step
+        floatPcm = f.containsKey(MediaFormat.KEY_PCM_ENCODING) && f.getInteger(MediaFormat.KEY_PCM_ENCODING) == android.media.AudioFormat.ENCODING_PCM_FLOAT
+      } else if (o >= 0) {
+        if (firstUs < 0 && info.size > 0) firstUs = info.presentationTimeUs
+        val buf = codec.getOutputBuffer(o)!!.order(ByteOrder.nativeOrder())
+        buf.position(info.offset); buf.limit(info.offset + info.size)
+        val stride = channels * step
+        if (floatPcm) {
+          val fb = buf.asFloatBuffer(); val n = fb.remaining()
+          if (floats.size < n) floats = FloatArray(n)
+          fb.get(floats, 0, n)
+          var k = 0
+          while (k < n) { val v = floats[k]; sum += v * v; if (++count == window) { levels += (sum / count).toFloat(); sum = 0.0; count = 0 }; k += stride }
+        } else {
+          val sb = buf.asShortBuffer(); val n = sb.remaining()
+          if (shorts.size < n) shorts = ShortArray(n)
+          sb.get(shorts, 0, n)
+          var k = 0
+          while (k < n) { val v = shorts[k] / 32768f; sum += v * v; if (++count == window) { levels += (sum / count).toFloat(); sum = 0.0; count = 0 }; k += stride }
+        }
+        codec.releaseOutputBuffer(o, false)
+        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
+      }
+    }
+  } catch (e: Exception) {
+    Log.w("Pauses", "Can't scan $uri", e)
+    return null
+  } finally {
+    runCatching { codec?.stop() }
+    codec?.release()
+    ex.release()
+  }
+  return firstUs.coerceAtLeast(0) to levels.toFloatArray()
+}
+
 /** A pause in speech: where it ends (speech starts again) and how long it was. */
 data class Pause(val endMs: Long, val lengthMs: Long)
 
@@ -298,7 +414,7 @@ fun findPauseRuns(levels: List<Float>, stepMs: Long, minPauseMs: Long): List<Pau
 
 /**
  * Where to listen for a chapter announcement in a file: after its longest pauses only (chapter
- * breaks are the longest), at least 2 s long, not in the first seconds, a minute apart, and at
+ * breaks are the longest), at least 2 s long, not in the first seconds, 15 s apart, and at
  * most about ten per hour of audio. Listening after every short pause made a long book take hours.
  */
 fun chapterCandidates(pauses: List<Pause>, durationMs: Long): List<Long> {
@@ -306,7 +422,7 @@ fun chapterCandidates(pauses: List<Pause>, durationMs: Long): List<Long> {
   val chosen = mutableListOf<Long>()
   for (p in pauses.filter { it.lengthMs >= 2_000 && it.endMs > 5_000 }.sortedByDescending { it.lengthMs }) {
     if (chosen.size >= most) break
-    if (chosen.none { kotlin.math.abs(it - p.endMs) < 60_000 }) chosen += p.endMs
+    if (chosen.none { kotlin.math.abs(it - p.endMs) < 15_000 }) chosen += p.endMs
   }
   return chosen.sorted()
 }
@@ -353,7 +469,7 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
             val headers = app.settings.authFor(src)?.let { mapOf("Authorization" to it) }
             // The pauses to listen after are found once (decoding the whole file) and saved; then
             // each one is saved as it's done, so nothing is decoded or listened to twice.
-            val candidates = progress.candidates ?: chapterCandidates(pauses(applicationContext, src, headers), t.durationMs).also {
+            val candidates = progress.candidates ?: chapterCandidates(pausesParallel(applicationContext, src, headers), t.durationMs).also {
               progress.candidates = it
               progress.save(applicationContext, book.id)
             }
