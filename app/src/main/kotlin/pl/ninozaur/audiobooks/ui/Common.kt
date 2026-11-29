@@ -116,3 +116,15 @@ fun formatLength(ms: Long): String {
   val min = ms / 60_000
   return if (min >= 60) "${min / 60} h ${min % 60} min" else "$min min"
 }
+
+/** A faint shape behind player buttons, so they read as buttons without shouting. */
+@Composable
+fun faintIconButtonColors() = androidx.compose.material3.IconButtonDefaults.iconButtonColors(
+  containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+  disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f),
+)
+
+@Composable
+fun faintTextButtonColors() = androidx.compose.material3.ButtonDefaults.textButtonColors(
+  containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+)

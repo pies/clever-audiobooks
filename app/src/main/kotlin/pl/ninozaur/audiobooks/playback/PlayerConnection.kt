@@ -124,3 +124,21 @@ fun MediaController.playBook(bookId: Long) {
   play()
 }
 
+
+/**
+ * Play pressed before the player was ready (just after the app opened): kept, and the player
+ * starts as soon as it can. Pressed again before that, it's let go.
+ */
+val playWhenReady = androidx.compose.runtime.mutableStateOf(false)
+
+/** Play or pause; before the player is ready, remembered for when it is. */
+fun playOrPause(controller: MediaController?, ui: PlayerUi) {
+  when {
+    controller == null -> playWhenReady.value = !playWhenReady.value
+    ui.isPlaying -> controller.pause()
+    else -> controller.play()
+  }
+}
+
+/** Whether the play button shows pause: playing, or about to. */
+fun PlayerUi.showsPause() = isPlaying || playWhenReady.value

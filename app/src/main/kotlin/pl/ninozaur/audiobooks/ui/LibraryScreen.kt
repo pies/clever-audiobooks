@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.playback.showsPause
 import pl.ninozaur.audiobooks.library.sortedNaturally
 import androidx.compose.ui.res.pluralStringResource
 import pl.ninozaur.audiobooks.R
@@ -606,8 +607,9 @@ fun MiniPlayer(item: BookProgress, ui: PlayerUi, controller: MediaController?, o
         Text(item.book.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(ui.trackTitle, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
       }
-      IconButton(onClick = { if (ui.isPlaying) controller?.pause() else controller?.play() }) {
-        Icon(if (ui.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (ui.isPlaying) stringResource(R.string.pause) else stringResource(R.string.play))
+      IconButton(onClick = { pl.ninozaur.audiobooks.playback.playOrPause(controller, ui) }, colors = faintIconButtonColors()) {
+        val pause = ui.showsPause()
+        Icon(if (pause) Icons.Default.Pause else Icons.Default.PlayArrow, if (pause) stringResource(R.string.pause) else stringResource(R.string.play))
       }
     }
   }

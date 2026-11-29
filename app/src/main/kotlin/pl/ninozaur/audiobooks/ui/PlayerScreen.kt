@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.playback.showsPause
 import pl.ninozaur.audiobooks.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
@@ -258,6 +259,8 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
             }
             dragging = null
           },
+          // No dot at the end of the track: the end of the chapter needs no marking.
+          track = { state -> androidx.compose.material3.SliderDefaults.Track(sliderState = state, drawStopIndicator = null) },
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
           val pos = dragging?.let { from + (it * span).toLong() } ?: shown
@@ -274,26 +277,27 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
       }
 
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconButton(onClick = { controller?.seekToPrevious() }, enabled = parts.size > 1) { Icon(Icons.Default.SkipPrevious, stringResource(R.string.previous_chapter)) }
-        IconButton(onClick = { controller?.seekBack() }, modifier = Modifier.size(56.dp)) {
+        IconButton(onClick = { controller?.seekToPrevious() }, enabled = parts.size > 1, colors = faintIconButtonColors()) { Icon(Icons.Default.SkipPrevious, stringResource(R.string.previous_chapter)) }
+        IconButton(onClick = { controller?.seekBack() }, modifier = Modifier.size(56.dp), colors = faintIconButtonColors()) {
           Icon(backIcon(settings.skipBackMs), stringResource(R.string.back_seconds, (settings.skipBackMs / 1000).toInt()), Modifier.size(36.dp))
         }
-        FilledIconButton(onClick = { if (ui.isPlaying) controller?.pause() else controller?.play() }, modifier = Modifier.size(72.dp)) {
-          Icon(if (ui.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (ui.isPlaying) stringResource(R.string.pause) else stringResource(R.string.play), Modifier.size(40.dp))
+        FilledIconButton(onClick = { pl.ninozaur.audiobooks.playback.playOrPause(controller, ui) }, modifier = Modifier.size(72.dp)) {
+          val pause = ui.showsPause()
+          Icon(if (pause) Icons.Default.Pause else Icons.Default.PlayArrow, if (pause) stringResource(R.string.pause) else stringResource(R.string.play), Modifier.size(40.dp))
         }
-        IconButton(onClick = { controller?.seekForward() }, modifier = Modifier.size(56.dp)) {
+        IconButton(onClick = { controller?.seekForward() }, modifier = Modifier.size(56.dp), colors = faintIconButtonColors()) {
           Icon(forwardIcon(settings.skipForwardMs), stringResource(R.string.forward_seconds, (settings.skipForwardMs / 1000).toInt()), Modifier.size(36.dp))
         }
-        IconButton(onClick = { controller?.seekToNext() }, enabled = parts.size > 1 && current < parts.lastIndex) { Icon(Icons.Default.SkipNext, stringResource(R.string.next_chapter)) }
+        IconButton(onClick = { controller?.seekToNext() }, enabled = parts.size > 1 && current < parts.lastIndex, colors = faintIconButtonColors()) { Icon(Icons.Default.SkipNext, stringResource(R.string.next_chapter)) }
       }
 
-      Row {
-        TextButton(onClick = { sleepDialog = true }) {
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        TextButton(onClick = { sleepDialog = true }, colors = faintTextButtonColors()) {
           Icon(Icons.Default.Bedtime, null, Modifier.padding(end = 6.dp))
           Text(ui.sleepLeftMs?.let { formatTime(it) } ?: stringResource(R.string.sleep))
         }
         Box {
-          TextButton(onClick = { speedMenu = true }) {
+          TextButton(onClick = { speedMenu = true }, colors = faintTextButtonColors()) {
             Icon(Icons.Default.Speed, stringResource(R.string.speed), Modifier.padding(end = 6.dp))
             Text("%.2gx".format(ui.speed))
           }
@@ -307,7 +311,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
           }
         }
         // The book's sound: clear speech, louder, even volume, skip silence.
-        TextButton(onClick = { soundMenu = true }) {
+        TextButton(onClick = { soundMenu = true }, colors = faintTextButtonColors()) {
           Icon(Icons.Default.GraphicEq, stringResource(R.string.sound), Modifier.padding(end = 6.dp))
           Text(soundSummary(ui.sound), maxLines = 1)
         }

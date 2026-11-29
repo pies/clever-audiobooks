@@ -159,6 +159,11 @@ class MainActivity : ComponentActivity() {
         c.setMediaItem(androidx.media3.common.MediaItem.Builder().setMediaId("book:${settings.lastBookId}").build())
         c.prepare()
       }
+      // Play pressed before the player was ready.
+      if (pl.ninozaur.audiobooks.playback.playWhenReady.value) {
+        pl.ninozaur.audiobooks.playback.playWhenReady.value = false
+        if (pending == null) c.play()
+      }
     }
     fun play(id: Long) {
       val c = controller
