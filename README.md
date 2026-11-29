@@ -30,8 +30,12 @@ You need JDK 21, the Android SDK with NDK 30 and CMake, and the whisper.cpp subm
 ```sh
 git clone --recurse-submodules https://github.com/pies/clever-audiobook-player
 cd clever-audiobook-player
-./gradlew assembleDebug
+./gradlew assembleFullDebug
 ```
+
+There are two editions. **full** also looks books up on Audible and lubimyczytac.pl, whose terms
+don't allow that in a published app. **store** (`./gradlew bundleStoreRelease`) asks only open
+sources (Wikidata, Open Library). Polish books get fewer series and covers in it.
 
 The build downloads the Whisper model (`ggml-tiny-q5_1.bin`, 32 MB) and checks its SHA-256. The
 native library is built for arm64-v8a phones only.

@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.BuildConfig
 import android.content.Context
 import android.text.Html
 import android.util.Log
@@ -270,14 +271,23 @@ object OpenLibrary : BookService {
 suspend fun coverChoices(book: Book): List<BookInfo> {
   val author = firstAuthor(book.author)
   // Wikidata has hardly any covers.
-  return (servicesFor(isPolish(book)) - Wikidata + OpenLibrary).flatMap { s ->
+  return (servicesFor(isPolish(book)) - Wikidata).flatMap { s ->
     runCatching { s.search(book.title, author, polish = isPolish(book)) }.getOrDefault(emptyList())
   }.filter { it.coverUrl != null }.distinctBy { it.coverUrl }
 }
 
-/** Polish books go to lubimyczytac.pl first, others to Audible first; each tries the other next. */
-fun servicesFor(polish: Boolean): List<BookService> =
-  listOf(Wikidata) + if (polish) listOf(LubimyCzytac, Audible) else listOf(Audible, LubimyCzytac)
+/**
+ * Wikidata first. In the full edition, Polish books then go to lubimyczytac.pl and others to
+ * Audible, each trying the other next; the store edition asks only open sources.
+ */
+fun servicesFor(polish: Boolean): List<BookService> {
+  val shops = when {
+    !BuildConfig.SHOPS -> emptyList()
+    polish -> listOf(LubimyCzytac, Audible)
+    else -> listOf(Audible, LubimyCzytac)
+  }
+  return listOf(Wikidata) + shops + OpenLibrary
+}
 
 /**
  * Looks up series and covers of books not yet looked up, one book at a time. Fills in only what
@@ -389,6 +399,7 @@ class LookupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
       .sortedBy { it.seriesIndex ?: Float.MAX_VALUE }
       .distinctBy { normalizeTitle(it.series!!) }
       .take(3)
+    if (!BuildConfig.SHOPS) return null
     for (s in siblings) {
       delay(1_500)
       val theirs = runCatching { LubimyCzytac.find(s.title, author)?.series }.getOrNull() ?: continue

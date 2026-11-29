@@ -28,6 +28,20 @@ android {
     }
   }
 
+  // Two editions: "full" (sideloaded) also asks Audible and lubimyczytac.pl, whose terms don't
+  // allow it in a published app; "store" (Google Play) asks only open sources.
+  flavorDimensions += "sources"
+  productFlavors {
+    create("full") {
+      dimension = "sources"
+      buildConfigField("boolean", "SHOPS", "true")
+    }
+    create("store") {
+      dimension = "sources"
+      buildConfigField("boolean", "SHOPS", "false")
+    }
+  }
+
   buildTypes {
     release {
       isMinifyEnabled = false
@@ -41,7 +55,7 @@ android {
   buildFeatures {
     compose = true
     aidl = false
-    buildConfig = false
+    buildConfig = true
     shaders = false
   }
 
