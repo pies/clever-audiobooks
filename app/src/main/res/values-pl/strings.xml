@@ -26,8 +26,8 @@
     <string name="done">Gotowe</string>
     <string name="download">Pobierz</string>
     <string name="downloads_space">Pobrane zajmują %1$s; wolne: %2$s.</string>
-    <string name="export">Eksportuj miejsca i ustawienia</string>
-    <string name="export_sub">Miejsce w każdej książce, gwiazdki, statystyki, ustawienia</string>
+    <string name="export_backup">Eksportuj miejsca i ustawienia</string>
+    <string name="export_backup_sub">Miejsce w każdej książce, gwiazdki, statystyki, ustawienia</string>
     <string name="fade_over">Wyciszaj przez ostatnie</string>
     <string name="filter">Filtr</string>
     <string name="filter_downloaded">Pobrane</string>
@@ -69,8 +69,8 @@
     <string name="home_table_empty">Tu trafiają książki, które zaczynasz słuchać, i te oznaczone gwiazdką w bibliotece.</string>
     <string name="home_title">Nocny stolik</string>
     <string name="hours_minutes">%1$d godz. %2$d min</string>
-    <string name="import">Importuj kopię zapasową</string>
-    <string name="import_sub">Z innego telefonu albo z drugiej wersji aplikacji</string>
+    <string name="import_backup">Importuj kopię zapasową</string>
+    <string name="import_backup_sub">Z innego telefonu albo z drugiej wersji aplikacji</string>
     <string name="in_settings">w Ustawieniach</string>
     <string name="language">Język</string>
     <string name="less">Mniej</string>

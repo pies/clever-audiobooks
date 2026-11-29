@@ -302,7 +302,7 @@ fun LibraryScreen(
                 val seriesOpen = isOpen(seriesKey)
                 // Gaps in the numbers: books of the series the library doesn't have.
                 val gaps = seriesGaps(list.mapNotNull { it.book.seriesIndex })
-                val note = if (gaps.isEmpty()) null else pluralStringResource(R.plurals.missing_count, gaps.size, gaps.size) + if (gaps.size <= 4) " (${gaps.joinToString(", ")})" else ""
+                val note = if (gaps.isEmpty()) null else context.resources.getQuantityString(R.plurals.missing_count, gaps.size, gaps.size) + if (gaps.size <= 4) " (${gaps.joinToString(", ")})" else ""
                 item(key = seriesKey) { FoldHeader(series, list.size, seriesOpen, level = 1, note = note, onClick = { toggle(seriesKey) }) }
                 if (seriesOpen) items(list, key = { it.book.id }) { item ->
                   BookRow(

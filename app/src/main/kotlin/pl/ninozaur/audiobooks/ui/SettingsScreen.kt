@@ -170,10 +170,10 @@ fun SettingsScreen(
           Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
         }
       }
-      LinkRow(Icons.Default.Upload, stringResource(R.string.export), stringResource(R.string.export_sub)) {
+      LinkRow(Icons.Default.Upload, stringResource(R.string.export_backup), stringResource(R.string.export_backup_sub)) {
         exportTo.launch("clever-audiobooks-${java.time.LocalDate.now()}.json")
       }
-      LinkRow(Icons.Default.Download, stringResource(R.string.import), stringResource(R.string.import_sub)) {
+      LinkRow(Icons.Default.Download, stringResource(R.string.import_backup), stringResource(R.string.import_backup_sub)) {
         importFrom.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
       }
 
