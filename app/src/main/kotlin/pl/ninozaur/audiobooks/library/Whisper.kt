@@ -392,6 +392,34 @@ private fun levelsBetween(context: Context, uri: String, headers: Map<String, St
   return firstUs.coerceAtLeast(0) to levels.toFloatArray()
 }
 
+/**
+ * A file's pauses, the quickest way there is: an MP3's are read from its frames without decoding
+ * (a second or two an hour); other files (and an MP3 whose frames show no pauses at all, which
+ * a long book doesn't have) are decoded, four parts at once.
+ */
+fun findPausesIn(context: Context, uri: String, headers: Map<String, String>?, durationMs: Long): List<Pause> {
+  if (uri.substringBefore('?').substringAfterLast('/').substringAfterLast('.').lowercase() == "mp3") {
+    val fromFrames = runCatching { openAudio(context, uri, headers)?.use { readMp3Granules(it.buffered(1 shl 16)) } }
+      .onFailure { Log.w("Pauses", "Can't read frames of $uri", it) }.getOrNull()?.let { mp3Pauses(it) }
+    if (fromFrames != null && (fromFrames.isNotEmpty() || durationMs < 10 * 60_000L)) return fromFrames
+  }
+  return pausesParallel(context, uri, headers)
+}
+
+/** A file's bytes from the phone, a phone folder or a share (http://, with its login). */
+private fun openAudio(context: Context, uri: String, headers: Map<String, String>?): java.io.InputStream? {
+  val u = Uri.parse(uri)
+  return when (u.scheme) {
+    "http", "https" -> {
+      val req = okhttp3.Request.Builder().url(uri).apply { headers?.forEach { (k, v) -> header(k, v) } }.build()
+      val resp = pl.ninozaur.audiobooks.remote.WebDav.client.newCall(req).execute()
+      if (resp.isSuccessful) resp.body.byteStream() else { resp.close(); null }
+    }
+    "file" -> java.io.File(u.path!!).inputStream()
+    else -> context.contentResolver.openInputStream(u)
+  }
+}
+
 /** A pause in speech: where it ends (speech starts again) and how long it was. */
 data class Pause(val endMs: Long, val lengthMs: Long)
 
@@ -469,7 +497,7 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
             val headers = app.settings.authFor(src)?.let { mapOf("Authorization" to it) }
             // The pauses to listen after are found once (decoding the whole file) and saved; then
             // each one is saved as it's done, so nothing is decoded or listened to twice.
-            val candidates = progress.candidates ?: chapterCandidates(pausesParallel(applicationContext, src, headers), t.durationMs).also {
+            val candidates = progress.candidates ?: chapterCandidates(findPausesIn(applicationContext, src, headers, t.durationMs), t.durationMs).also {
               progress.candidates = it
               progress.save(applicationContext, book.id)
             }
