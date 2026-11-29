@@ -21,6 +21,13 @@ class App : Application() {
   lateinit var db: AppDatabase
   lateinit var importer: BookImporter
   lateinit var settings: Settings
+
+  /**
+   * The library, read once for the whole app from its start and kept up to date: screens show it
+   * straight away instead of an empty bedside table ("0 books") until their own read finishes.
+   * Null until the first read.
+   */
+  lateinit var library: kotlinx.coroutines.flow.StateFlow<List<pl.ninozaur.audiobooks.data.BookProgress>?>
   /** For work that must finish even when the screen that started it goes away. */
   val scope = kotlinx.coroutines.MainScope()
 
@@ -40,6 +47,7 @@ class App : Application() {
     CrashReports.install(this)
     AppLanguage.apply(this)
     db = AppDatabase.create(this)
+    library = db.books().observeLibrary().stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
     settings = Settings(getSharedPreferences("settings", MODE_PRIVATE))
     // SMB files are played and read through a local proxy, which needs each share's login.
     pl.ninozaur.audiobooks.remote.SmbProxy.serverFor = { settings.serverFor(it) }
@@ -211,6 +219,11 @@ class Settings(private val prefs: SharedPreferences) {
   var folded: Set<String>
     get() = prefs.getStringSet("folded", emptySet())!!
     set(v) = prefs.edit().putStringSet("folded", v).apply()
+
+  /** Lengths of MP3s on shares read from their headers (once, for books scanned before). */
+  var mp3LengthsFixed: Boolean
+    get() = prefs.getBoolean("mp3Lengths2", false)
+    set(v) = prefs.edit().putBoolean("mp3Lengths2", v).apply()
 
   /** When the last full scan finished. */
   var scannedAt: Long

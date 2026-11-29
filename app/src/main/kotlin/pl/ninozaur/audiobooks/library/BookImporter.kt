@@ -452,7 +452,7 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
       val old = known[f.key]
       // Reading tags means opening every file (over WiFi for shares); skip books that haven't changed.
       // (A book whose cover was lost, e.g. after a restore, is read again for it.)
-      if (old != null && sameFiles(old, f) && old.durationMs > 0 && (old.coverUri != null || old.lookedUp) && !reread) continue
+      if (old != null && sameFiles(old, f) && old.durationMs > 0 && (old.coverUri != null || old.lookedUp) && !reread && !needsMp3Lengths(f)) continue
       runCatching { save(f, source.uri, addedAt = if (firstScan) 0 else System.currentTimeMillis()) }.onFailure { Log.w(TAG, "Can't add ${f.key}", it) }
     }
     val keys = found.map { it.key }.toSet()
@@ -473,6 +473,10 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
     return true
   }
 
+  /** MP3s on shares, read before their lengths came from their headers: read again, once. */
+  private fun needsMp3Length(uri: String) = !settings.mp3LengthsFixed && uri.extension() == "mp3" && isShareUri(uri)
+  private fun needsMp3Lengths(f: FoundBook) = f.tracks.any { needsMp3Length(it.first) }
+
   /** Adds or refreshes a book, reading durations, tags and cover from its files. */
   suspend fun save(found: FoundBook, sourceId: String?, addedAt: Long = System.currentTimeMillis()): Long = withContext(Dispatchers.IO) {
     // Files that haven't changed keep their duration and title; only the first file is always
@@ -487,7 +491,7 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
       val name = path.substringAfterLast('/').substringBeforeLast('.')
       var duration = 0L
       var title = name
-      val old = known[uri]?.takeIf { it.size == size && it.durationMs > 0 }
+      val old = known[uri]?.takeIf { it.size == size && it.durationMs > 0 && !needsMp3Length(uri) }
       if (old != null && i > 0) return@mapIndexed old.copy(idx = i)
       try {
         setSource(retriever, uri)
@@ -508,6 +512,8 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
         Log.w(TAG, "Can't read $uri", e)
       }
       // Some big .m4b files have no length in their tags ("Leviathan Falls", 1.1 GB); the audio track has it.
+      // An MP3's own header has its exact length; Android guesses it for files on a share.
+      if (uri.extension() == "mp3") runCatching { openStream(uri)?.use { mp3HeaderDurationMs(it.buffered()) } }.getOrNull()?.let { duration = it }
       if (duration <= 0) duration = extractorDuration(uri)
       // Or the player learned it ([pl.ninozaur.audiobooks.data.BookDao.setUnknownDuration]).
       if (duration <= 0) duration = old?.durationMs ?: 0

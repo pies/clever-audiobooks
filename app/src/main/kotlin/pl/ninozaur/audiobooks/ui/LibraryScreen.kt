@@ -134,7 +134,7 @@ fun LibraryScreen(
   val context = LocalContext.current
   val app = context.app
   val scope = rememberCoroutineScope()
-  val books by remember { app.db.books().observeLibrary() }.collectAsState(initial = null)
+  val books by app.library.collectAsState()
   val work = WorkManager.getInstance(context)
   var actionsFor by remember { mutableStateOf<BookProgress?>(null) }
   var groupFor by remember { mutableStateOf<BookGroup?>(null) }

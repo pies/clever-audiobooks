@@ -45,7 +45,8 @@ fun StatsScreen(onBack: () -> Unit) {
   val db = LocalContext.current.app.db.books()
   val today = LocalDate.now().toEpochDay()
   val listening by remember { db.observeListening(today - 365) }.collectAsState(initial = emptyList())
-  val books by remember { db.observeLibrary() }.collectAsState(initial = emptyList())
+  val library by LocalContext.current.app.library.collectAsState()
+  val books = library.orEmpty()
   val perDay = listening.groupBy { it.day }.mapValues { (_, l) -> l.sumOf { it.ms } }
   val last14 = (today - 13..today).map { it to (perDay[it] ?: 0L) }
   val week = (today - 6..today).sumOf { perDay[it] ?: 0L }

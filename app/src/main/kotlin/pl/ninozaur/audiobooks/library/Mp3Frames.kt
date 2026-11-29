@@ -105,6 +105,60 @@ private fun percentile(hist: IntArray, total: Int, p: Int): Int {
 }
 
 /** Reads a stream through a buffer, looking ahead a few bytes and skipping the rest. */
+/**
+ * An MP3's length from its first frame's Xing, Info or VBRI header, which most encoders write: the
+ * number of frames, so the length is exact. Null without one. Android's own reader guesses the
+ * length of a file from a share from the first frame's bitrate, which for a variable-bitrate book
+ * can be nearly twice the real length (and the same book on the phone then doesn't match it).
+ */
+fun mp3HeaderDurationMs(input: InputStream): Long? {
+  val r = Reader(input)
+  if (r.ensure(10) && r.byte(0) == 'I'.code && r.byte(1) == 'D'.code && r.byte(2) == '3'.code) {
+    r.skip(10L + (((r.byte(6) and 0x7f) shl 21) or ((r.byte(7) and 0x7f) shl 14) or ((r.byte(8) and 0x7f) shl 7) or (r.byte(9) and 0x7f)))
+  }
+  // The first frame, within the first few KB after the tag.
+  var scanned = 0
+  while (r.ensure(4) && scanned < 8192) {
+    val h = (r.byte(0) shl 24) or (r.byte(1) shl 16) or (r.byte(2) shl 8) or r.byte(3)
+    val ver = (h ushr 19) and 3
+    val bri = (h ushr 12) and 15
+    val sri = (h ushr 10) and 3
+    if ((h ushr 21) and 0x7ff != 0x7ff || (h ushr 17) and 3 != 1 || ver == 1 || bri == 15 || sri == 3) { r.skip(1); scanned++; continue }
+    val mpeg1 = ver == 3
+    val rate = RATES.getValue(ver)[sri]
+    val samples = if (mpeg1) 1152 else 576
+    val mono = (h ushr 6) and 3 == 3
+    // Xing/Info sits after the side info; VBRI 32 bytes after the header.
+    val xing = 4 + if (mpeg1) (if (mono) 17 else 32) else (if (mono) 9 else 17)
+    if (!r.ensure(maxOf(xing, 36) + 16)) return null
+    fun tag(at: Int, t: String) = t.indices.all { r.byte(at + it) == t[it].code }
+    fun int(at: Int) = (r.byte(at) shl 24) or (r.byte(at + 1) shl 16) or (r.byte(at + 2) shl 8) or r.byte(at + 3)
+    val frames = when {
+      (tag(xing, "Xing") || tag(xing, "Info")) && int(xing + 4) and 1 != 0 -> int(xing + 8)
+      tag(36, "VBRI") -> int(36 + 14)
+      else -> return null
+    }
+    if (frames <= 0) return null
+    // The rate the audio frames have: some encoders write the header frame with another one
+    // (44.1 kHz in front of 32 kHz audio), which would make the book a third shorter.
+    val br = (if (mpeg1) BITRATES_MPEG1 else BITRATES_MPEG2)[bri] * 1000
+    r.skip(((if (mpeg1) 144 else 72) * br / rate + ((h ushr 9) and 1)).toLong().coerceAtLeast(4))
+    var audioRate = rate
+    var looked = 0
+    while (r.ensure(4) && looked < 4096) {
+      val n = (r.byte(0) shl 24) or (r.byte(1) shl 16) or (r.byte(2) shl 8) or r.byte(3)
+      val nsri = (n ushr 10) and 3
+      if ((n ushr 21) and 0x7ff == 0x7ff && (n ushr 17) and 3 == 1 && (n ushr 19) and 3 == ver && (n ushr 12) and 15 != 15 && nsri != 3) {
+        audioRate = RATES.getValue(ver)[nsri]
+        break
+      }
+      r.skip(1); looked++
+    }
+    return frames.toLong() * samples * 1000 / audioRate
+  }
+  return null
+}
+
 private class Reader(private val input: InputStream) {
   private var buf = ByteArray(1 shl 16)
   private var pos = 0

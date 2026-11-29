@@ -72,7 +72,7 @@ fun HomeScreen(
   var crash by remember { mutableStateOf(pl.ninozaur.audiobooks.CrashReports.pending(context)) }
   val app = context.app
   val scope = rememberCoroutineScope()
-  val books by remember { app.db.books().observeLibrary() }.collectAsState(initial = null)
+  val books by app.library.collectAsState()
   val downloading = rememberDownloads()
   val twins = rememberShareTwins()
   var actionsFor by remember { mutableStateOf<BookProgress?>(null) }
@@ -110,7 +110,9 @@ fun HomeScreen(
     },
   ) { padding ->
     Column(Modifier.padding(padding).fillMaxSize()) {
-      if (books != null && all.isEmpty() && app.settings.sources.isEmpty()) {
+      // Not read yet (only just after the app starts): nothing, rather than an empty table.
+      if (books == null) return@Column
+      if (all.isEmpty() && app.settings.sources.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
           Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleLarge)
