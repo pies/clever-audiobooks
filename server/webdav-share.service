@@ -1,0 +1,10 @@
+[Unit]
+Description=WebDAV share of media folders (read-only, local network)
+After=network-online.target
+
+[Service]
+ExecStart=%h/.local/bin/webdav-share
+Restart=on-failure
+
+[Install]
+WantedBy=default.target

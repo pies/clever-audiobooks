@@ -1,15 +1,27 @@
 # Sharing books from a computer
 
-The app downloads books from WebDAV shares on the local network. `install.sh` sets one up on a
-Linux desktop as two systemd user services:
+Clever Audiobooks plays and downloads books from WebDAV shares on the local network. `webdav-share`
+is a small, general one: it serves any folders read-only (with `rclone serve webdav`) and announces
+them on the network (mDNS, with Avahi), so the app finds the computer by itself. It isn't tied to
+the app; file managers can open it too.
 
-- `audiobook-share`: `rclone serve webdav`, read-only. No password by default; set `AB_USER` and
-  `AB_PASS` to require one.
-- `audiobook-share-mdns`: advertises it as `_webdav._tcp` with Avahi, so the app finds it.
+On a Linux computer with `rclone` and `avahi-utils`:
 
-Settings are in `~/.config/audiobook-share/env`: `AB_UPSTREAMS` lists the shared folders as
-`name=path` pairs.
-After editing it: `systemctl --user restart audiobook-share audiobook-share-mdns`.
+```sh
+./install.sh
+```
 
-If a firewall is on, allow the port from the home network, e.g.
+This copies the script to `~/.local/bin`, sets up two systemd user services (`webdav-share`, and
+`webdav-share-mdns` for the announcement) and writes `~/.config/webdav-share/env`:
+
+- `SHARE_FOLDERS`: the folders, as `name=path` pairs;
+- `SHARE_PORT`: 8765 by default;
+- `SHARE_NAME`: how it shows on the network ("Media on <computer>");
+- `SHARE_USER`, `SHARE_PASS`: a login; without one, anyone on the network can read the share.
+
+After editing it: `systemctl --user restart webdav-share`.
+
+If a firewall is on, let the port in from the home network, e.g.
 `sudo ufw allow from 192.168.1.0/24 to any port 8765 proto tcp`.
+
+Windows, macOS and NAS boxes need none of this: the app reads their own file sharing (SMB).

@@ -1,0 +1,29 @@
+#!/bin/sh
+# Shares folders read-only over WebDAV on the local network, and announces them (mDNS) so apps
+# and file managers find them by themselves.
+#
+#   webdav-share        serve (run by webdav-share.service)
+#   webdav-share mdns   announce (run by webdav-share-mdns.service)
+#
+# Config: ~/.config/webdav-share/env
+#   SHARE_FOLDERS  space-separated name=path pairs (paths without spaces), each a top folder
+#   SHARE_PORT     default 8765
+#   SHARE_NAME     how it shows on the network, default "Media on <computer>"
+#   SHARE_USER, SHARE_PASS   a login; with no user, anyone on the network can read the share
+#
+# A firewall must let the port in from the home network, e.g.
+#   sudo ufw allow from 192.168.1.0/24 to any port 8765 proto tcp
+set -eu
+. "${XDG_CONFIG_HOME:-$HOME/.config}/webdav-share/env"
+port="${SHARE_PORT:-8765}"
+case "${1:-serve}" in
+  mdns)
+    exec avahi-publish -s "${SHARE_NAME:-Media on $(hostname)}" _webdav._tcp "$port" path=/
+    ;;
+  serve)
+    export RCLONE_COMBINE_UPSTREAMS="$SHARE_FOLDERS"
+    if [ -n "${SHARE_USER:-}" ]; then set -- --user "$SHARE_USER" --pass "$SHARE_PASS"; else set --; fi
+    exec rclone serve webdav :combine: --addr ":$port" --read-only "$@" --dir-cache-time 1m --log-level NOTICE
+    ;;
+  *) echo "usage: webdav-share [mdns]" >&2; exit 2 ;;
+esac

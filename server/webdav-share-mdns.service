@@ -1,0 +1,11 @@
+[Unit]
+Description=Announce the WebDAV share on the local network (mDNS)
+PartOf=webdav-share.service
+After=webdav-share.service
+
+[Service]
+ExecStart=%h/.local/bin/webdav-share mdns
+Restart=on-failure
+
+[Install]
+WantedBy=webdav-share.service
