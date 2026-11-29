@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -118,25 +120,25 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
     topBar = {
       TopAppBar(
         title = {},
-        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         actions = {
           Box {
-            IconButton(onClick = { moreMenu = true }) { Icon(Icons.Default.MoreVert, "More") }
+            IconButton(onClick = { moreMenu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
             DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
-              if (parts.size > 1) DropdownMenuItem(text = { Text("Chapters") }, onClick = { chapterList = true; moreMenu = false })
+              if (parts.size > 1) DropdownMenuItem(text = { Text(stringResource(R.string.chapters)) }, onClick = { chapterList = true; moreMenu = false })
               book?.let { b ->
-                if (!b.finished) DropdownMenuItem(text = { Text("Mark as finished") }, onClick = {
+                if (!b.finished) DropdownMenuItem(text = { Text(stringResource(R.string.mark_finished)) }, onClick = {
                   moreMenu = false
                   controller?.pause()
                   app.scope.launch { markFinished(app, b) }
                 })
-                DropdownMenuItem(text = { Text("Mark as not started") }, onClick = {
+                DropdownMenuItem(text = { Text(stringResource(R.string.mark_not_started)) }, onClick = {
                   moreMenu = false
                   controller?.pause()
                   controller?.seekTo(0, 0)
                   app.scope.launch { markNotStarted(app, b) }
                 })
-                DropdownMenuItem(text = { Text(if (b.series != null) "Find more of ${b.series}" else "Find in stores") }, onClick = { shopping = true; moreMenu = false })
+                DropdownMenuItem(text = { Text(if (b.series != null) stringResource(R.string.find_more_of, b.series) else stringResource(R.string.find_in_stores)) }, onClick = { shopping = true; moreMenu = false })
                 chapterSearchLabel(b)?.let { label ->
                   DropdownMenuItem(text = { Text(label) }, onClick = { findChaptersNow(context, b); moreMenu = false })
                 }
@@ -160,7 +162,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
           if (book != null && book?.coverUri == null) {
             FilledTonalButton(onClick = { choosingCover = true }, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
               Icon(Icons.Default.AddPhotoAlternate, null, Modifier.padding(end = 8.dp))
-              Text("Choose cover")
+              Text(stringResource(R.string.choose_cover))
             }
           }
         }
@@ -175,14 +177,14 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
           Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
             Row(Modifier.padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
               Text(
-                "Fell asleep? You were last awake at ${formatTime(at)}" + if (tracks.size > 1) " in part ${track + 1}." else ".",
+                if (tracks.size > 1) stringResource(R.string.fell_asleep_part, formatTime(at), track + 1) else stringResource(R.string.fell_asleep, formatTime(at)),
                 style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
               )
               TextButton(onClick = {
                 controller?.seekTo(track, at)
                 app.scope.launch { db.setAsleep(b.id, null, null) }
-              }) { Text("Go back") }
-              TextButton(onClick = { app.scope.launch { db.setAsleep(b.id, null, null) } }) { Text("No") }
+              }) { Text(stringResource(R.string.go_back)) }
+              TextButton(onClick = { app.scope.launch { db.setAsleep(b.id, null, null) } }) { Text(stringResource(R.string.no)) }
             }
           }
         }
@@ -218,7 +220,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatTime(shown), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-              "${if (chapters.size > 1) "Chapter" else "Part"} ${current + 1} of ${parts.size}",
+              stringResource(if (chapters.size > 1) R.string.chapter_of else R.string.part_of, current + 1, parts.size),
               style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text("-" + formatTime((total - shown).coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -272,27 +274,27 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
       }
 
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconButton(onClick = { controller?.seekToPrevious() }, enabled = parts.size > 1) { Icon(Icons.Default.SkipPrevious, "Previous chapter") }
+        IconButton(onClick = { controller?.seekToPrevious() }, enabled = parts.size > 1) { Icon(Icons.Default.SkipPrevious, stringResource(R.string.previous_chapter)) }
         IconButton(onClick = { controller?.seekBack() }, modifier = Modifier.size(56.dp)) {
-          Icon(backIcon(settings.skipBackMs), "Back ${settings.skipBackMs / 1000} seconds", Modifier.size(36.dp))
+          Icon(backIcon(settings.skipBackMs), stringResource(R.string.back_seconds, (settings.skipBackMs / 1000).toInt()), Modifier.size(36.dp))
         }
         FilledIconButton(onClick = { if (ui.isPlaying) controller?.pause() else controller?.play() }, modifier = Modifier.size(72.dp)) {
-          Icon(if (ui.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (ui.isPlaying) "Pause" else "Play", Modifier.size(40.dp))
+          Icon(if (ui.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (ui.isPlaying) stringResource(R.string.pause) else stringResource(R.string.play), Modifier.size(40.dp))
         }
         IconButton(onClick = { controller?.seekForward() }, modifier = Modifier.size(56.dp)) {
-          Icon(forwardIcon(settings.skipForwardMs), "Forward ${settings.skipForwardMs / 1000} seconds", Modifier.size(36.dp))
+          Icon(forwardIcon(settings.skipForwardMs), stringResource(R.string.forward_seconds, (settings.skipForwardMs / 1000).toInt()), Modifier.size(36.dp))
         }
-        IconButton(onClick = { controller?.seekToNext() }, enabled = parts.size > 1 && current < parts.lastIndex) { Icon(Icons.Default.SkipNext, "Next chapter") }
+        IconButton(onClick = { controller?.seekToNext() }, enabled = parts.size > 1 && current < parts.lastIndex) { Icon(Icons.Default.SkipNext, stringResource(R.string.next_chapter)) }
       }
 
       Row {
         TextButton(onClick = { sleepDialog = true }) {
           Icon(Icons.Default.Bedtime, null, Modifier.padding(end = 6.dp))
-          Text(ui.sleepLeftMs?.let { formatTime(it) } ?: "Sleep")
+          Text(ui.sleepLeftMs?.let { formatTime(it) } ?: stringResource(R.string.sleep))
         }
         Box {
           TextButton(onClick = { speedMenu = true }) {
-            Icon(Icons.Default.Speed, "Speed", Modifier.padding(end = 6.dp))
+            Icon(Icons.Default.Speed, stringResource(R.string.speed), Modifier.padding(end = 6.dp))
             Text("%.2gx".format(ui.speed))
           }
           DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {
@@ -306,7 +308,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
         }
         // The book's sound: clear speech, louder, even volume, skip silence.
         TextButton(onClick = { soundMenu = true }) {
-          Icon(Icons.Default.GraphicEq, "Sound", Modifier.padding(end = 6.dp))
+          Icon(Icons.Default.GraphicEq, stringResource(R.string.sound), Modifier.padding(end = 6.dp))
           Text(soundSummary(ui.sound), maxLines = 1)
         }
       }
@@ -330,7 +332,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
     AlertDialog(
       onDismissRequest = { chapterList = false },
-      title = { Text("Chapters") },
+      title = { Text(stringResource(R.string.chapters)) },
       text = {
         LazyColumn(state = listState, modifier = Modifier.heightIn(max = 480.dp)) {
           itemsIndexed(parts) { i, p ->
@@ -348,7 +350,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
           }
         }
       },
-      confirmButton = { TextButton(onClick = { chapterList = false }) { Text("Close") } },
+      confirmButton = { TextButton(onClick = { chapterList = false }) { Text(stringResource(R.string.close)) } },
     )
   }
 }

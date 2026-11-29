@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.R
+import androidx.compose.ui.res.stringResource
 import android.os.StatFs
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
@@ -46,22 +48,22 @@ fun DownloadDialog(book: Book, onDismiss: () -> Unit) {
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Download ${book.title}?", maxLines = 2, overflow = TextOverflow.Ellipsis) },
+    title = { Text(stringResource(R.string.download_q, book.title), maxLines = 2, overflow = TextOverflow.Ellipsis) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
           when {
-            size == null -> "Book size: …"
-            !sizeKnown -> "Book size: at least ${bytes(size!!)}"
-            else -> "Book size: ${bytes(size!!)}"
+            size == null -> stringResource(R.string.book_size_unknown)
+            !sizeKnown -> stringResource(R.string.book_size_at_least, bytes(size!!))
+            else -> stringResource(R.string.book_size, bytes(size!!))
           },
         )
-        Text(free?.let { "Free on this phone: ${bytes(it)}" } ?: "Free on this phone: unknown")
+        Text(free?.let { stringResource(R.string.free_space, bytes(it)) } ?: stringResource(R.string.free_space_unknown))
         if (!fits) {
-          Text("There isn't enough room for this book.", color = MaterialTheme.colorScheme.error)
+          Text(stringResource(R.string.no_room), color = MaterialTheme.colorScheme.error)
         } else {
           Text(
-            "It plays from the phone afterwards, without WiFi. You can remove the download later.",
+            stringResource(R.string.download_about),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -69,9 +71,9 @@ fun DownloadDialog(book: Book, onDismiss: () -> Unit) {
       }
     },
     confirmButton = {
-      TextButton(onClick = { DownloadWorker.enqueue(context, book.id); onDismiss() }, enabled = fits && size != null) { Text("Download") }
+      TextButton(onClick = { DownloadWorker.enqueue(context, book.id); onDismiss() }, enabled = fits && size != null) { Text(stringResource(R.string.download)) }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
   )
 }
 
@@ -81,10 +83,10 @@ fun StopDownloadDialog(book: Book, progress: Float, onDismiss: () -> Unit) {
   val context = LocalContext.current
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Downloading ${book.title}", maxLines = 2, overflow = TextOverflow.Ellipsis) },
-    text = { Text("${(progress * 100).toInt()}% done.") },
-    confirmButton = { TextButton(onClick = onDismiss) { Text("Keep going") } },
-    dismissButton = { TextButton(onClick = { DownloadWorker.cancel(context, book.id); onDismiss() }) { Text("Stop download") } },
+    title = { Text(stringResource(R.string.downloading_title, book.title), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+    text = { Text(stringResource(R.string.percent_done, (progress * 100).toInt())) },
+    confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.keep_going)) } },
+    dismissButton = { TextButton(onClick = { DownloadWorker.cancel(context, book.id); onDismiss() }) { Text(stringResource(R.string.stop_download)) } },
   )
 }
 
@@ -107,12 +109,11 @@ fun DeleteLocalCopyDialog(book: Book, onDismiss: () -> Unit) {
   val download = book.isRemote
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(if (download) "Remove the download?" else "Delete the phone copy?") },
+    title = { Text(if (download) stringResource(R.string.remove_download_q) else stringResource(R.string.delete_copy_q)) },
     text = {
       Text(
-        if (download) "${book.title} stays in the library and plays from the computer, from where you left off."
-        else "The files of ${book.title} are deleted from this phone's folder. The book stays in the library and plays " +
-          "from the computer, from where you left off."
+        if (download) stringResource(R.string.remove_download_about, book.title)
+        else stringResource(R.string.delete_copy_about, book.title)
       )
     },
     confirmButton = {
@@ -120,11 +121,11 @@ fun DeleteLocalCopyDialog(book: Book, onDismiss: () -> Unit) {
         // Not the dialog's scope: closing the dialog mustn't stop a delete halfway.
         app.scope.launch {
           runCatching { app.importer.deleteLocalCopy(book) }
-            .onFailure { Toast.makeText(context, "Can't delete it: ${it.message}", Toast.LENGTH_LONG).show() }
+            .onFailure { Toast.makeText(context, context.getString(R.string.cannot_delete, it.message ?: ""), Toast.LENGTH_LONG).show() }
         }
         onDismiss()
-      }) { Text(if (download) "Remove" else "Delete") }
+      }) { Text(if (download) stringResource(R.string.remove) else stringResource(R.string.delete)) }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
   )
 }
