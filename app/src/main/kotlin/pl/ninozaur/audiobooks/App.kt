@@ -77,8 +77,9 @@ class App : Application() {
         b.coverUri?.startsWith("file:") == true && !java.io.File(android.net.Uri.parse(b.coverUri).path!!).exists()
       }.forEach { db.books().forgetCover(it.id) }
     }
-    // Rescan on every start, and every few hours in the background.
-    LibraryScanWorker.start(this)
+    // Rescan on start unless a scan finished in the last 3 hours, and every few hours in the
+    // background. (The library's refresh button, and new folders, scan straight away.)
+    LibraryScanWorker.startIfStale(this)
     LibraryScanWorker.schedule(this)
     pl.ninozaur.audiobooks.library.AutoDownloadWorker.schedule(this)
     pl.ninozaur.audiobooks.library.Sync.init(this)
@@ -210,6 +211,11 @@ class Settings(private val prefs: SharedPreferences) {
   var folded: Set<String>
     get() = prefs.getStringSet("folded", emptySet())!!
     set(v) = prefs.edit().putStringSet("folded", v).apply()
+
+  /** When the last full scan finished. */
+  var scannedAt: Long
+    get() = prefs.getLong("scannedAt", 0)
+    set(v) = prefs.edit().putLong("scannedAt", v).apply()
 
   var namingVersion: Int
     get() = prefs.getInt("namingVersion", 1)
