@@ -472,14 +472,20 @@ fun ScanStatus(atBottomEdge: Boolean = true) {
   val lookingUp = toLookUp > 0 && lookups.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
   val total by remember { context.app.db.books().observeVisibleCount() }.collectAsState(initial = 0)
   val status = scan?.progress?.getString(LibraryScanWorker.KEY_STATUS)
-  val text = when {
+  val text: String? = when {
     scan != null -> status ?: stringResource(R.string.looking_for_books)
     // The book being looked up now, of all books: "book 12 of 150", as a scan says it.
     chapterStatus != null && !lookingUp -> chapterStatus
     listen != null && !lookingUp -> listen
     lookingUp -> stringResource(R.string.looking_up, (total - toLookUp + 1).coerceIn(1, total.coerceAtLeast(1)), total)
-    else -> return
+    else -> null
   }
+  // Shown only for work that takes more than a second: a quick scan doesn't flash it.
+  var shown by remember { mutableStateOf(false) }
+  LaunchedEffect(text != null) {
+    if (text != null) { kotlinx.coroutines.delay(1_000); shown = true } else shown = false
+  }
+  if (!shown || text == null) return
   // How far along: a scan says "… 12 of 150"; the lookup is books done of all books.
   val done = when {
     scan != null -> SCAN_COUNT.find(status.orEmpty())?.let { m -> m.groupValues[1].toFloat() / m.groupValues[2].toFloat().coerceAtLeast(1f) } ?: 0f

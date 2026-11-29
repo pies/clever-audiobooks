@@ -65,7 +65,10 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
     val sources = app.settings.sources.filter { only == null || it.uri == only }
     // Android may refuse a foreground notification for a scan started in the background (the
     // periodic one); it then runs as ordinary background work.
+    // Not for the first second: a quick scan doesn't flash a notification.
+    val startedAt = android.os.SystemClock.elapsedRealtime()
     suspend fun show(status: String) {
+      if (android.os.SystemClock.elapsedRealtime() - startedAt < 1_000) return
       runCatching { setForeground(applicationContext.progressNotification(NOTIFICATION, applicationContext.getString(R.string.notif_updating), status)) }
     }
     show(applicationContext.getString(R.string.looking_for_books))
