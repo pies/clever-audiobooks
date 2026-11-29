@@ -117,6 +117,15 @@
     <string name="from_share_stream">Just stream it</string>
     <string name="from_share_title">When a book plays from a shared folder</string>
     <string name="go_back">Go back</string>
+    <string name="group_download">Download all</string>
+    <string name="group_find_more">Find more by %1$s</string>
+    <string name="group_finished">Mark all as finished</string>
+    <string name="group_hide">Hide all</string>
+    <string name="group_lost_places">Where you are in them is lost.</string>
+    <string name="group_not_started">Mark all as not started</string>
+    <string name="group_remove_downloads">Remove the downloads</string>
+    <string name="group_table">Put all on the bedside table</string>
+    <string name="group_untable">Take all off the bedside table</string>
     <string name="hidden_books">Hidden books</string>
     <string name="hidden_none">No hidden books. Hide one from its menu (touch and hold it in the library).</string>
     <string name="hidden_snack">Hidden: %1$s</string>
@@ -152,6 +161,7 @@
     <string name="looking_for_computers">Looking for computers sharing audiobooks on this WiFi… A Windows PC doesn\'t show up by itself: add it with + and its name.</string>
     <string name="looking_for_missing">Listening for chapters: %1$s · looking for %2$s %3$s</string>
     <string name="looking_up">Looking up series and covers: book %1$d of %2$d</string>
+    <string name="mark">Mark</string>
     <string name="mark_finished">Mark as finished</string>
     <string name="mark_not_started">Mark as not started</string>
     <string name="megabytes">%1$s MB</string>
@@ -334,6 +344,22 @@
     <plurals name="days_count">
         <item quantity="one">%d day</item>
         <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="group_download_q">
+        <item quantity="one">Download %d book?</item>
+        <item quantity="other">Download %d books?</item>
+    </plurals>
+    <plurals name="group_finished_q">
+        <item quantity="one">Mark %d book as finished?</item>
+        <item quantity="other">Mark %d books as finished?</item>
+    </plurals>
+    <plurals name="group_not_started_q">
+        <item quantity="one">Mark %d book as not started?</item>
+        <item quantity="other">Mark %d books as not started?</item>
+    </plurals>
+    <plurals name="hidden_group_snack">
+        <item quantity="one">%d book hidden</item>
+        <item quantity="other">%d books hidden</item>
     </plurals>
     <plurals name="imported_updated">
         <item quantity="one">Imported: %d book updated</item>

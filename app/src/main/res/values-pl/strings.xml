@@ -116,6 +116,15 @@
     <string name="from_share_stream">Tylko odtwarzaj</string>
     <string name="from_share_title">Gdy książka gra z folderu udostępnionego</string>
     <string name="go_back">Wróć</string>
+    <string name="group_download">Pobierz wszystkie</string>
+    <string name="group_find_more">Znajdź więcej: %1$s</string>
+    <string name="group_finished">Oznacz wszystkie jako skończone</string>
+    <string name="group_hide">Ukryj wszystkie</string>
+    <string name="group_lost_places">Miejsce, w którym jesteś w każdej z nich, przepadnie.</string>
+    <string name="group_not_started">Oznacz wszystkie jako nierozpoczęte</string>
+    <string name="group_remove_downloads">Usuń pobrane</string>
+    <string name="group_table">Połóż wszystkie na nocnym stoliku</string>
+    <string name="group_untable">Zdejmij wszystkie z nocnego stolika</string>
     <string name="hidden_books">Ukryte książki</string>
     <string name="hidden_none">Brak ukrytych książek. Książkę ukryjesz z jej menu (przytrzymaj ją w bibliotece).</string>
     <string name="hidden_snack">Ukryto: %1$s</string>
@@ -151,6 +160,7 @@
     <string name="looking_for_computers">Szukam komputerów udostępniających audiobooki w tej sieci WiFi… Komputer z Windows nie pojawi się sam: dodaj go przyciskiem + i jego nazwą.</string>
     <string name="looking_for_missing">Szukanie rozdziałów: %1$s · szukam: %2$s %3$s</string>
     <string name="looking_up">Szukam serii i okładek: książka %1$d z %2$d</string>
+    <string name="mark">Oznacz</string>
     <string name="mark_finished">Oznacz jako skończoną</string>
     <string name="mark_not_started">Oznacz jako nierozpoczętą</string>
     <string name="megabytes">%1$s MB</string>
@@ -339,6 +349,30 @@
         <item quantity="few">%d dni</item>
         <item quantity="many">%d dni</item>
         <item quantity="other">%d dnia</item>
+    </plurals>
+    <plurals name="group_download_q">
+        <item quantity="one">Pobrać %d książkę?</item>
+        <item quantity="few">Pobrać %d książki?</item>
+        <item quantity="many">Pobrać %d książek?</item>
+        <item quantity="other">Pobrać %d książki?</item>
+    </plurals>
+    <plurals name="group_finished_q">
+        <item quantity="one">Oznaczyć %d książkę jako skończoną?</item>
+        <item quantity="few">Oznaczyć %d książki jako skończone?</item>
+        <item quantity="many">Oznaczyć %d książek jako skończone?</item>
+        <item quantity="other">Oznaczyć %d książki jako skończone?</item>
+    </plurals>
+    <plurals name="group_not_started_q">
+        <item quantity="one">Oznaczyć %d książkę jako nierozpoczętą?</item>
+        <item quantity="few">Oznaczyć %d książki jako nierozpoczęte?</item>
+        <item quantity="many">Oznaczyć %d książek jako nierozpoczęte?</item>
+        <item quantity="other">Oznaczyć %d książki jako nierozpoczęte?</item>
+    </plurals>
+    <plurals name="hidden_group_snack">
+        <item quantity="one">Ukryto %d książkę</item>
+        <item quantity="few">Ukryto %d książki</item>
+        <item quantity="many">Ukryto %d książek</item>
+        <item quantity="other">Ukryto %d książki</item>
     </plurals>
     <plurals name="imported_updated">
         <item quantity="one">Zaimportowano: zaktualizowano %d książkę</item>

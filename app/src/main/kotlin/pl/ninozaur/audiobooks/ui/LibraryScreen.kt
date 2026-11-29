@@ -137,6 +137,7 @@ fun LibraryScreen(
   val books by remember { app.db.books().observeLibrary() }.collectAsState(initial = null)
   val work = WorkManager.getInstance(context)
   var actionsFor by remember { mutableStateOf<BookProgress?>(null) }
+  var groupFor by remember { mutableStateOf<BookGroup?>(null) }
   val addFolder = rememberFolderPicker()
   val downloading = rememberDownloads()
   val twins = rememberShareTwins()
@@ -296,7 +297,10 @@ fun LibraryScreen(
             val authorOpen = isOpen(authorKey)
             stickyHeader(key = authorKey) {
               val name = if (sort == LibrarySort.SURNAME && shelf.author != UNKNOWN_AUTHOR) surnameFirst(shelf.author) else shelf.author
-              FoldHeader(name, shelf.count, authorOpen, level = 0, onClick = { toggle(authorKey) })
+              // Touch and hold: something for all their books.
+              FoldHeader(name, shelf.count, authorOpen, level = 0, onLongClick = {
+                groupFor = BookGroup(shelf.author, shelf.series.flatMap { it.second } + shelf.others, shelf.author)
+              }, onClick = { toggle(authorKey) })
             }
             if (authorOpen) {
               shelf.series.forEach { (series, list) ->
@@ -305,7 +309,11 @@ fun LibraryScreen(
                 // Gaps in the numbers: books of the series the library doesn't have.
                 val gaps = seriesGaps(list.mapNotNull { it.book.seriesIndex })
                 val note = if (gaps.isEmpty()) null else context.resources.getQuantityString(R.plurals.missing_count, gaps.size, gaps.size) + if (gaps.size <= 4) " (${gaps.joinToString(", ")})" else ""
-                item(key = seriesKey) { FoldHeader(series, list.size, seriesOpen, level = 1, note = note, onClick = { toggle(seriesKey) }) }
+                item(key = seriesKey) {
+                  FoldHeader(series, list.size, seriesOpen, level = 1, note = note, onLongClick = {
+                    groupFor = BookGroup(series, list, listOfNotNull(shelf.author.takeIf { it != UNKNOWN_AUTHOR }, series).joinToString(" "))
+                  }, onClick = { toggle(seriesKey) })
+                }
                 if (seriesOpen) items(list, key = { it.book.id }) { item ->
                   BookRow(
                     item,
@@ -336,6 +344,17 @@ fun LibraryScreen(
   }
 
   actionsFor?.let { item -> BookActions(item, downloading, onDismiss = { actionsFor = null }, onHide = { b -> undoHide(scope, snackbar, app, b) }) }
+  groupFor?.let { g ->
+    GroupActions(g, downloading, onDismiss = { groupFor = null }, onHidden = { hidden ->
+      scope.launch {
+        val r = snackbar.showSnackbar(
+          context.resources.getQuantityString(R.plurals.hidden_group_snack, hidden.size, hidden.size),
+          actionLabel = context.getString(R.string.undo), duration = SnackbarDuration.Long,
+        )
+        if (r == SnackbarResult.ActionPerformed) hidden.forEach { app.db.books().setHidden(it.id, false) }
+      }
+    })
+  }
 }
 
 /** Says a book was hidden, with Undo, which shows it again. */
@@ -403,7 +422,7 @@ fun BookActions(item: BookProgress, downloading: Map<Long, Float>, onDismiss: ()
 
 /** One choice in a book's menu: an icon and what it does. */
 @Composable
-private fun MenuRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, onClick: () -> Unit) {
+internal fun MenuRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, onClick: () -> Unit) {
   Row(
     Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -416,8 +435,8 @@ private fun MenuRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text:
 
 /** A tappable author (level 0) or series (level 1) header with a fold arrow and a book count. */
 @Composable
-private fun FoldHeader(title: String, count: Int, open: Boolean, level: Int, note: String? = null, onClick: () -> Unit) {
-  Surface(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+private fun FoldHeader(title: String, count: Int, open: Boolean, level: Int, note: String? = null, onLongClick: (() -> Unit)? = null, onClick: () -> Unit) {
+  Surface(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
     Row(
       Modifier.padding(start = if (level == 0) 8.dp else 24.dp, end = 16.dp, top = if (level == 0) 12.dp else 4.dp, bottom = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
