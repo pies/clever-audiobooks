@@ -1,5 +1,13 @@
 package pl.ninozaur.audiobooks.ui
 
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Upload
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
 import android.app.TimePickerDialog
 import android.os.StatFs
 import android.text.format.Formatter
@@ -117,6 +125,38 @@ fun SettingsScreen(
       LinkRow(Icons.Default.FolderZip, "Add a book from a zip", "As bought from web stores", onImportZip)
       LinkRow(Icons.Default.BarChart, "Statistics", "Listening time, streaks, finished books", onStats)
       LinkRow(Icons.Default.VisibilityOff, "Hidden books", "Books you hid, to show again", onHidden)
+      // Places, stars, statistics and settings as a file: for a new phone, or the Play Store edition.
+      val scope = androidx.compose.runtime.rememberCoroutineScope()
+      val exportTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+          val result = runCatching {
+            val json = pl.ninozaur.audiobooks.library.Backup.export(context)
+            withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) } }
+          }
+          Toast.makeText(context, if (result.isSuccess) "Saved" else "Couldn't save: ${result.exceptionOrNull()?.message}", Toast.LENGTH_LONG).show()
+        }
+      }
+      val importFrom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+          val result = runCatching {
+            val json = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } } ?: error("Can't read it")
+            pl.ninozaur.audiobooks.library.Backup.import(context, json)
+          }
+          val msg = result.fold(
+            { r -> "Imported: ${r.updated} books updated" + if (r.waiting > 0) "; ${r.waiting} more once their folders are scanned" else "" },
+            { "Couldn't import: ${it.message}" },
+          )
+          Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+        }
+      }
+      LinkRow(Icons.Default.Upload, "Export your places and settings", "Where you are in each book, stars, statistics, settings") {
+        exportTo.launch("clever-audiobooks-${java.time.LocalDate.now()}.json")
+      }
+      LinkRow(Icons.Default.Download, "Import a backup", "From another phone or the other edition of the app") {
+        importFrom.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
+      }
 
       Section("Playback")
       ChipRow("Skip back", listOf(10_000L, 15_000L, 30_000L, 60_000L), skipBack, ::seconds) { skipBack = it; s.skipBackMs = it }

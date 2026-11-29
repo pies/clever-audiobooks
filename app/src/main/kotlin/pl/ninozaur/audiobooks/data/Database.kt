@@ -294,6 +294,13 @@ interface BookDao {
   @Query("INSERT INTO listening (day, bookId, ms) VALUES (:day, :bookId, :ms) ON CONFLICT(day, bookId) DO UPDATE SET ms = ms + :ms")
   suspend fun addListening(day: Long, bookId: Long, ms: Long)
 
+  /** A day's listening from a backup: the larger of the two counts (the same listening, not more). */
+  @Query("INSERT INTO listening (day, bookId, ms) VALUES (:day, :bookId, :ms) ON CONFLICT(day, bookId) DO UPDATE SET ms = MAX(ms, :ms)")
+  suspend fun keepLongerListening(day: Long, bookId: Long, ms: Long)
+
+  @Query("SELECT * FROM books WHERE hidden = 1 AND hiddenBy IS NULL")
+  suspend fun hiddenBooks(): List<Book>
+
   @Query("SELECT * FROM listening WHERE day >= :fromDay")
   fun observeListening(fromDay: Long): Flow<List<Listening>>
 

@@ -87,6 +87,8 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
     }
     if (reread && !failed && only == null) app.settings.namingVersion = NAMING_VERSION
     mergeCopies(app.db)
+    // An imported backup's books that weren't in the library yet: placed now if they've appeared.
+    runCatching { Backup.applyPending(applicationContext) }.onFailure { Log.w("LibraryScan", "Backup entries", it) }
     LookupWorker.start(applicationContext)
     // Books already looked up without a language found can be listened to meanwhile.
     LanguageWorker.start(applicationContext)
