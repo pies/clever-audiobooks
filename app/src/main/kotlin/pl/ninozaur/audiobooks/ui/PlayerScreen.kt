@@ -153,7 +153,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
       // The cover takes all the room the controls leave, which keeps them at the bottom.
       Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true), contentAlignment = Alignment.Center) {
-          Cover(book?.coverUri, Modifier.matchParentSize().combinedClickable(onClick = { choosingCover = true }, onLongClick = { choosingCover = true }))
+          Cover(book, Modifier.matchParentSize().combinedClickable(onClick = { choosingCover = true }, onLongClick = { choosingCover = true }))
           if (book != null && book?.coverUri == null) {
             FilledTonalButton(onClick = { choosingCover = true }, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
               Icon(Icons.Default.AddPhotoAlternate, null, Modifier.padding(end = 8.dp))

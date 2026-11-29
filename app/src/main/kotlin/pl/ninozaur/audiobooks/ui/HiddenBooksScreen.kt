@@ -56,7 +56,7 @@ fun HiddenBooksScreen(onBack: () -> Unit) {
     LazyColumn(Modifier.padding(padding).fillMaxSize()) {
       items(hidden.orEmpty(), key = { it.id }) { b ->
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-          Cover(b.coverUri, Modifier.size(48.dp))
+          Cover(b, Modifier.size(48.dp))
           Spacer(Modifier.width(12.dp))
           Column(Modifier.weight(1f)) {
             Text(b.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)

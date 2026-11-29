@@ -444,7 +444,7 @@ fun BookRow(
     modifier.fillMaxWidth().padding(start = if (inSeries) 32.dp else 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Cover(b.coverUri, Modifier.size(coverSize.dp))
+    Cover(b, Modifier.size(coverSize.dp))
     Spacer(Modifier.width(16.dp))
     Column(Modifier.weight(1f)) {
       if (isNew) Text("New", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
@@ -503,7 +503,7 @@ fun BookRow(
 fun MiniPlayer(item: BookProgress, ui: PlayerUi, controller: MediaController?, onOpen: () -> Unit) {
   Surface(tonalElevation = 3.dp, modifier = Modifier.clickable(onClick = onOpen)) {
     Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-      Cover(item.book.coverUri, Modifier.size(48.dp))
+      Cover(item.book, Modifier.size(48.dp))
       Spacer(Modifier.width(12.dp))
       Column(Modifier.weight(1f)) {
         Text(item.book.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
