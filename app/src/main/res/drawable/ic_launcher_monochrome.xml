@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed-icon version: one colour, the book cut out of the bulb.
+     Made by design/icon/make_launcher.py; edit that, not this. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+  <group android:scaleX="0.87" android:scaleY="0.87" android:translateX="7.02" android:translateY="13.24">
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M44,68 C44,61 34,57 34,46 A20,20 0 1,1 74,46 C74,57 64,61 64,68 Z M45.30,34.00 H62.70 A1.80,1.80 0 0,1 64.50,35.80 V58.20 A1.80,1.80 0 0,1 62.70,60.00 H45.30 A1.80,1.80 0 0,1 43.50,58.20 V35.80 A1.80,1.80 0 0,1 45.30,34.00 Z"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M46.50,68.00 H61.50 A2.50,2.50 0 0,1 64.00,70.50 V70.50 A2.50,2.50 0 0,1 61.50,73.00 H46.50 A2.50,2.50 0 0,1 44.00,70.50 V70.50 A2.50,2.50 0 0,1 46.50,68.00 Z M47.25,73.00 H60.75 A2.25,2.25 0 0,1 63.00,75.25 V75.25 A2.25,2.25 0 0,1 60.75,77.50 H47.25 A2.25,2.25 0 0,1 45.00,75.25 V75.25 A2.25,2.25 0 0,1 47.25,73.00 Z M48,77.5 H60 L57,81.5 H51 Z"/>
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:pathData="M28.67,46 A25.33,25.33 0 0,1 79.33,46"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M29.00,35.00 H30.00 A6.00,6.00 0 0,1 36.00,41.00 V51.00 A6.00,6.00 0 0,1 30.00,57.00 H29.00 A6.00,6.00 0 0,1 23.00,51.00 V41.00 A6.00,6.00 0 0,1 29.00,35.00 Z M78.00,35.00 H79.00 A6.00,6.00 0 0,1 85.00,41.00 V51.00 A6.00,6.00 0 0,1 79.00,57.00 H78.00 A6.00,6.00 0 0,1 72.00,51.00 V41.00 A6.00,6.00 0 0,1 78.00,35.00 Z"/>
+  </group>
+</vector>

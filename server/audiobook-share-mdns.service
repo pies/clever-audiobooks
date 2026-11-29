@@ -1,0 +1,12 @@
+[Unit]
+Description=Advertise the audiobook WebDAV share over mDNS
+PartOf=audiobook-share.service
+After=audiobook-share.service
+
+[Service]
+EnvironmentFile=%h/.config/audiobook-share/env
+ExecStart=/usr/bin/avahi-publish -s "Audiobooks on %H" _webdav._tcp ${AB_PORT} path=/ app=pl.ninozaur.audiobooks
+Restart=on-failure
+
+[Install]
+WantedBy=audiobook-share.service

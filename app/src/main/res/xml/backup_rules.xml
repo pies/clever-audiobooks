@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android backup to the Google account (Android 11 and older; see data_extraction_rules.xml):
+     positions, stars, statistics, chapters and settings (the database and settings.xml), and the
+     covers you chose (others come back by themselves). Not downloads (re-downloadable, far too big) or the Whisper model (in the app). -->
+<full-backup-content>
+    <include domain="database" path="audiobooks.db" />
+    <include domain="database" path="audiobooks.db-wal" />
+    <include domain="sharedpref" path="settings.xml" />
+    <include domain="file" path="custom-covers/" />
+</full-backup-content>

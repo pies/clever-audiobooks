@@ -1,0 +1,529 @@
+package pl.ninozaur.audiobooks.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.filled.DownloadDone
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.FolderZip
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.RestartAlt
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.ui.draw.clip
+import androidx.compose.runtime.Composable
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.media3.session.MediaController
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import kotlinx.coroutines.launch
+import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.data.BookProgress
+import pl.ninozaur.audiobooks.library.DownloadWorker
+import pl.ninozaur.audiobooks.library.LibraryScanWorker
+import pl.ninozaur.audiobooks.library.authorSortKey
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CloudDone
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import pl.ninozaur.audiobooks.library.LibrarySort
+import pl.ninozaur.audiobooks.library.UNKNOWN_AUTHOR
+import pl.ninozaur.audiobooks.library.surnameFirst
+import pl.ninozaur.audiobooks.library.authorKey
+import pl.ninozaur.audiobooks.library.firstAuthor
+import pl.ninozaur.audiobooks.library.formatIndex
+import pl.ninozaur.audiobooks.library.normalizeTitle
+import pl.ninozaur.audiobooks.library.shelves
+import pl.ninozaur.audiobooks.library.seriesGaps
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import pl.ninozaur.audiobooks.library.naturalOrder
+import pl.ninozaur.audiobooks.playback.PlayerUi
+
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+fun LibraryScreen(
+  ui: PlayerUi,
+  controller: MediaController?,
+  newSince: Long,
+  onPlay: (Long) -> Unit,
+  onOpenPlayer: () -> Unit,
+  onSources: () -> Unit,
+  onBack: () -> Unit,
+) {
+  val context = LocalContext.current
+  val app = context.app
+  val scope = rememberCoroutineScope()
+  val books by remember { app.db.books().observeLibrary() }.collectAsState(initial = null)
+  val work = WorkManager.getInstance(context)
+  var actionsFor by remember { mutableStateOf<BookProgress?>(null) }
+  val addFolder = rememberFolderPicker()
+  val downloading = rememberDownloads()
+  val twins = rememberShareTwins()
+  val snackbar = remember { SnackbarHostState() }
+  var sort by remember { mutableStateOf(app.settings.librarySort) }
+  var sortMenu by remember { mutableStateOf(false) }
+  // null: not searching.
+  var query by remember { mutableStateOf<String?>(null) }
+
+  val shown = remember(books, query) {
+    val q = query?.let(::normalizeTitle).orEmpty()
+    if (q.isEmpty()) books.orEmpty()
+    else books.orEmpty().filter { normalizeTitle("${it.book.title} ${it.book.author.orEmpty()} ${it.book.series.orEmpty()}").contains(q) }
+  }
+  // Grouped by author (co-written books go with the author who has the most books), then series;
+  // books by title (so "Discworld 8" comes before "Discworld 10"). By title: one list, no groups.
+  val groups = remember(shown, sort) { if (sort == LibrarySort.TITLE) emptyList() else shelves(shown, bySurname = sort == LibrarySort.SURNAME) }
+  val byTitle = remember(shown, sort) { if (sort == LibrarySort.TITLE) shown.sortedWith(compareBy(naturalOrder) { it.book.title }) else emptyList() }
+  val searching = !query.isNullOrBlank()
+  // Folded authors ("a:<author>") and series ("s:<author>/<series>"), remembered between visits.
+  var folded by remember { mutableStateOf(app.settings.folded) }
+  fun isOpen(key: String) = searching || key !in folded
+  fun toggle(key: String) {
+    folded = if (key in folded) folded - key else folded + key
+    app.settings.folded = folded
+  }
+
+  Scaffold(
+    snackbarHost = { SnackbarHost(snackbar) },
+    topBar = {
+      TopAppBar(
+        title = {
+          if (query == null) Text("Library")
+          else {
+            val focus = remember { FocusRequester() }
+            LaunchedEffect(Unit) { focus.requestFocus() }
+            TextField(
+              query!!, { query = it },
+              placeholder = { Text("Title, author or series") },
+              singleLine = true,
+              colors = TextFieldDefaults.colors(focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent),
+              modifier = Modifier.fillMaxWidth().focusRequester(focus),
+            )
+          }
+        },
+        navigationIcon = {
+          IconButton(onClick = { if (query != null) query = null else onBack() }) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+        },
+        actions = {
+          if (query == null) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Search, "Search") }
+          else if (query!!.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Default.Close, "Clear") }
+          Box {
+            IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, "Sort by") }
+            DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
+              LibrarySort.entries.forEach { s ->
+                DropdownMenuItem(
+                  text = { Text(s.label) },
+                  leadingIcon = { if (s == sort) Icon(Icons.Default.Check, null) else Spacer(Modifier.size(24.dp)) },
+                  onClick = { sort = s; app.settings.librarySort = s; sortMenu = false },
+                )
+              }
+            }
+          }
+          if (query == null) IconButton(onClick = { LibraryScanWorker.start(context) }) { Icon(Icons.Default.Refresh, "Rescan now") }
+        },
+      )
+    },
+    bottomBar = {
+      Column {
+        val current = books?.firstOrNull { it.book.id == ui.bookId }
+        ScanStatus(atBottomEdge = current == null)
+        if (current != null) MiniPlayer(current, ui, controller, onOpenPlayer)
+      }
+    },
+  ) { padding ->
+    Column(Modifier.padding(padding).fillMaxSize()) {
+      when {
+        books == null -> {}
+        books!!.isEmpty() && app.settings.sources.isEmpty() -> EmptyLibrary(onAddFolder = addFolder, onSources = onSources)
+        searching && shown.isEmpty() -> Text(
+          "No books match “${query!!.trim()}”.",
+          modifier = Modifier.padding(16.dp),
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        else -> LazyColumn(contentPadding = PaddingValues(bottom = 8.dp)) {
+          items(byTitle, key = { it.book.id }) { item ->
+            BookRow(
+              item,
+              downloadProgress = downloading[item.book.id],
+              isNew = item.book.addedAt > newSince,
+              alsoOnShare = item.book.id in twins,
+              onStar = { scope.launch { app.db.books().setStarred(item.book.id, !item.book.starred) } },
+              modifier = Modifier.combinedClickable(onClick = { onPlay(item.book.id) }, onLongClick = { actionsFor = item }),
+            )
+          }
+          groups.forEach { shelf ->
+            val authorKey = "a:${authorKey(shelf.author)}"
+            val authorOpen = isOpen(authorKey)
+            stickyHeader(key = authorKey) {
+              val name = if (sort == LibrarySort.SURNAME && shelf.author != UNKNOWN_AUTHOR) surnameFirst(shelf.author) else shelf.author
+              FoldHeader(name, shelf.count, authorOpen, level = 0, onClick = { toggle(authorKey) })
+            }
+            if (authorOpen) {
+              shelf.series.forEach { (series, list) ->
+                val seriesKey = "s:${authorKey(shelf.author)}/${normalizeTitle(series)}"
+                val seriesOpen = isOpen(seriesKey)
+                // Gaps in the numbers: books of the series the library doesn't have.
+                val gaps = seriesGaps(list.mapNotNull { it.book.seriesIndex })
+                val note = if (gaps.isEmpty()) null else "${gaps.size} missing" + if (gaps.size <= 4) " (${gaps.joinToString(", ")})" else ""
+                item(key = seriesKey) { FoldHeader(series, list.size, seriesOpen, level = 1, note = note, onClick = { toggle(seriesKey) }) }
+                if (seriesOpen) items(list, key = { it.book.id }) { item ->
+                  BookRow(
+                    item,
+                    downloadProgress = downloading[item.book.id],
+                    isNew = item.book.addedAt > newSince,
+                    inSeries = true,
+                    alsoOnShare = item.book.id in twins,
+                    onStar = { scope.launch { app.db.books().setStarred(item.book.id, !item.book.starred) } },
+                    modifier = Modifier.combinedClickable(onClick = { onPlay(item.book.id) }, onLongClick = { actionsFor = item }),
+                  )
+                }
+              }
+              items(shelf.others, key = { it.book.id }) { item ->
+                BookRow(
+                  item,
+                  downloadProgress = downloading[item.book.id],
+                  isNew = item.book.addedAt > newSince,
+                  alsoOnShare = item.book.id in twins,
+                  onStar = { scope.launch { app.db.books().setStarred(item.book.id, !item.book.starred) } },
+                  modifier = Modifier.combinedClickable(onClick = { onPlay(item.book.id) }, onLongClick = { actionsFor = item }),
+                )
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  actionsFor?.let { item -> BookActions(item, downloading, onDismiss = { actionsFor = null }, onHide = { b -> undoHide(scope, snackbar, app, b) }) }
+}
+
+/** Says a book was hidden, with Undo, which shows it again. */
+fun undoHide(scope: kotlinx.coroutines.CoroutineScope, snackbar: SnackbarHostState, app: pl.ninozaur.audiobooks.App, book: pl.ninozaur.audiobooks.data.Book) {
+  scope.launch {
+    val r = snackbar.showSnackbar("Hidden: ${book.title}", actionLabel = "Undo", duration = SnackbarDuration.Long)
+    if (r == SnackbarResult.ActionPerformed) app.db.books().setHidden(book.id, false)
+  }
+}
+
+/** What can be done with a book: choose a cover; download or remove the download of one on a share. */
+@Composable
+fun BookActions(item: BookProgress, downloading: Map<Long, Float>, onDismiss: () -> Unit, onHide: (pl.ninozaur.audiobooks.data.Book) -> Unit = {}) {
+  val context = LocalContext.current
+  val app = context.app
+  val scope = rememberCoroutineScope()
+  val b = item.book
+  val isDownloading = b.id in downloading
+  var choosingCover by remember { mutableStateOf(false) }
+  var shopping by remember { mutableStateOf(false) }
+  if (choosingCover) {
+    CoverChooser(b, onDismiss = onDismiss)
+    return
+  }
+  if (shopping) {
+    StoreSearchDialog(listOfNotNull(firstAuthor(b.author), b.series ?: b.title).joinToString(" "), onDismiss = onDismiss)
+    return
+  }
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(b.title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+    text = {
+      Column {
+        Text(
+          when {
+            !b.isRemote -> "On this phone."
+            isDownloading -> "Downloading to this phone."
+            b.isDownloaded -> "Downloaded to this phone; plays without the computer."
+            else -> "Plays from the computer over WiFi."
+          },
+          style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          modifier = Modifier.padding(bottom = 8.dp),
+        )
+        MenuRow(Icons.Default.Image, "Choose cover") { choosingCover = true }
+        // For a book in a series, this looks for the series, so the next book is easy to find.
+        MenuRow(Icons.Default.ShoppingBag, if (b.series != null) "Find more of ${b.series}" else "Find in stores") { shopping = true }
+        if (!b.finished) MenuRow(Icons.Default.DoneAll, "Mark as finished") { app.scope.launch { markFinished(app, b) }; onDismiss() }
+        if (b.finished || b.lastPlayedAt > 0) MenuRow(Icons.Default.RestartAlt, "Mark as not started") { app.scope.launch { markNotStarted(app, b) }; onDismiss() }
+        if (b.isRemote) {
+          when {
+            isDownloading -> MenuRow(Icons.Default.Close, "Stop download") { DownloadWorker.cancel(context, b.id); onDismiss() }
+            b.isDownloaded -> MenuRow(Icons.Default.DeleteOutline, "Remove download") { app.scope.launch { app.importer.removeDownload(b) }; onDismiss() }
+            else -> MenuRow(Icons.Default.Download, "Download") { DownloadWorker.enqueue(context, b.id); onDismiss() }
+          }
+        }
+        // Hidden books leave the library, the bedside table, the car and search; Settings lists them.
+        MenuRow(Icons.Default.VisibilityOff, "Hide") { app.scope.launch { app.db.books().setHidden(b.id, true) }; onHide(b); onDismiss() }
+      }
+    },
+    confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } },
+  )
+}
+
+/** One choice in a book's menu: an icon and what it does. */
+@Composable
+private fun MenuRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, onClick: () -> Unit) {
+  Row(
+    Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.width(16.dp))
+    Text(text, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+  }
+}
+
+/** A tappable author (level 0) or series (level 1) header with a fold arrow and a book count. */
+@Composable
+private fun FoldHeader(title: String, count: Int, open: Boolean, level: Int, note: String? = null, onClick: () -> Unit) {
+  Surface(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    Row(
+      Modifier.padding(start = if (level == 0) 8.dp else 24.dp, end = 16.dp, top = if (level == 0) 12.dp else 4.dp, bottom = 4.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Icon(
+        if (open) Icons.Default.ExpandMore else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+        if (open) "Fold" else "Unfold",
+        tint = MaterialTheme.colorScheme.primary,
+      )
+      Spacer(Modifier.width(4.dp))
+      Text(
+        title,
+        style = if (level == 0) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.weight(1f),
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+      )
+      Text(listOfNotNull("$count", note).joinToString(" · "), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+  }
+}
+
+/** Book id -> download progress (0..1), for downloads queued or running. */
+@Composable
+fun rememberDownloads(): Map<Long, Float> {
+  val context = LocalContext.current
+  val downloads by remember { WorkManager.getInstance(context).getWorkInfosByTagFlow(DownloadWorker.TAG) }.collectAsState(initial = emptyList())
+  return downloads.filter { !it.state.isFinished }.mapNotNull { w ->
+    val id = w.tags.firstOrNull { it.startsWith("book:") }?.removePrefix("book:")?.toLongOrNull() ?: return@mapNotNull null
+    val total = w.progress.getLong(DownloadWorker.KEY_TOTAL, 0)
+    id to if (total > 0) w.progress.getLong(DownloadWorker.KEY_DONE, 0).toFloat() / total else 0f
+  }.toMap()
+}
+
+/** A progress line while the library is being rescanned. */
+private val SCAN_COUNT = Regex("(\\d+) of (\\d+)")
+
+@Composable
+fun ScanStatus(atBottomEdge: Boolean = true) {
+  val context = LocalContext.current
+  val wm = WorkManager.getInstance(context)
+  val scans by remember { wm.getWorkInfosByTagFlow(LibraryScanWorker.TAG) }.collectAsState(initial = emptyList())
+  val lookups by remember { wm.getWorkInfosForUniqueWorkFlow("lookup") }.collectAsState(initial = emptyList())
+  val listening by remember { wm.getWorkInfosForUniqueWorkFlow(pl.ninozaur.audiobooks.library.LanguageWorker.NAME) }.collectAsState(initial = emptyList())
+  val listen = listening.firstOrNull { it.state == WorkInfo.State.RUNNING }?.progress?.getString(pl.ninozaur.audiobooks.library.LanguageWorker.KEY_STATUS)
+  val chapterWork by remember { wm.getWorkInfosForUniqueWorkFlow(pl.ninozaur.audiobooks.library.ChapterWorker.NAME) }.collectAsState(initial = emptyList())
+  val whisperWork by remember { wm.getWorkInfosForUniqueWorkFlow(pl.ninozaur.audiobooks.library.WhisperChapterWorker.NAME) }.collectAsState(initial = emptyList())
+  val chapterStatus = (chapterWork + whisperWork).firstOrNull { it.state == WorkInfo.State.RUNNING }?.progress?.getString(pl.ninozaur.audiobooks.library.ChapterWorker.KEY_STATUS)
+  val toLookUp by remember { context.app.db.books().observeToLookUp() }.collectAsState(initial = 0)
+  val scan = scans.firstOrNull { it.state == WorkInfo.State.RUNNING }
+  val lookingUp = toLookUp > 0 && lookups.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }
+  val total by remember { context.app.db.books().observeVisibleCount() }.collectAsState(initial = 0)
+  val status = scan?.progress?.getString(LibraryScanWorker.KEY_STATUS)
+  val text = when {
+    scan != null -> status ?: "Looking for books…"
+    // The book being looked up now, of all books: "book 12 of 150", as a scan says it.
+    chapterStatus != null && !lookingUp -> chapterStatus
+    listen != null && !lookingUp -> listen
+    lookingUp -> "Looking up series and covers: book ${(total - toLookUp + 1).coerceIn(1, total.coerceAtLeast(1))} of $total"
+    else -> return
+  }
+  // How far along: a scan says "… 12 of 150"; the lookup is books done of all books.
+  val done = when {
+    scan != null -> SCAN_COUNT.find(status.orEmpty())?.let { m -> m.groupValues[1].toFloat() / m.groupValues[2].toFloat().coerceAtLeast(1f) } ?: 0f
+    listen != null && !lookingUp -> SCAN_COUNT.find(listen)?.let { m -> (m.groupValues[1].toFloat() - 1) / m.groupValues[2].toFloat().coerceAtLeast(1f) } ?: 0f
+    else -> if (total > 0) (total - toLookUp).toFloat() / total else 0f
+  }
+  val fill by animateFloatAsState(done.coerceIn(0f, 1f), label = "status")
+  val color = MaterialTheme.colorScheme.secondaryContainer
+  // Under the list, above the player: what the library is doing in the background. Its background
+  // fills from the left as the work gets done; quieter than a running progress line.
+  Surface(tonalElevation = 2.dp) {
+    Box(
+      Modifier.fillMaxWidth()
+        .drawBehind { drawRect(color, size = size.copy(width = size.width * fill)) }
+        .then(if (atBottomEdge) Modifier.navigationBarsPadding() else Modifier),
+    ) {
+      Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+    }
+  }
+}
+
+@Composable
+fun BookRow(
+  item: BookProgress,
+  downloadProgress: Float?,
+  onStar: () -> Unit,
+  modifier: Modifier = Modifier,
+  isNew: Boolean = false,
+  coverSize: Int = 64,
+  /** Shown under its series header: the number goes before the title instead of a series line. */
+  inSeries: Boolean = false,
+  /** A phone copy of a book that is on the computer too. */
+  alsoOnShare: Boolean = false,
+) {
+  val b = item.book
+  Row(
+    modifier.fillMaxWidth().padding(start = if (inSeries) 32.dp else 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Cover(b.coverUri, Modifier.size(coverSize.dp))
+    Spacer(Modifier.width(16.dp))
+    Column(Modifier.weight(1f)) {
+      if (isNew) Text("New", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold)
+      val number = b.seriesIndex?.let { "${formatIndex(it)}. " }.takeIf { inSeries }.orEmpty()
+      Text(number + b.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      if (!inSeries && b.series != null) {
+        Text(
+          b.series + (b.seriesIndex?.let { " #${formatIndex(it)}" } ?: ""),
+          style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+      }
+      b.author?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+      Spacer(Modifier.height(6.dp))
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        LinearProgressIndicator(progress = { if (b.finished) 1f else item.fraction }, modifier = Modifier.weight(1f).height(4.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(
+          if (b.finished) "Finished" else if (item.playedMs > 0) "${formatLength(b.durationMs - item.playedMs)} left" else formatLength(b.durationMs),
+          style = MaterialTheme.typography.labelSmall,
+        )
+      }
+    }
+    Spacer(Modifier.width(8.dp))
+    // Where it plays from: a cloud for the computer (touch it to download), a ticked cloud for a
+    // copy on this phone of a book on the computer (touch it to delete that copy), a ring while
+    // downloading (touch it to stop).
+    var asking by remember { mutableStateOf(false) }
+    when {
+      downloadProgress != null -> IconButton(onClick = { asking = true }) {
+        CircularProgressIndicator(progress = { downloadProgress }, modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+      }
+      (b.isRemote && b.isDownloaded) || alsoOnShare -> IconButton(onClick = { asking = true }) {
+        Icon(Icons.Default.CloudDone, "On this phone and the computer: delete the phone copy", tint = MaterialTheme.colorScheme.primary)
+      }
+      b.isRemote -> IconButton(onClick = { asking = true }) {
+        Icon(Icons.Default.Cloud, "On the computer: download", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      else -> Box(Modifier.size(24.dp))
+    }
+    if (asking) {
+      if (downloadProgress != null) StopDownloadDialog(b, downloadProgress, onDismiss = { asking = false })
+      else if (b.isRemote && !b.isDownloaded) DownloadDialog(b, onDismiss = { asking = false })
+      else DeleteLocalCopyDialog(b, onDismiss = { asking = false })
+    }
+    IconButton(onClick = onStar) {
+      Icon(
+        if (b.starred) Icons.Default.Star else Icons.Default.StarBorder,
+        if (b.starred) "Take off the bedside table" else "Put on the bedside table",
+        tint = if (b.starred) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+  }
+}
+
+@Composable
+fun MiniPlayer(item: BookProgress, ui: PlayerUi, controller: MediaController?, onOpen: () -> Unit) {
+  Surface(tonalElevation = 3.dp, modifier = Modifier.clickable(onClick = onOpen)) {
+    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+      Cover(item.book.coverUri, Modifier.size(48.dp))
+      Spacer(Modifier.width(12.dp))
+      Column(Modifier.weight(1f)) {
+        Text(item.book.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(ui.trackTitle, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      }
+      IconButton(onClick = { if (ui.isPlaying) controller?.pause() else controller?.play() }) {
+        Icon(if (ui.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (ui.isPlaying) "Pause" else "Play")
+      }
+    }
+  }
+}
+
+@Composable
+private fun EmptyLibrary(onAddFolder: () -> Unit, onSources: () -> Unit) {
+  Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      Text("No books yet", style = MaterialTheme.typography.titleLarge)
+      Text("Add a folder on this phone, or a folder shared from a computer on your WiFi.", style = MaterialTheme.typography.bodyMedium)
+      TextButton(onClick = onAddFolder) { Text("Add a phone folder") }
+      TextButton(onClick = onSources) { Text("Add a shared folder") }
+    }
+  }
+}

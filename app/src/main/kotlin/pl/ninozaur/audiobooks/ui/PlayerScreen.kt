@@ -1,0 +1,358 @@
+package pl.ninozaur.audiobooks.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.Bedtime
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.FastForward
+import androidx.compose.material.icons.filled.FastRewind
+import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.Forward30
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.Replay30
+import androidx.compose.material.icons.filled.SkipNext
+import androidx.compose.material.icons.filled.SkipPrevious
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.media3.session.MediaController
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.library.firstAuthor
+import pl.ninozaur.audiobooks.playback.PlayerUi
+import pl.ninozaur.audiobooks.playback.setSleep
+import pl.ninozaur.audiobooks.playback.sleepOff
+
+private val SPEEDS = listOf(0.8f, 0.9f, 1f, 1.1f, 1.2f, 1.3f, 1.5f, 1.75f, 2f)
+
+/** A chapter as the player shows it: from the files' chapter lists, or a whole file. */
+private data class Part(val track: Int, val startMs: Long, val title: String)
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit) {
+  val context = LocalContext.current
+  val app = context.app
+  val db = app.db.books()
+  val book by remember(ui.bookId) { ui.bookId?.let { db.observeBook(it) } ?: flowOf(null) }.collectAsState(initial = null)
+  val tracks by remember(ui.bookId) { ui.bookId?.let { db.observeTracks(it) } ?: flowOf(emptyList()) }.collectAsState(initial = emptyList())
+  val chapters by remember(ui.bookId) { ui.bookId?.let { db.observeChapters(it) } ?: flowOf(emptyList()) }.collectAsState(initial = emptyList())
+  var dragging by remember { mutableStateOf<Float?>(null) }
+  var speedMenu by remember { mutableStateOf(false) }
+  var soundMenu by remember { mutableStateOf(false) }
+  var moreMenu by remember { mutableStateOf(false) }
+  var sleepDialog by remember { mutableStateOf(false) }
+  var chapterList by remember { mutableStateOf(false) }
+  var shopping by remember { mutableStateOf(false) }
+  var choosingCover by remember { mutableStateOf(false) }
+  val settings = app.settings
+
+  // Chapters: the files' lists, else each file is one.
+  val parts = if (chapters.size > 1) chapters.map { Part(it.trackIdx, it.startMs, it.title) }
+  else tracks.map { Part(it.idx, 0, it.title) }
+  val current = parts.indexOfLast { it.track < ui.trackIndex || (it.track == ui.trackIndex && it.startMs <= ui.positionMs + 500) }.coerceAtLeast(0)
+
+  Scaffold(
+    topBar = {
+      TopAppBar(
+        title = {},
+        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+        actions = {
+          Box {
+            IconButton(onClick = { moreMenu = true }) { Icon(Icons.Default.MoreVert, "More") }
+            DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
+              if (parts.size > 1) DropdownMenuItem(text = { Text("Chapters") }, onClick = { chapterList = true; moreMenu = false })
+              book?.let { b ->
+                if (!b.finished) DropdownMenuItem(text = { Text("Mark as finished") }, onClick = {
+                  moreMenu = false
+                  controller?.pause()
+                  app.scope.launch { markFinished(app, b) }
+                })
+                DropdownMenuItem(text = { Text("Mark as not started") }, onClick = {
+                  moreMenu = false
+                  controller?.pause()
+                  controller?.seekTo(0, 0)
+                  app.scope.launch { markNotStarted(app, b) }
+                })
+                DropdownMenuItem(text = { Text(if (b.series != null) "Find more of ${b.series}" else "Find in stores") }, onClick = { shopping = true; moreMenu = false })
+              }
+            }
+          }
+        },
+      )
+    },
+  ) { padding ->
+    Column(
+      Modifier.padding(padding).fillMaxSize().padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      // Touch the cover to choose another; a book without one shows a button.
+      // The cover takes all the room the controls leave, which keeps them at the bottom.
+      Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Box(Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true), contentAlignment = Alignment.Center) {
+          Cover(book?.coverUri, Modifier.matchParentSize().combinedClickable(onClick = { choosingCover = true }, onLongClick = { choosingCover = true }))
+          if (book != null && book?.coverUri == null) {
+            FilledTonalButton(onClick = { choosingCover = true }, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
+              Icon(Icons.Default.AddPhotoAlternate, null, Modifier.padding(end = 8.dp))
+              Text("Choose cover")
+            }
+          }
+        }
+      }
+      Text(book?.title ?: "", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      book?.author?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+      // Fell asleep with the sleep timer: offer to go back to the last thing the listener did.
+      book?.let { b ->
+        val track = b.asleepTrack
+        val at = b.asleepMs
+        if (track != null && at != null) {
+          Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+            Row(Modifier.padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+              Text(
+                "Fell asleep? You were last awake at ${formatTime(at)}" + if (tracks.size > 1) " in part ${track + 1}." else ".",
+                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
+              )
+              TextButton(onClick = {
+                controller?.seekTo(track, at)
+                app.scope.launch { db.setAsleep(b.id, null, null) }
+              }) { Text("Go back") }
+              TextButton(onClick = { app.scope.launch { db.setAsleep(b.id, null, null) } }) { Text("No") }
+            }
+          }
+        }
+      }
+
+      // Where things are in the whole book (ms from its start): each file's start, and the chapters'.
+      val lengths = tracks.mapIndexed { i, t -> if (i == ui.trackIndex && ui.durationMs > 0) ui.durationMs else t.durationMs.coerceAtLeast(0) }
+      val offsets = lengths.runningFold(0L) { a, b -> a + b }
+      val total = offsets.lastOrNull() ?: 0L
+      fun abs(track: Int, ms: Long) = (offsets.getOrNull(track) ?: 0L) + ms
+      fun seekAbs(to: Long) {
+        val i = (lengths.indices.lastOrNull { offsets[it] <= to } ?: 0).coerceAtMost((tracks.size - 1).coerceAtLeast(0))
+        controller?.seekTo(i, (to - offsets.getOrElse(i) { 0L }).coerceAtLeast(0))
+      }
+      val starts = parts.map { abs(it.track, it.startMs) }
+      val byChapter = parts.size > 1 && total > 0
+
+      // After letting go, the bar stays where it was let go until the player reports getting there
+      // (it reports once a second), instead of jumping back first.
+      var seekingTo by remember { mutableStateOf<Long?>(null) }
+      LaunchedEffect(seekingTo) {
+        if (seekingTo != null) { delay(3_000); seekingTo = null }
+      }
+      val now = abs(ui.trackIndex, ui.positionMs)
+      LaunchedEffect(now) {
+        seekingTo?.let { if (kotlin.math.abs(now - it) < 2_000) seekingTo = null }
+      }
+      val shown = seekingTo ?: now
+
+      if (byChapter) {
+        // The whole book, with a mark at each chapter; touch it for the chapter list.
+        Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { chapterList = true }.padding(vertical = 4.dp)) {
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(formatTime(shown), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Whole book", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("-" + formatTime((total - shown).coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          }
+          Spacer(Modifier.height(6.dp))
+          val done = MaterialTheme.colorScheme.primary
+          val rest = MaterialTheme.colorScheme.surfaceVariant
+          val mark = MaterialTheme.colorScheme.surface
+          Canvas(Modifier.fillMaxWidth().height(8.dp)) {
+            val r = CornerRadius(size.height / 2)
+            drawRoundRect(rest, cornerRadius = r)
+            drawRoundRect(done, size = Size(size.width * (shown.toFloat() / total).coerceIn(0f, 1f), size.height), cornerRadius = r)
+            starts.drop(1).forEach { st ->
+              val x = size.width * st / total
+              drawLine(mark, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
+            }
+          }
+        }
+      }
+
+      Column(Modifier.fillMaxWidth()) {
+        // The chapter (or, without chapters, the file) playing now.
+        val from = if (byChapter) starts[current] else abs(ui.trackIndex, 0)
+        val to = if (byChapter) starts.getOrNull(current + 1) ?: total else abs(ui.trackIndex, ui.durationMs.coerceAtLeast(0))
+        val span = (to - from).coerceAtLeast(1)
+        if (parts.size > 1) {
+          Text(
+            "${current + 1} / ${parts.size} · ${parts[current].title}",
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.CenterHorizontally).clickable { chapterList = true },
+          )
+        }
+        Slider(
+          value = dragging ?: ((shown - from).toFloat() / span).coerceIn(0f, 1f),
+          onValueChange = { dragging = it },
+          onValueChangeFinished = {
+            dragging?.let {
+              val target = from + (it * span).toLong()
+              seekingTo = target
+              seekAbs(target)
+            }
+            dragging = null
+          },
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+          val pos = dragging?.let { from + (it * span).toLong() } ?: shown
+          Text(formatTime((pos - from).coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium)
+          Text("-" + formatTime((to - pos).coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium)
+        }
+      }
+
+      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        IconButton(onClick = { controller?.seekToPrevious() }, enabled = parts.size > 1) { Icon(Icons.Default.SkipPrevious, "Previous chapter") }
+        IconButton(onClick = { controller?.seekBack() }, modifier = Modifier.size(56.dp)) {
+          Icon(backIcon(settings.skipBackMs), "Back ${settings.skipBackMs / 1000} seconds", Modifier.size(36.dp))
+        }
+        FilledIconButton(onClick = { if (ui.isPlaying) controller?.pause() else controller?.play() }, modifier = Modifier.size(72.dp)) {
+          Icon(if (ui.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, if (ui.isPlaying) "Pause" else "Play", Modifier.size(40.dp))
+        }
+        IconButton(onClick = { controller?.seekForward() }, modifier = Modifier.size(56.dp)) {
+          Icon(forwardIcon(settings.skipForwardMs), "Forward ${settings.skipForwardMs / 1000} seconds", Modifier.size(36.dp))
+        }
+        IconButton(onClick = { controller?.seekToNext() }, enabled = parts.size > 1 && current < parts.lastIndex) { Icon(Icons.Default.SkipNext, "Next chapter") }
+      }
+
+      Row {
+        TextButton(onClick = { sleepDialog = true }) {
+          Icon(Icons.Default.Bedtime, null, Modifier.padding(end = 6.dp))
+          Text(ui.sleepLeftMs?.let { formatTime(it) } ?: "Sleep")
+        }
+        Box {
+          TextButton(onClick = { speedMenu = true }) {
+            Icon(Icons.Default.Speed, "Speed", Modifier.padding(end = 6.dp))
+            Text("%.2gx".format(ui.speed))
+          }
+          DropdownMenu(expanded = speedMenu, onDismissRequest = { speedMenu = false }) {
+            SPEEDS.forEach { s ->
+              DropdownMenuItem(text = { Text("%.2gx".format(s)) }, onClick = {
+                controller?.setPlaybackSpeed(s)
+                speedMenu = false
+              })
+            }
+          }
+        }
+        // The book's sound: clear speech, louder, even volume, skip silence.
+        TextButton(onClick = { soundMenu = true }) {
+          Icon(Icons.Default.GraphicEq, "Sound", Modifier.padding(end = 6.dp))
+          Text(soundSummary(ui.sound), maxLines = 1)
+        }
+      }
+    }
+  }
+  if (soundMenu) SoundDialog(controller, ui.sound, ui.soundOwn, onDismiss = { soundMenu = false })
+  if (choosingCover) book?.let { b -> CoverChooser(b, onDismiss = { choosingCover = false }) }
+  if (shopping) book?.let { b ->
+    StoreSearchDialog(listOfNotNull(firstAuthor(b.author), b.series ?: b.title).joinToString(" "), onDismiss = { shopping = false })
+  }
+  if (sleepDialog) {
+    SleepDialog(
+      leftMs = ui.sleepLeftMs,
+      onSet = { controller?.setSleep(it) },
+      onOff = { controller?.sleepOff() },
+      onDismiss = { sleepDialog = false },
+    )
+  }
+  if (chapterList) {
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
+    AlertDialog(
+      onDismissRequest = { chapterList = false },
+      title = { Text("Chapters") },
+      text = {
+        LazyColumn(state = listState, modifier = Modifier.heightIn(max = 480.dp)) {
+          itemsIndexed(parts) { i, p ->
+            Row(
+              Modifier.fillMaxWidth().clickable { controller?.seekTo(p.track, p.startMs); chapterList = false }.padding(vertical = 10.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                p.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                fontWeight = if (i == current) FontWeight.Bold else null,
+                color = if (i == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+              )
+              if (chapters.size > 1) Text(formatTime(p.startMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+          }
+        }
+      },
+      confirmButton = { TextButton(onClick = { chapterList = false }) { Text("Close") } },
+    )
+  }
+}
+
+private fun backIcon(ms: Long): ImageVector = when (ms) {
+  10_000L -> Icons.Default.Replay10
+  30_000L -> Icons.Default.Replay30
+  else -> Icons.Default.FastRewind
+}
+
+private fun forwardIcon(ms: Long): ImageVector = when (ms) {
+  10_000L -> Icons.Default.Forward10
+  30_000L -> Icons.Default.Forward30
+  else -> Icons.Default.FastForward
+}

@@ -1,0 +1,44 @@
+# Clever Audiobook Player
+
+An Android audiobook player for books on your phone and on your computer.
+
+## Features
+
+- **Library:** books in phone folders, on a computer's WebDAV share (see `server/`), or in zip
+  files from web stores. Authors, series and covers come from the tags and from Wikidata, Open
+  Library, Audible and lubimyczytac.pl. Polish and English editions are kept apart.
+- **Language:** from the tags or the lookups. If those can't tell, a small on-device Whisper model
+  listens to a few seconds of the book.
+- **Chapters:** read from MP4, MP3 (ID3 CHAP, cue sheets) and Nero chapter lists. In long books
+  without them, Whisper listens for spoken "Chapter 12" while the phone charges.
+- **Player:** a bar for the whole book with chapter marks, a slider for the current chapter,
+  skip lengths you choose, smart rewind after a pause, and per-book speed.
+- **Sound:** clear speech, louder, even volume and skip silence, each in steps, for all books or
+  for one book.
+- **Sleep timer:** fades out, steps back, starts over when you shake the phone, and can start by
+  itself at night. "Fell asleep?" takes you back to where you last touched the phone.
+- **Bedside table:** starred books, downloaded from the computer on WiFi while charging.
+- **Series:** shows the next book in each series and tells you about gaps.
+- **Android Auto:** browse, search and voice search; skip, speed and sound buttons.
+- **Statistics:** listening time, streaks and finished books.
+- **Backup:** positions, settings and chosen covers go to the Google account's Android backup.
+
+## Build
+
+You need JDK 21, the Android SDK with NDK 30 and CMake, and the whisper.cpp submodule:
+
+```sh
+git clone --recurse-submodules https://github.com/pies/clever-audiobook-player
+cd clever-audiobook-player
+./gradlew assembleDebug
+```
+
+The build downloads the Whisper model (`ggml-tiny-q5_1.bin`, 32 MB) and checks its SHA-256. The
+native library is built for arm64-v8a phones only.
+
+To use Android Auto with a build that doesn't come from the Play Store, turn on **Unknown sources**
+in Android Auto's developer settings.
+
+## Licence
+
+MIT, see `LICENSE`. whisper.cpp is MIT-licensed; the Whisper model is MIT-licensed by OpenAI.

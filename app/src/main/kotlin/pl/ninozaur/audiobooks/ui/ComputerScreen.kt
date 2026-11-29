@@ -1,0 +1,222 @@
+package pl.ninozaur.audiobooks.ui
+
+import android.Manifest
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.flow.emptyFlow
+import okhttp3.HttpUrl
+import pl.ninozaur.audiobooks.Source
+import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.library.LibraryScanWorker
+import pl.ninozaur.audiobooks.library.isAudio
+import pl.ninozaur.audiobooks.library.naturalOrder
+import pl.ninozaur.audiobooks.remote.AuthException
+import pl.ninozaur.audiobooks.remote.FoundServer
+import pl.ninozaur.audiobooks.remote.RemoteEntry
+import pl.ninozaur.audiobooks.remote.Server
+import pl.ninozaur.audiobooks.remote.WebDav
+import pl.ninozaur.audiobooks.remote.discoverServers
+
+/** Finds WebDAV shares on the WiFi and lets the user add one of their folders to the library. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
+  val context = LocalContext.current
+  val settings = context.app.settings
+
+  // Android 17 asks before an app may talk to devices on the local network.
+  var mayUseLan by remember { mutableStateOf(Build.VERSION.SDK_INT < 37) }
+  val askLan = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { mayUseLan = true }
+  LaunchedEffect(Unit) { if (!mayUseLan) askLan.launch(Manifest.permission.ACCESS_LOCAL_NETWORK) }
+
+  val found by remember(mayUseLan) { if (mayUseLan) discoverServers(context) else emptyFlow() }.collectAsState(initial = emptyList())
+  var saved by remember { mutableStateOf(settings.servers) }
+  var server by remember { mutableStateOf<Server?>(null) }
+  var askLogin by remember { mutableStateOf<FoundServer?>(null) }
+  val path = remember { mutableStateListOf<RemoteEntry>() }
+  var entries by remember { mutableStateOf<List<RemoteEntry>?>(null) }
+  var error by remember { mutableStateOf<String?>(null) }
+  var reload by remember { mutableIntStateOf(0) }
+
+  LaunchedEffect(server, path.lastOrNull(), reload) {
+    val s = server ?: return@LaunchedEffect
+    val dav = WebDav(s)
+    entries = null
+    error = null
+    try {
+      entries = dav.list(path.lastOrNull()?.url ?: dav.url("/"))
+        .filter { it.isDir || isAudio(it.name) }
+        .sortedWith(compareBy<RemoteEntry> { !it.isDir }.thenBy(naturalOrder) { it.name })
+    } catch (e: AuthException) {
+      askLogin = FoundServer(s.name, s.baseUrl)
+      server = null
+    } catch (e: Exception) {
+      error = e.message ?: e.toString()
+    }
+  }
+
+  fun back() {
+    when {
+      path.isNotEmpty() -> path.removeAt(path.lastIndex)
+      server != null -> server = null
+      else -> onBack()
+    }
+  }
+  BackHandler(onBack = ::back)
+
+  fun addCurrent() {
+    val s = server ?: return
+    val url: HttpUrl = path.lastOrNull()?.url ?: WebDav(s).url("/")
+    val source = Source(url.toString(), path.lastOrNull()?.name ?: s.name)
+    settings.addSource(source)
+    LibraryScanWorker.start(context, source.uri)
+    Toast.makeText(context, "Added ${source.name}; its books will appear in a moment", Toast.LENGTH_LONG).show()
+    onAdded()
+  }
+
+  Scaffold(
+    topBar = {
+      TopAppBar(
+        title = { Text(path.lastOrNull()?.name ?: server?.name ?: "Shared folders") },
+        navigationIcon = { IconButton(onClick = ::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+        actions = {
+          if (server == null) IconButton(onClick = { askLogin = FoundServer("", "http://") }) { Icon(Icons.Default.Add, "Add a share by address") }
+        },
+      )
+    },
+    floatingActionButton = {
+      if (server != null && error == null) {
+        ExtendedFloatingActionButton(
+          onClick = ::addCurrent,
+          icon = { Icon(Icons.Default.Add, null) },
+          text = { Text("Add this folder") },
+        )
+      }
+    },
+  ) { padding ->
+    Column(Modifier.padding(padding).fillMaxSize()) {
+      val s = server
+      if (s == null) {
+        val all = (saved.map { FoundServer(it.name, it.baseUrl) } + found).distinctBy { it.baseUrl }
+        if (found.isEmpty()) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (all.isEmpty()) {
+          Text("Looking for computers sharing audiobooks on this WiFi…", modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium)
+        }
+        LazyColumn {
+          items(all, key = { it.baseUrl }) { f ->
+            ListItem(
+              headlineContent = { Text(f.name) },
+              supportingContent = { Text(f.baseUrl) },
+              leadingContent = { Icon(Icons.Default.Computer, null) },
+              modifier = Modifier.clickable {
+                // Try without a login first; the share asks for one if it needs it.
+                val known = saved.firstOrNull { it.baseUrl == f.baseUrl } ?: Server(f.name, f.baseUrl, "", "").also {
+                  settings.saveServer(it)
+                  saved = settings.servers
+                }
+                path.clear()
+                server = known
+              },
+            )
+          }
+        }
+      } else {
+        if (entries == null && error == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+        error?.let {
+          Text("Can't reach ${s.name}: $it", color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(16.dp))
+          TextButton(onClick = { reload++ }, modifier = Modifier.padding(horizontal = 8.dp)) { Text("Try again") }
+        }
+        LazyColumn {
+          items(entries ?: emptyList(), key = { it.url.toString() }) { e ->
+            ListItem(
+              headlineContent = { Text(e.name) },
+              supportingContent = if (!e.isDir) ({ Text("%.0f MB".format(e.size / 1e6)) }) else null,
+              leadingContent = { Icon(if (e.isDir) Icons.Default.Folder else Icons.Default.Audiotrack, null) },
+              modifier = if (e.isDir) Modifier.clickable { path.add(e) } else Modifier,
+            )
+          }
+        }
+      }
+    }
+  }
+
+  askLogin?.let { f ->
+    LoginDialog(
+      initial = f,
+      onDismiss = { askLogin = null },
+      onLogin = { newServer ->
+        settings.saveServer(newServer)
+        saved = settings.servers
+        askLogin = null
+        path.clear()
+        server = newServer
+      },
+    )
+  }
+}
+
+@Composable
+private fun LoginDialog(initial: FoundServer, onDismiss: () -> Unit, onLogin: (Server) -> Unit) {
+  var url by remember { mutableStateOf(initial.baseUrl) }
+  var user by remember { mutableStateOf("") }
+  var pass by remember { mutableStateOf("") }
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(initial.name.ifEmpty { "Add a share" }) },
+    text = {
+      Column {
+        OutlinedTextField(url, { url = it }, label = { Text("Address") }, singleLine = true)
+        OutlinedTextField(user, { user = it }, label = { Text("User (empty if none)") }, singleLine = true)
+        OutlinedTextField(pass, { pass = it }, label = { Text("Password") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+      }
+    },
+    confirmButton = {
+      TextButton(onClick = { onLogin(Server(initial.name.ifEmpty { url.removePrefix("http://").substringBefore('/') }, url.trim(), user.trim(), pass)) }) {
+        Text("Connect")
+      }
+    },
+    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+  )
+}

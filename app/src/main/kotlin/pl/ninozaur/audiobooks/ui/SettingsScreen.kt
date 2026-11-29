@@ -1,0 +1,218 @@
+package pl.ninozaur.audiobooks.ui
+
+import android.app.TimePickerDialog
+import android.os.StatFs
+import android.text.format.Formatter
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.FolderZip
+import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.media3.session.MediaController
+import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.playback.SoundOption
+import pl.ninozaur.audiobooks.playback.refreshAudio
+
+/**
+ * Everything that isn't needed while listening: where books come from, how playback behaves, the
+ * sleep timer's details, downloads, and the smart features. Changes apply at once.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun SettingsScreen(
+  controller: MediaController?,
+  onBack: () -> Unit,
+  onSources: () -> Unit,
+  onImportZip: () -> Unit,
+  onStats: () -> Unit,
+  onHidden: () -> Unit,
+) {
+  val context = LocalContext.current
+  val s = context.app.settings
+  // Local copies, so the screen redraws on change; each change is saved straight away.
+  var skipBack by remember { mutableLongStateOf(s.skipBackMs) }
+  var skipForward by remember { mutableLongStateOf(s.skipForwardMs) }
+  var smartRewind by remember { mutableStateOf(s.smartRewind) }
+  var soundOn by remember { mutableStateOf(SoundOption.entries.associateWith { s.soundOn(it) }) }
+  var soundLevel by remember { mutableStateOf(SoundOption.entries.associateWith { s.soundLevel(it) }) }
+  var fade by remember { mutableLongStateOf(s.sleepFadeMs) }
+  var rewind by remember { mutableLongStateOf(s.sleepRewindMs) }
+  var shake by remember { mutableStateOf(s.shakeToExtend) }
+  var night by remember { mutableStateOf(s.nightTimer) }
+  var nightFrom by remember { mutableIntStateOf(s.nightFrom) }
+  var nightTo by remember { mutableIntStateOf(s.nightTo) }
+  var autoDownload by remember { mutableStateOf(s.autoDownload) }
+  var removeFinished by remember { mutableStateOf(s.removeFinishedDownloads) }
+  var language by remember { mutableStateOf(s.languageDetection) }
+  var whisperChapters by remember { mutableStateOf(s.whisperChapters) }
+  val app = context.app
+
+  Scaffold(
+    topBar = {
+      TopAppBar(
+        title = { Text("Settings") },
+        navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+      )
+    },
+  ) { padding ->
+    Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+      Section("Library")
+      LinkRow(Icons.Default.FolderOpen, "Folders and shares", "Where books come from", onSources)
+      LinkRow(Icons.Default.FolderZip, "Add a book from a zip", "As bought from web stores", onImportZip)
+      LinkRow(Icons.Default.BarChart, "Statistics", "Listening time, streaks, finished books", onStats)
+      LinkRow(Icons.Default.VisibilityOff, "Hidden books", "Books you hid, to show again", onHidden)
+
+      Section("Playback")
+      ChipRow("Skip back", listOf(10_000L, 15_000L, 30_000L, 60_000L), skipBack, ::seconds) { skipBack = it; s.skipBackMs = it }
+      ChipRow("Skip forward", listOf(10_000L, 15_000L, 30_000L, 60_000L), skipForward, ::seconds) { skipForward = it; s.skipForwardMs = it }
+      SwitchRow("Smart rewind", "Step back a little after a short pause, more after a long one", smartRewind) { smartRewind = it; s.smartRewind = it }
+
+      Section("Sound")
+      Text(
+        "For all books; each book can have its own (the Sound button on the player). Levels here are also what turning an option on for one book gives.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp),
+      )
+      SoundOption.entries.forEach { o ->
+        Column(Modifier.padding(horizontal = 16.dp)) {
+          SoundOptionRow(
+            o, soundOn[o] == true, soundLevel[o] ?: 1,
+            onOn = { soundOn = soundOn + (o to it); s.setSoundOn(o, it); controller?.refreshAudio() },
+            onLevel = { l -> soundLevel = soundLevel + (o to l); s.setSoundLevel(o, l); controller?.refreshAudio() },
+          )
+        }
+      }
+
+      Section("Sleep timer")
+      ChipRow("Fade out over the last", listOf(0L, 10_000L, 30_000L, 60_000L, 120_000L), fade, ::seconds) { fade = it; s.sleepFadeMs = it }
+      ChipRow("Then step back", listOf(0L, 10_000L, 30_000L, 60_000L), rewind, ::seconds) { rewind = it; s.sleepRewindMs = it }
+      SwitchRow("Shake to start over", "Also up to a minute after it stopped", shake) { shake = it; s.shakeToExtend = it }
+      SwitchRow("At night, start it by itself", "Whenever playback starts between ${clock(nightFrom)} and ${clock(nightTo)}", night) { night = it; s.nightTimer = it }
+      if (night) {
+        Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+          Text("From", style = MaterialTheme.typography.bodyMedium)
+          TextButton(onClick = {
+            TimePickerDialog(context, { _, h, m -> nightFrom = h * 60 + m; s.nightFrom = nightFrom }, nightFrom / 60, nightFrom % 60, true).show()
+          }) { Text(clock(nightFrom)) }
+          Spacer(Modifier.width(8.dp))
+          Text("to", style = MaterialTheme.typography.bodyMedium)
+          TextButton(onClick = {
+            TimePickerDialog(context, { _, h, m -> nightTo = h * 60 + m; s.nightTo = nightTo }, nightTo / 60, nightTo % 60, true).show()
+          }) { Text(clock(nightTo)) }
+        }
+      }
+
+      Section("Downloads")
+      SwitchRow("Download the bedside table", "Books from the computer, on WiFi while charging", autoDownload) {
+        autoDownload = it; s.autoDownload = it
+        if (it) pl.ninozaur.audiobooks.library.AutoDownloadWorker.start(context)
+      }
+      SwitchRow("Remove finished downloads", "A week after a book is finished", removeFinished) { removeFinished = it; s.removeFinishedDownloads = it }
+      val used = remember { app.importer.booksDir.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
+      val free = remember { runCatching { StatFs(app.importer.booksDir.path).availableBytes }.getOrDefault(0L) }
+      Text(
+        "Downloads take ${Formatter.formatShortFileSize(context, used)}; ${Formatter.formatShortFileSize(context, free)} free.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+      )
+
+      Section("Smart features")
+      SwitchRow("Hear each book's language", "Listen to books whose language tags and lookups can't tell", language) { language = it; s.languageDetection = it }
+      SwitchRow("Find spoken chapters", "Listen for “Chapter 12” in long books without chapters, while charging", whisperChapters) {
+        whisperChapters = it; s.whisperChapters = it
+        if (it) pl.ninozaur.audiobooks.library.WhisperChapterWorker.start(context)
+      }
+    }
+  }
+}
+
+private fun seconds(ms: Long) = if (ms == 0L) "Off" else if (ms < 60_000) "${ms / 1000} s" else "${ms / 60_000} min"
+
+private fun clock(minutes: Int) = "%d:%02d".format(minutes / 60, minutes % 60)
+
+@Composable
+private fun Section(title: String) {
+  HorizontalDivider(Modifier.padding(top = 12.dp))
+  Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(16.dp, 12.dp, 16.dp, 4.dp))
+}
+
+@Composable
+private fun LinkRow(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
+  Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(16.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.width(16.dp))
+    Column(Modifier.weight(1f)) {
+      Text(title, style = MaterialTheme.typography.bodyLarge)
+      Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+}
+
+@Composable
+private fun SwitchRow(title: String, subtitle: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+  Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }.padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) {
+      Text(title, style = MaterialTheme.typography.bodyLarge)
+      Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Spacer(Modifier.width(12.dp))
+    Switch(checked = checked, onCheckedChange = onChange)
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChipRow(title: String, values: List<Long>, selected: Long, label: (Long) -> String, onPick: (Long) -> Unit) {
+  Column(Modifier.padding(16.dp, 6.dp)) {
+    Text(title, style = MaterialTheme.typography.bodyLarge)
+    Spacer(Modifier.height(4.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      values.forEach { v -> FilterChip(selected = v == selected, onClick = { onPick(v) }, label = { Text(label(v)) }) }
+    }
+  }
+}

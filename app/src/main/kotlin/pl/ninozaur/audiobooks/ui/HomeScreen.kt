@@ -1,0 +1,200 @@
+package pl.ninozaur.audiobooks.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.media3.session.MediaController
+import kotlinx.coroutines.launch
+import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.needsAccess
+import pl.ninozaur.audiobooks.data.BookProgress
+import pl.ninozaur.audiobooks.library.naturalOrder
+import pl.ninozaur.audiobooks.library.missingNext
+import pl.ninozaur.audiobooks.library.firstAuthor
+import androidx.compose.material.icons.filled.Close
+import pl.ninozaur.audiobooks.playback.PlayerUi
+
+/**
+ * The bedside table: starred books (a book you start is starred for you), most recently played
+ * first, and a way into the whole library with how many more books and how many new ones it has.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@Composable
+fun HomeScreen(
+  ui: PlayerUi,
+  controller: MediaController?,
+  newSince: Long,
+  onPlay: (Long) -> Unit,
+  onOpenPlayer: () -> Unit,
+  onLibrary: () -> Unit,
+  onSources: () -> Unit,
+  onSettings: () -> Unit,
+) {
+  val context = LocalContext.current
+  val app = context.app
+  val scope = rememberCoroutineScope()
+  val books by remember { app.db.books().observeLibrary() }.collectAsState(initial = null)
+  val downloading = rememberDownloads()
+  val twins = rememberShareTwins()
+  var actionsFor by remember { mutableStateOf<BookProgress?>(null) }
+  val addFolder = rememberFolderPicker()
+  var shopping by remember { mutableStateOf(false) }
+  var shopFor by remember { mutableStateOf("") }
+  val snackbar = remember { SnackbarHostState() }
+  var dismissed by remember { mutableStateOf(app.settings.dismissedNext) }
+
+  val all = books.orEmpty()
+  val table = all.filter { it.book.starred }
+    .sortedWith(compareByDescending<BookProgress> { it.book.lastPlayedAt }.thenBy(naturalOrder) { it.book.title })
+  val new = all.count { it.book.addedAt > newSince }
+
+  Scaffold(
+    snackbarHost = { SnackbarHost(snackbar) },
+    topBar = {
+      TopAppBar(
+        title = { Text("Bedside table") },
+        actions = {
+          IconButton(onClick = { shopping = true }) { Icon(Icons.Default.ShoppingBag, "Find a book to buy") }
+          IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, "Settings") }
+        },
+      )
+    },
+    bottomBar = {
+      Column {
+        val current = all.firstOrNull { it.book.id == ui.bookId }
+        ScanStatus(atBottomEdge = current == null)
+        if (current != null) MiniPlayer(current, ui, controller, onOpenPlayer)
+      }
+    },
+  ) { padding ->
+    Column(Modifier.padding(padding).fillMaxSize()) {
+      if (books != null && all.isEmpty() && app.settings.sources.isEmpty()) {
+        Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+          Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("No books yet", style = MaterialTheme.typography.titleLarge)
+            Text("Add a folder on this phone, or a folder shared from a computer on your WiFi.", style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = addFolder) { Text("Add a phone folder") }
+            TextButton(onClick = onSources) { Text("Add a shared folder") }
+          }
+        }
+        return@Column
+      }
+      LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
+        // After a restore from backup: phone folders need access again.
+        val lost = app.settings.sources.filter { context.needsAccess(it) }
+        if (lost.isNotEmpty()) {
+          item {
+            Card(onClick = onSources, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+              Text(
+                "Allow access to ${lost.joinToString { it.name }} again: your places were restored, the folder needs choosing once more.",
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.padding(16.dp),
+              )
+            }
+          }
+        }
+        if (table.isEmpty() && books != null) {
+          item {
+            Text(
+              "Books you start, and books you star in the library, are kept here.",
+              style = MaterialTheme.typography.bodyMedium,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.padding(16.dp),
+            )
+          }
+        }
+        items(table, key = { it.book.id }) { item ->
+          BookRow(
+            item,
+            alsoOnShare = item.book.id in twins,
+            downloadProgress = downloading[item.book.id],
+            coverSize = 80,
+            onStar = { scope.launch { app.db.books().setStarred(item.book.id, false) } },
+            modifier = Modifier.combinedClickable(onClick = { onPlay(item.book.id) }, onLongClick = { actionsFor = item }),
+          )
+        }
+        // Series the listener has finished all they have of: the next number, to find in stores.
+        val next = missingNext(all.map { it.book }).filter { it.key !in dismissed }
+        if (next.isNotEmpty()) {
+          item {
+            Text(
+              "Next in your series",
+              style = MaterialTheme.typography.titleSmall,
+              color = MaterialTheme.colorScheme.primary,
+              modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
+            )
+          }
+          items(next, key = { it.key }) { m ->
+            Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+              Text("${m.series} #${m.index}", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+              TextButton(onClick = {
+                shopFor = listOfNotNull(firstAuthor(m.author), m.series, "${m.index}").joinToString(" ")
+                shopping = true
+              }) { Text("Find") }
+              IconButton(onClick = {
+                dismissed = dismissed + m.key
+                app.settings.dismissedNext = dismissed
+              }) { Icon(Icons.Default.Close, "Not interested") }
+            }
+          }
+        }
+        item {
+          Card(onClick = onLibrary, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+              Icon(Icons.AutoMirrored.Filled.LibraryBooks, null, Modifier.padding(end = 16.dp))
+              Column {
+                Text("Choose from the library", style = MaterialTheme.typography.titleMedium)
+                Text(
+                  buildString {
+                    append(if (all.size == 1) "1 book" else "${all.size} books")
+                    if (new > 0) append(" · $new new")
+                  },
+                  style = MaterialTheme.typography.bodyMedium,
+                  color = if (new > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  actionsFor?.let { item -> BookActions(item, downloading, onDismiss = { actionsFor = null }, onHide = { b -> undoHide(scope, snackbar, app, b) }) }
+  if (shopping) StoreSearchDialog(shopFor, onDismiss = { shopping = false; shopFor = "" })
+}

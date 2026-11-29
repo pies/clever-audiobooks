@@ -1,0 +1,242 @@
+package pl.ninozaur.audiobooks
+
+import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.launch
+import okhttp3.Credentials
+import org.json.JSONArray
+import org.json.JSONObject
+import pl.ninozaur.audiobooks.data.AppDatabase
+import pl.ninozaur.audiobooks.library.BookImporter
+import pl.ninozaur.audiobooks.library.LibraryScanWorker
+import pl.ninozaur.audiobooks.remote.Server
+
+class App : Application() {
+  lateinit var db: AppDatabase
+  lateinit var importer: BookImporter
+  lateinit var settings: Settings
+  /** For work that must finish even when the screen that started it goes away. */
+  val scope = kotlinx.coroutines.MainScope()
+
+  override fun onCreate() {
+    super.onCreate()
+    db = AppDatabase.create(this)
+    settings = Settings(getSharedPreferences("settings", MODE_PRIVATE))
+    // Nothing counts as new before the library has ever been opened.
+    if (settings.libraryBrowsedAt == 0L) settings.libraryBrowsedAt = System.currentTimeMillis()
+    settings.migrateFolders { uri -> androidx.documentfile.provider.DocumentFile.fromTreeUri(this, android.net.Uri.parse(uri))?.name }
+    importer = BookImporter(this, db, settings)
+    getSystemService(NotificationManager::class.java).createNotificationChannel(
+      NotificationChannel(DOWNLOAD_CHANNEL, "Downloads", NotificationManager.IMPORTANCE_LOW)
+    )
+    // After a restore from backup, covers other than chosen ones are missing: forget them, so the
+    // scan and the lookup bring them back.
+    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+      // Covers chosen before they had their own folder (the only covers in the backup) move there.
+      val custom = java.io.File(filesDir, "custom-covers").apply { mkdirs() }
+      db.books().allCopies().filter { it.coverUri?.contains("/covers/custom-") == true }.forEach { b ->
+        val old = java.io.File(android.net.Uri.parse(b.coverUri).path!!)
+        val moved = java.io.File(custom, old.name)
+        if (old.exists() && old.renameTo(moved)) db.books().upsertBook(b.copy(coverUri = android.net.Uri.fromFile(moved).toString()))
+      }
+      db.books().allCopies().filter { b ->
+        b.coverUri?.startsWith("file:") == true && !java.io.File(android.net.Uri.parse(b.coverUri).path!!).exists()
+      }.forEach { db.books().forgetCover(it.id) }
+    }
+    // Rescan on every start, and every few hours in the background.
+    LibraryScanWorker.start(this)
+    LibraryScanWorker.schedule(this)
+    pl.ninozaur.audiobooks.library.AutoDownloadWorker.schedule(this)
+  }
+
+  companion object {
+    const val DOWNLOAD_CHANNEL = "downloads"
+  }
+}
+
+val Context.app: App get() = applicationContext as App
+
+/**
+ * A phone folder the app may no longer read: after a backup is restored (a reinstall, a new
+ * phone), Android doesn't give back folder access; choosing the folder again does.
+ */
+fun Context.needsAccess(source: Source): Boolean =
+  !source.isRemote && contentResolver.persistedUriPermissions.none { it.uri.toString() == source.uri && it.isReadPermission }
+
+/** A place the library lists books from: a phone folder (content:// tree) or a shared folder (http://). */
+data class Source(val uri: String, val name: String) {
+  val isRemote: Boolean get() = uri.startsWith("http")
+}
+
+/** Small settings kept in SharedPreferences. */
+class Settings(private val prefs: SharedPreferences) {
+  var sources: List<Source>
+    get() = prefs.getString("sources", "[]")!!.let(::JSONArray).let { arr ->
+      (0 until arr.length()).map { arr.getJSONObject(it).let { o -> Source(o.getString("uri"), o.getString("name")) } }
+    }
+    set(v) {
+      val arr = JSONArray()
+      v.forEach { arr.put(JSONObject().put("uri", it.uri).put("name", it.name)) }
+      prefs.edit().putString("sources", arr.toString()).apply()
+    }
+
+  fun addSource(source: Source) {
+    sources = sources.filter { it.uri != source.uri } + source
+  }
+
+  var servers: List<Server>
+    get() {
+      val arr = JSONArray(prefs.getString("servers", "[]"))
+      return (0 until arr.length()).map { i ->
+        arr.getJSONObject(i).let { Server(it.getString("name"), it.getString("url"), it.getString("user"), it.getString("pass")) }
+      }
+    }
+    set(v) {
+      val arr = JSONArray()
+      v.forEach { arr.put(JSONObject().put("name", it.name).put("url", it.baseUrl).put("user", it.user).put("pass", it.pass)) }
+      prefs.edit().putString("servers", arr.toString()).apply()
+    }
+
+  fun saveServer(server: Server) {
+    servers = servers.filter { it.baseUrl != server.baseUrl } + server
+  }
+
+  /** The share a URL belongs to. */
+  fun serverFor(url: String): Server? = servers.filter { url.startsWith(it.baseUrl.trimEnd('/')) }.maxByOrNull { it.baseUrl.length }
+
+  /** The Authorization header for a URL on a share that needs a login. */
+  fun authFor(url: String): String? = serverFor(url)?.takeIf { it.user.isNotBlank() }?.let { Credentials.basic(it.user, it.pass) }
+
+  /**
+   * The phone folder zips are unpacked into: the one the user chose, else the first phone folder
+   * in the library.
+   */
+  var libraryFolder: String?
+    get() = prefs.getString("libraryFolder", null)?.takeIf { f -> sources.any { it.uri == f } }
+      ?: sources.firstOrNull { !it.isRemote }?.uri
+    set(v) = prefs.edit().putString("libraryFolder", v).apply()
+
+  /** Phone folders saved by the first version, before shares were sources too. */
+  fun migrateFolders(nameOf: (String) -> String?) {
+    val old = prefs.getStringSet("folders", null) ?: return
+    old.forEach { addSource(Source(it, nameOf(it) ?: "Phone folder")) }
+    prefs.edit().remove("folders").remove("knownZips").apply()
+  }
+
+  /** When the whole library was last opened; books added after it count as new. */
+  var libraryBrowsedAt: Long
+    get() = prefs.getLong("libraryBrowsedAt", 0)
+    set(v) = prefs.edit().putLong("libraryBrowsedAt", v).apply()
+
+  /** Last sleep timer chosen, in ms (-1: end of chapter). */
+  var sleepDurationMs: Long
+    get() = prefs.getLong("sleepDurationMs", 30 * 60_000L)
+    set(v) = prefs.edit().putLong("sleepDurationMs", v).apply()
+
+  var sleepFadeMs: Long
+    get() = prefs.getLong("sleepFadeMs", 30_000L)
+    set(v) = prefs.edit().putLong("sleepFadeMs", v).apply()
+
+  var sleepRewindMs: Long
+    get() = prefs.getLong("sleepRewindMs", 10_000L)
+    set(v) = prefs.edit().putLong("sleepRewindMs", v).apply()
+
+  var shakeToExtend: Boolean
+    get() = prefs.getBoolean("shakeToExtend", true)
+    set(v) = prefs.edit().putBoolean("shakeToExtend", v).apply()
+
+  /** Folded author and series headers in the library. */
+  var librarySort: pl.ninozaur.audiobooks.library.LibrarySort
+    get() = runCatching { pl.ninozaur.audiobooks.library.LibrarySort.valueOf(prefs.getString("librarySort", null)!!) }
+      .getOrDefault(pl.ninozaur.audiobooks.library.LibrarySort.SURNAME)
+    set(v) = prefs.edit().putString("librarySort", v.name).apply()
+
+  var folded: Set<String>
+    get() = prefs.getStringSet("folded", emptySet())!!
+    set(v) = prefs.edit().putStringSet("folded", v).apply()
+
+  var namingVersion: Int
+    get() = prefs.getInt("namingVersion", 1)
+    set(v) = prefs.edit().putInt("namingVersion", v).apply()
+
+  var lastBookId: Long
+    get() = prefs.getLong("lastBookId", -1)
+    set(v) = prefs.edit().putLong("lastBookId", v).apply()
+
+  // ---------- playback ----------
+  var skipBackMs: Long
+    get() = prefs.getLong("skipBackMs", 30_000L)
+    set(v) = prefs.edit().putLong("skipBackMs", v).apply()
+
+  var skipForwardMs: Long
+    get() = prefs.getLong("skipForwardMs", 30_000L)
+    set(v) = prefs.edit().putLong("skipForwardMs", v).apply()
+
+  /** Step back more the longer playback was paused (else a fixed 3 seconds). */
+  var smartRewind: Boolean
+    get() = prefs.getBoolean("smartRewind", true)
+    set(v) = prefs.edit().putBoolean("smartRewind", v).apply()
+
+  /**
+   * Sound options for books without their own: whether each is on for all books, and the level it
+   * uses (also when turned on for one book).
+   */
+  fun soundOn(o: pl.ninozaur.audiobooks.playback.SoundOption): Boolean = prefs.getBoolean("sound.on.${o.key}", when (o) {
+    // From before the options: these two were plain switches.
+    pl.ninozaur.audiobooks.playback.SoundOption.EVEN -> prefs.getBoolean("evenVolume", false)
+    pl.ninozaur.audiobooks.playback.SoundOption.SKIP -> prefs.getBoolean("skipSilence", false)
+    else -> false
+  })
+
+  fun setSoundOn(o: pl.ninozaur.audiobooks.playback.SoundOption, on: Boolean) = prefs.edit().putBoolean("sound.on.${o.key}", on).apply()
+
+  fun soundLevel(o: pl.ninozaur.audiobooks.playback.SoundOption): Int =
+    prefs.getInt("sound.level.${o.key}", if (o == pl.ninozaur.audiobooks.playback.SoundOption.SKIP) 1 else 2).coerceIn(1, o.max)
+
+  fun setSoundLevel(o: pl.ninozaur.audiobooks.playback.SoundOption, level: Int) = prefs.edit().putInt("sound.level.${o.key}", level).apply()
+
+  // ---------- sleep ----------
+  /** Start the sleep timer by itself when playback starts at night. */
+  var nightTimer: Boolean
+    get() = prefs.getBoolean("nightTimer", false)
+    set(v) = prefs.edit().putBoolean("nightTimer", v).apply()
+
+  /** The night, in minutes after midnight: from [nightFrom] to [nightTo] (next morning). */
+  var nightFrom: Int
+    get() = prefs.getInt("nightFrom", 22 * 60)
+    set(v) = prefs.edit().putInt("nightFrom", v).apply()
+
+  var nightTo: Int
+    get() = prefs.getInt("nightTo", 6 * 60)
+    set(v) = prefs.edit().putInt("nightTo", v).apply()
+
+  // ---------- downloads ----------
+  /** Download books on the bedside table from the computer (on WiFi, while charging). */
+  var autoDownload: Boolean
+    get() = prefs.getBoolean("autoDownload", true)
+    set(v) = prefs.edit().putBoolean("autoDownload", v).apply()
+
+  /** Remove downloads of books finished a week ago or more. */
+  var removeFinishedDownloads: Boolean
+    get() = prefs.getBoolean("removeFinishedDownloads", true)
+    set(v) = prefs.edit().putBoolean("removeFinishedDownloads", v).apply()
+
+  // ---------- library ----------
+  /** Listen to books whose language tags and lookups can't tell (Whisper). */
+  var languageDetection: Boolean
+    get() = prefs.getBoolean("languageDetection", true)
+    set(v) = prefs.edit().putBoolean("languageDetection", v).apply()
+
+  /** Listen for spoken chapter announcements in long books without chapters (Whisper, while charging). */
+  var whisperChapters: Boolean
+    get() = prefs.getBoolean("whisperChapters", true)
+    set(v) = prefs.edit().putBoolean("whisperChapters", v).apply()
+
+  /** "Next in series" suggestions the user dismissed. */
+  var dismissedNext: Set<String>
+    get() = prefs.getStringSet("dismissedNext", emptySet())!!
+    set(v) = prefs.edit().putStringSet("dismissedNext", v).apply()
+}

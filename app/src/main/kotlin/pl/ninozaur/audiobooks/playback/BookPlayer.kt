@@ -1,0 +1,126 @@
+package pl.ninozaur.audiobooks.playback
+
+import androidx.media3.common.FlagSet
+import androidx.media3.common.ForwardingPlayer
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.Player
+import pl.ninozaur.audiobooks.Settings
+import pl.ninozaur.audiobooks.data.Chapter
+
+/**
+ * The player as everything else sees it (the app, the notification, Android Auto): the book's
+ * files, but with chapters. Previous/next go by chapter when the book has chapters (by file
+ * otherwise), skips use the lengths in Settings, and the title is the current chapter's.
+ */
+class BookPlayer(player: Player, private val settings: Settings) : ForwardingPlayer(player) {
+  /** The current book's chapters in order; empty: its files are its chapters. */
+  var chapters: List<Chapter> = emptyList()
+    set(v) {
+      field = v
+      lastChapter = -1
+      refreshTitle()
+    }
+  var bookTitle: String = ""
+  private val listeners = mutableSetOf<Player.Listener>()
+  private var lastChapter = -1
+
+  private val byChapter get() = chapters.size > 1
+
+  /** The chapter playing now (index into [chapters]). */
+  fun currentChapter(): Int {
+    val t = currentMediaItemIndex
+    val p = currentPosition + 500
+    return chapters.indexOfLast { it.trackIdx < t || (it.trackIdx == t && it.startMs <= p) }.coerceAtLeast(0)
+  }
+
+  /** Where the current chapter ends in the current file; null without chapters. */
+  fun chapterEndInFile(): Long? {
+    if (!byChapter) return null
+    val next = chapters.getOrNull(currentChapter() + 1)
+    return if (next != null && next.trackIdx == currentMediaItemIndex) next.startMs else null
+  }
+
+  private fun go(c: Chapter) = seekTo(c.trackIdx, c.startMs)
+
+  override fun seekToNext() {
+    if (!byChapter) return super.seekToNextMediaItem()
+    chapters.getOrNull(currentChapter() + 1)?.let(::go)
+  }
+
+  override fun seekToNextMediaItem() = seekToNext()
+
+  /** Back to the start of this chapter, or to the previous one if this one has only just begun. */
+  override fun seekToPrevious() {
+    if (!byChapter) {
+      if (currentPosition > 3_000 || !super.hasPreviousMediaItem()) seekTo(0) else super.seekToPreviousMediaItem()
+      return
+    }
+    val c = currentChapter()
+    val ch = chapters[c]
+    val into = if (ch.trackIdx == currentMediaItemIndex) currentPosition - ch.startMs else Long.MAX_VALUE
+    go(if (into > 3_000 || c == 0) ch else chapters[c - 1])
+  }
+
+  override fun seekToPreviousMediaItem() = seekToPrevious()
+
+  override fun hasNextMediaItem() = if (byChapter) currentChapter() < chapters.lastIndex else super.hasNextMediaItem()
+  override fun hasPreviousMediaItem() = if (byChapter) true else super.hasPreviousMediaItem()
+
+  override fun isCommandAvailable(command: Int) = when (command) {
+    COMMAND_SEEK_TO_NEXT, COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, COMMAND_SEEK_TO_PREVIOUS, COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM ->
+      byChapter || super.isCommandAvailable(command)
+    else -> super.isCommandAvailable(command)
+  }
+
+  override fun getAvailableCommands(): Player.Commands {
+    val c = super.getAvailableCommands()
+    return if (!byChapter) c else c.buildUpon()
+      .addAll(COMMAND_SEEK_TO_NEXT, COMMAND_SEEK_TO_NEXT_MEDIA_ITEM, COMMAND_SEEK_TO_PREVIOUS, COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM).build()
+  }
+
+  // Skips by the lengths in Settings; back across the start of a file goes on into the one before.
+  override fun seekBack() {
+    val to = currentPosition - settings.skipBackMs
+    val i = currentMediaItemIndex
+    if (to >= 0 || i == 0) return seekTo(i, to.coerceAtLeast(0))
+    val prevLength = currentTimeline.takeIf { !it.isEmpty }?.getWindow(i - 1, androidx.media3.common.Timeline.Window())?.durationMs ?: 0
+    seekTo(i - 1, (prevLength + to).coerceAtLeast(0))
+  }
+
+  override fun seekForward() {
+    val d = duration
+    val to = currentPosition + settings.skipForwardMs
+    if (d > 0 && to >= d && currentMediaItemIndex < mediaItemCount - 1) seekTo(currentMediaItemIndex + 1, to - d)
+    else seekTo(currentMediaItemIndex, if (d > 0) to.coerceAtMost(d) else to)
+  }
+
+  override fun getSeekBackIncrement() = settings.skipBackMs
+  override fun getSeekForwardIncrement() = settings.skipForwardMs
+
+  /** With chapters, the title is the chapter's and the book's title stands under it. */
+  override fun getMediaMetadata(): MediaMetadata {
+    val m = super.getMediaMetadata()
+    if (!byChapter) return m
+    return m.buildUpon().setTitle(chapters[currentChapter()].title).setArtist(bookTitle).setSubtitle(bookTitle).build()
+  }
+
+  override fun addListener(listener: Player.Listener) {
+    listeners += listener
+    super.addListener(listener)
+  }
+
+  override fun removeListener(listener: Player.Listener) {
+    listeners -= listener
+    super.removeListener(listener)
+  }
+
+  /** Called as playback moves on: tells the notification and Android Auto when the chapter changes. */
+  fun refreshTitle() {
+    val c = if (byChapter) currentChapter() else -1
+    if (c == lastChapter) return
+    lastChapter = c
+    val m = mediaMetadata
+    val events = Player.Events(FlagSet.Builder().add(Player.EVENT_MEDIA_METADATA_CHANGED).build())
+    listeners.toList().forEach { it.onMediaMetadataChanged(m); it.onEvents(this, events) }
+  }
+}

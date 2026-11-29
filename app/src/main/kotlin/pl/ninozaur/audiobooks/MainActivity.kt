@@ -1,0 +1,205 @@
+package pl.ninozaur.audiobooks
+
+import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.OpenableColumns
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.core.content.IntentCompat
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import pl.ninozaur.audiobooks.library.ZipImportWorker
+import pl.ninozaur.audiobooks.playback.PlaybackService
+import pl.ninozaur.audiobooks.playback.playBook
+import pl.ninozaur.audiobooks.playback.rememberPlayer
+import pl.ninozaur.audiobooks.ui.ComputerScreen
+import pl.ninozaur.audiobooks.ui.HomeScreen
+import pl.ninozaur.audiobooks.ui.LibraryScreen
+import pl.ninozaur.audiobooks.ui.PlayerScreen
+import pl.ninozaur.audiobooks.ui.SourcesScreen
+import pl.ninozaur.audiobooks.ui.rememberFolderPicker
+import pl.ninozaur.audiobooks.ui.theme.AudiobooksTheme
+
+class MainActivity : ComponentActivity() {
+  /** A zip opened or shared from another app (a browser's downloads, Files). */
+  private var incomingZip by mutableStateOf<Uri?>(null)
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    enableEdgeToEdge()
+    if (Build.VERSION.SDK_INT >= 33) {
+      registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    if (savedInstanceState == null) incomingZip = zipFrom(intent)
+    setContent {
+      AudiobooksTheme {
+        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Content() }
+      }
+    }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    zipFrom(intent)?.let { incomingZip = it }
+  }
+
+  private fun zipFrom(intent: Intent?): Uri? = when (intent?.action) {
+    Intent.ACTION_VIEW -> intent.data
+    Intent.ACTION_SEND -> IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+    else -> null
+  }
+
+  @androidx.compose.runtime.Composable
+  private fun Content() {
+    val settings = app.settings
+    val scope = rememberCoroutineScope()
+    // Screens: "home", "library", "player", "sources", "computer".
+    var screen by rememberSaveable { mutableStateOf("home") }
+    var browsedAt by remember { mutableLongStateOf(settings.libraryBrowsedAt) }
+    // Books added after this show as "New" in the library; set when the library is opened.
+    var newSince by rememberSaveable { mutableLongStateOf(browsedAt) }
+    val (controller, ui) = rememberPlayer()
+
+    // Zip import: unpacked into the library folder, which must be a phone folder the app may write to.
+    var waitingZip by remember { mutableStateOf<Uri?>(null) }
+    fun canWrite(folder: String?) =
+      folder != null && contentResolver.persistedUriPermissions.any { it.uri.toString() == folder && it.isWritePermission }
+    fun startImport(zip: Uri) {
+      scope.launch {
+        val name = displayName(zip)?.substringBeforeLast('.') ?: "Book"
+        Toast.makeText(this@MainActivity, "Adding $name…", Toast.LENGTH_SHORT).show()
+        val cached = File(cacheDir, "import-${System.nanoTime()}.zip")
+        try {
+          withContext(Dispatchers.IO) {
+            contentResolver.openInputStream(zip)!!.use { i -> cached.outputStream().use { i.copyTo(it) } }
+          }
+          ZipImportWorker.enqueue(this@MainActivity, cached, name)
+        } catch (e: Exception) {
+          cached.delete()
+          Toast.makeText(this@MainActivity, "Can't read the zip: ${e.message}", Toast.LENGTH_LONG).show()
+        }
+      }
+    }
+    val pickLibraryFolder = rememberFolderPicker { source ->
+      settings.libraryFolder = source.uri
+      waitingZip?.let { startImport(it) }
+      waitingZip = null
+    }
+    fun importZip(zip: Uri) {
+      if (canWrite(settings.libraryFolder)) startImport(zip)
+      else {
+        waitingZip = zip
+        Toast.makeText(this@MainActivity, "Choose the phone folder to keep your books in", Toast.LENGTH_LONG).show()
+        pickLibraryFolder()
+      }
+    }
+    val pickZip = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::importZip) }
+    LaunchedEffect(incomingZip) {
+      incomingZip?.let {
+        importZip(it)
+        incomingZip = null
+      }
+    }
+
+    // A book touched before the player is connected (it can take a few seconds after the app
+    // starts, more during a scan) is played once it is, instead of the touch being lost.
+    var pendingPlay by remember { mutableStateOf<Long?>(null) }
+    fun start(c: androidx.media3.session.MediaController, id: Long) {
+      val current = c.currentMediaItem?.mediaId?.let { PlaybackService.parseBookId(it) }
+      if (current != id || c.playbackState == androidx.media3.common.Player.STATE_IDLE) c.playBook(id) else c.play()
+    }
+    LaunchedEffect(controller) {
+      val c = controller ?: return@LaunchedEffect
+      val pending = pendingPlay
+      if (pending != null) {
+        pendingPlay = null
+        start(c, pending)
+      } else if (c.mediaItemCount == 0 && settings.lastBookId > 0) {
+        // A fresh start: have the last book ready (paused), so the player and its play button work.
+        c.setMediaItem(androidx.media3.common.MediaItem.Builder().setMediaId("book:${settings.lastBookId}").build())
+        c.prepare()
+      }
+    }
+    fun play(id: Long) {
+      val c = controller
+      if (c == null) pendingPlay = id else start(c, id)
+      screen = "player"
+    }
+
+    BackHandler(screen != "home") {
+      screen = when (screen) {
+        "computer" -> "sources"
+        "sources", "stats", "hidden" -> "settings"
+        else -> "home"
+      }
+    }
+    when (screen) {
+      "player" -> PlayerScreen(controller, ui, onBack = { screen = "home" })
+      "sources" -> SourcesScreen(onBack = { screen = "settings" }, onAddShare = { screen = "computer" })
+      "settings" -> pl.ninozaur.audiobooks.ui.SettingsScreen(
+        controller = controller,
+        onBack = { screen = "home" },
+        onSources = { screen = "sources" },
+        onImportZip = { pickZip.launch(arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream")) },
+        onStats = { screen = "stats" },
+        onHidden = { screen = "hidden" },
+      )
+      "hidden" -> pl.ninozaur.audiobooks.ui.HiddenBooksScreen(onBack = { screen = "settings" })
+      "stats" -> pl.ninozaur.audiobooks.ui.StatsScreen(onBack = { screen = "settings" })
+      "computer" -> ComputerScreen(onBack = { screen = "sources" }, onAdded = { screen = "home" })
+      "library" -> LibraryScreen(
+        ui = ui,
+        controller = controller,
+        newSince = newSince,
+        onPlay = ::play,
+        onOpenPlayer = { screen = "player" },
+        onSources = { screen = "sources" },
+        onBack = { screen = "home" },
+      )
+      else -> HomeScreen(
+        ui = ui,
+        controller = controller,
+        newSince = browsedAt,
+        onPlay = ::play,
+        onOpenPlayer = { screen = "player" },
+        onLibrary = {
+          newSince = browsedAt
+          browsedAt = System.currentTimeMillis()
+          settings.libraryBrowsedAt = browsedAt
+          screen = "library"
+        },
+        onSources = { screen = "sources" },
+        onSettings = { screen = "settings" },
+      )
+    }
+  }
+
+  private fun displayName(uri: Uri): String? =
+    runCatching {
+      contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+        if (c.moveToFirst()) c.getString(0) else null
+      }
+    }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/')
+}

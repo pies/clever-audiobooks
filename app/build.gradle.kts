@@ -1,0 +1,136 @@
+import java.net.URI
+import java.security.MessageDigest
+
+plugins {
+  alias(libs.plugins.android.application)
+  alias(libs.plugins.compose.compiler)
+  alias(libs.plugins.kotlin.serialization)
+  alias(libs.plugins.ksp)
+}
+
+android {
+  namespace = "pl.ninozaur.audiobooks"
+  compileSdk = 37
+  defaultConfig {
+    applicationId = "pl.ninozaur.audiobooks"
+    minSdk = 26
+    targetSdk = 37
+    versionCode = 1
+    versionName = "1.0"
+    // Whisper (spoken-language detection) is built for 64-bit ARM phones only.
+    ndk { abiFilters += "arm64-v8a" }
+  }
+  ndkVersion = "30.0.16248370"
+  externalNativeBuild {
+    cmake {
+      path = file("src/main/cpp/CMakeLists.txt")
+      version = "4.1.2"
+    }
+  }
+
+  buildTypes {
+    release {
+      isMinifyEnabled = false
+      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+    }
+  }
+  compileOptions {
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+  }
+  buildFeatures {
+    compose = true
+    aidl = false
+    buildConfig = false
+    shaders = false
+  }
+
+  // The model is read whole into memory; stored, it copies out of the APK quickly.
+  androidResources { noCompress += "bin" }
+
+  packaging {
+    resources {
+      excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+  }
+}
+
+kotlin {
+  jvmToolchain(21)
+}
+
+// Whisper's smallest multilingual model (spoken-language detection), shipped in the app. Fetched
+// at build time and checked, not kept in git.
+val fetchWhisperModel by tasks.registering {
+  // A plain File: the configuration cache can't keep references to the build script.
+  val f = layout.projectDirectory.file("src/main/assets/whisper/ggml-tiny-q5_1.bin").asFile
+  outputs.file(f)
+  doLast {
+    val sha = "818710568da3ca15689e31a743197b520007872ff9576237bda97bd1b469c3d7"
+    fun digest(file: File) = MessageDigest.getInstance("SHA-256").let { md ->
+      file.inputStream().use { i -> val b = ByteArray(1 shl 16); while (true) { val n = i.read(b); if (n < 0) break; md.update(b, 0, n) } }
+      md.digest().joinToString("") { "%02x".format(it) }
+    }
+    if (f.exists() && digest(f) == sha) return@doLast
+    f.parentFile.mkdirs()
+    URI("https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny-q5_1.bin").toURL()
+      .openStream().use { i -> f.outputStream().use { i.copyTo(it) } }
+    check(digest(f) == sha) { "The Whisper model didn't download correctly" }
+  }
+}
+tasks.named("preBuild") { dependsOn(fetchWhisperModel) }
+
+dependencies {
+  val composeBom = platform(libs.androidx.compose.bom)
+  implementation(composeBom)
+  androidTestImplementation(composeBom)
+
+  // Core Android dependencies
+  implementation(libs.androidx.core.ktx)
+  implementation(libs.androidx.lifecycle.runtime.ktx)
+  implementation(libs.androidx.activity.compose)
+
+  // Arch Components
+  implementation(libs.androidx.lifecycle.runtime.compose)
+  implementation(libs.androidx.lifecycle.viewmodel.compose)
+
+  // Compose
+  implementation(libs.androidx.compose.ui)
+  implementation(libs.androidx.compose.ui.tooling.preview)
+  implementation(libs.androidx.compose.material3)
+  // Tooling
+  debugImplementation(libs.androidx.compose.ui.tooling)
+  // Instrumented tests
+  androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+  debugImplementation(libs.androidx.compose.ui.test.manifest)
+
+  // Local tests: jUnit, coroutines, Android runner
+  testImplementation("org.json:json:20250517")  // org.json is only a stub on the JVM
+  testImplementation(libs.junit)
+  testImplementation(libs.kotlinx.coroutines.test)
+
+  // Instrumented tests: jUnit rules and runners
+  androidTestImplementation(libs.androidx.test.core)
+  androidTestImplementation(libs.androidx.test.ext.junit)
+  androidTestImplementation(libs.androidx.test.runner)
+  androidTestImplementation(libs.androidx.test.espresso.core)
+
+  implementation(libs.media3.exoplayer)
+  implementation(libs.media3.session)
+  implementation(libs.media3.datasource.okhttp)
+  implementation(libs.room.runtime)
+  implementation(libs.room.ktx)
+  ksp(libs.room.compiler)
+  implementation(libs.okhttp)
+  implementation(libs.coil.compose)
+  implementation(libs.work.runtime)
+  implementation(libs.compose.icons.extended)
+  implementation(libs.documentfile)
+  implementation(libs.browser)
+  implementation(libs.coroutines.guava)
+
+  // Navigation
+  implementation(libs.androidx.navigation3.ui)
+  implementation(libs.androidx.navigation3.runtime)
+  implementation(libs.androidx.lifecycle.viewmodel.navigation3)
+}

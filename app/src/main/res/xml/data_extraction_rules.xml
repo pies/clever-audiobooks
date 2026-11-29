@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android backup to the Google account, and phone-to-phone transfer (Android 12+): positions,
+     stars, statistics, chapters and settings (the database and settings.xml), and the covers you chose (others come back by themselves). Not
+     downloads (re-downloadable, far too big) or the Whisper model (in the app). -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="database" path="audiobooks.db" />
+        <include domain="database" path="audiobooks.db-wal" />
+        <include domain="sharedpref" path="settings.xml" />
+        <include domain="file" path="custom-covers/" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="database" path="audiobooks.db" />
+        <include domain="database" path="audiobooks.db-wal" />
+        <include domain="sharedpref" path="settings.xml" />
+        <include domain="file" path="custom-covers/" />
+    </device-transfer>
+</data-extraction-rules>

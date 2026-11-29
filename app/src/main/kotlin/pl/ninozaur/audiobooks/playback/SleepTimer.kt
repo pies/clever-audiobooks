@@ -1,0 +1,201 @@
+package pl.ninozaur.audiobooks.playback
+
+import android.content.Context
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.VibratorManager
+import androidx.media3.common.Player
+import kotlin.math.pow
+import kotlin.math.sqrt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * A sleep timer in the manner of Smart AudioBook Player:
+ * - it counts down only while the book plays;
+ * - over the last [fadeMs] the volume fades out, slowly at first;
+ * - at the end playback pauses, the volume comes back, and the book steps back [rewindMs];
+ * - shaking the phone while it runs starts it over (with a short buzz), and shaking it within
+ *   [graceMs] after it stopped plays on with a fresh timer.
+ * [durationMs] of [END_OF_CHAPTER] means "until the current chapter ends": [chapterEnd] gives
+ * where it ends in the current file (null: at the end of the file).
+ * When it stops playback, [onAsleep] gets where the listener last did something (file, position):
+ * that's about where they fell asleep.
+ */
+class SleepTimer(
+  private val context: Context,
+  private val player: Player,
+  private val scope: CoroutineScope,
+  private val onChange: () -> Unit,
+  private val chapterEnd: () -> Long? = { null },
+  private val onAsleep: (track: Int, positionMs: Long) -> Unit = { _, _ -> },
+) : SensorEventListener {
+  var durationMs: Long = 0
+    private set
+  /** Time left while running; null when off. */
+  var remainingMs: Long? = null
+    private set
+  var fadeMs: Long = 30_000
+  var rewindMs: Long = 10_000
+  var shakeToExtend: Boolean = true
+  private val graceMs = 60_000L
+
+  private var job: Job? = null
+  /** For "end of chapter": the file playing when the timer started, and where in it the chapter ends. */
+  private var chapterIndex = 0
+  private var chapterEndMs = 0L
+  /** The last thing the listener did: where playback was then. */
+  private var lastTrack = 0
+  private var lastPosition = 0L
+  private var stoppedAt = 0L
+  private var lastShake = 0L
+  private val sensors = context.getSystemService(SensorManager::class.java)
+  private var listening = false
+
+  val isRunning get() = remainingMs != null
+
+  /** Just stopped: a shake now still starts it again. The service stays in the foreground meanwhile. */
+  val inGrace get() = !isRunning && stoppedAt > 0 && SystemClock.elapsedRealtime() - stoppedAt < graceMs
+
+  // Shakes must reach us with the screen off and the app in the background: a wake-up sensor where
+  // the phone has one, and the CPU kept awake while listening.
+  private val wakeLock = context.getSystemService(android.os.PowerManager::class.java)
+    ?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "audiobooks:sleep-shake")?.apply { setReferenceCounted(false) }
+
+  fun start(durationMs: Long) {
+    this.durationMs = durationMs
+    chapterIndex = player.currentMediaItemIndex
+    chapterEndMs = chapterEnd() ?: player.duration
+    noteInteraction()
+    remainingMs = timeLeft()
+    player.volume = 1f
+    listen(true)
+    job?.cancel()
+    job = scope.launch { run() }
+    onChange()
+  }
+
+  fun cancel() {
+    job?.cancel()
+    remainingMs = null
+    player.volume = 1f
+    stoppedAt = 0
+    listen(false)
+    onChange()
+  }
+
+  /** Back to the full time, as a shake does. */
+  fun extend() {
+    if (durationMs == 0L) return
+    buzz()
+    if (!isRunning && !player.isPlaying) player.play()
+    start(durationMs)
+  }
+
+  /** The listener did something (started the timer, shook, seeked, pressed play). */
+  fun noteInteraction() {
+    lastTrack = player.currentMediaItemIndex
+    lastPosition = player.currentPosition
+  }
+
+  private fun timeLeft(): Long =
+    if (durationMs == END_OF_CHAPTER) {
+      val end = if (chapterEndMs > 0) chapterEndMs else player.duration
+      val left = (end - player.currentPosition).coerceAtLeast(0)
+      (left / player.playbackParameters.speed).toLong()
+    } else durationMs
+
+  private suspend fun run() {
+    var last = SystemClock.elapsedRealtime()
+    var lastReport = 0L
+    while (scope.isActive) {
+      delay(100)
+      val now = SystemClock.elapsedRealtime()
+      val left = if (durationMs == END_OF_CHAPTER) {
+        // Follows the file: seeking moves the end, and a new file means the chapter is over.
+        if (player.isPlaying) timeLeft() else remainingMs ?: 0
+      } else {
+        (remainingMs ?: 0) - if (player.isPlaying) now - last else 0
+      }
+      last = now
+      remainingMs = left
+      // A curve, not a line: most of the drop comes at the end, like falling asleep.
+      player.volume = if (left < fadeMs) (left.toFloat() / fadeMs).coerceIn(0f, 1f).pow(1.5f) else 1f
+      val chapterOver = durationMs == END_OF_CHAPTER && player.currentMediaItemIndex != chapterIndex
+      if (left <= 0 || chapterOver) {
+        finish()
+        return
+      }
+      if (now - lastReport >= 1000) {
+        lastReport = now
+        onChange()
+      }
+    }
+  }
+
+  private fun finish() {
+    player.pause()
+    player.volume = 1f
+    player.seekTo((player.currentPosition - rewindMs).coerceAtLeast(0))
+    onAsleep(lastTrack, lastPosition)
+    remainingMs = null
+    stoppedAt = SystemClock.elapsedRealtime()
+    onChange()
+    // Keep listening a little longer: a shake now means "I'm still awake".
+    scope.launch {
+      delay(graceMs)
+      if (!isRunning) {
+        listen(false)
+        onChange()  // the service may leave the foreground now
+      }
+    }
+  }
+
+  private fun listen(on: Boolean) {
+    val want = on && shakeToExtend
+    if (want == listening) return
+    listening = want
+    val accel = sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER, true) ?: sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) ?: return
+    if (want) {
+      wakeLock?.acquire(3 * 60 * 60_000L)
+      sensors.registerListener(this, accel, SensorManager.SENSOR_DELAY_UI)
+    } else {
+      sensors.unregisterListener(this)
+      if (wakeLock?.isHeld == true) wakeLock.release()
+    }
+  }
+
+  override fun onSensorChanged(e: SensorEvent) {
+    val g = sqrt(e.values[0].pow(2) + e.values[1].pow(2) + e.values[2].pow(2)) / SensorManager.GRAVITY_EARTH
+    val now = SystemClock.elapsedRealtime()
+    // A firm shake, at most once a second; turning over in bed shouldn't count.
+    if (g < SHAKE_G || now - lastShake < 1000) return
+    lastShake = now
+    if (isRunning || (stoppedAt > 0 && now - stoppedAt < graceMs)) scope.launch { extend() }
+  }
+
+  override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+
+  private fun buzz() {
+    if (android.os.Build.VERSION.SDK_INT < 31) return
+    val vm = context.getSystemService(VibratorManager::class.java) ?: return
+    vm.defaultVibrator.vibrate(VibrationEffect.createOneShot(80, VibrationEffect.DEFAULT_AMPLITUDE))
+  }
+
+  fun release() {
+    job?.cancel()
+    listen(false)
+  }
+
+  companion object {
+    const val END_OF_CHAPTER = -1L
+    private const val SHAKE_G = 2.3f
+  }
+}
