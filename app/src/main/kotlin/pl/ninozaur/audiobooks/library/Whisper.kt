@@ -393,16 +393,23 @@ private fun levelsBetween(context: Context, uri: String, headers: Map<String, St
 }
 
 /**
- * A file's pauses, the quickest way there is: an MP3's are read from its frames without decoding
- * (a second or two an hour); other files (and an MP3 whose frames show no pauses at all, which
- * a long book doesn't have) are decoded, four parts at once.
+ * A file's pauses, the quickest way there is: an MP3's or M4B's are read from its frames without
+ * decoding (under a second an hour); other files, and ones whose frames show no pauses at all
+ * (which a long book doesn't have), are decoded, four parts at once.
  */
 fun findPausesIn(context: Context, uri: String, headers: Map<String, String>?, durationMs: Long): List<Pause> {
-  if (uri.substringBefore('?').substringAfterLast('/').substringAfterLast('.').lowercase() == "mp3") {
-    val fromFrames = runCatching { openAudio(context, uri, headers)?.use { readMp3Granules(it.buffered(1 shl 16)) } }
-      .onFailure { Log.w("Pauses", "Can't read frames of $uri", it) }.getOrNull()?.let { mp3Pauses(it) }
-    if (fromFrames != null && (fromFrames.isNotEmpty() || durationMs < 10 * 60_000L)) return fromFrames
-  }
+  val fromFrames = runCatching {
+    when (uri.substringBefore('?').substringAfterLast('/').substringAfterLast('.').lowercase()) {
+      "mp3" -> openAudio(context, uri, headers)?.use { readMp3Granules(it.buffered(1 shl 16)) }?.let { mp3Pauses(it) }
+      "m4b", "m4a", "mp4", "aac" -> {
+        val index = context.app.importer.openBytes(uri).use { readAacIndex(it) }
+        index?.let { i -> openAudio(context, uri, headers)?.use { aacPauses(i, it.buffered(1 shl 16)) } }
+      }
+      else -> null
+    }
+  }.onFailure { Log.w("Pauses", "Can't read frames of $uri", it) }.getOrNull()
+  // A long file whose frames show no pause at all is more likely one they don't describe well.
+  if (fromFrames != null && (fromFrames.isNotEmpty() || durationMs < 10 * 60_000L)) return fromFrames
   return pausesParallel(context, uri, headers)
 }
 
@@ -442,17 +449,29 @@ fun findPauseRuns(levels: List<Float>, stepMs: Long, minPauseMs: Long): List<Pau
 
 /**
  * Where to listen for a chapter announcement in a file: after its longest pauses only (chapter
- * breaks are the longest), at least 2 s long, not in the first seconds, 15 s apart, and at
- * most about ten per hour of audio. Listening after every short pause made a long book take hours.
+ * breaks are the longest), at least 2 s long, not in the first seconds, 15 s apart, and at most
+ * about ten per hour of audio. Listening after every short pause made a long book take hours.
+ *
+ * Once a book has shown how long its chapter breaks are ([learned]: the pauses before
+ * announcements heard so far, two or more), only pauses of about that length are listened to,
+ * nearest first, plus the two longest above it (a part break is often longer).
  */
-fun chapterCandidates(pauses: List<Pause>, durationMs: Long): List<Long> {
+fun chapterCandidates(pauses: List<Pause>, durationMs: Long, learned: List<Long> = emptyList()): List<Pause> {
   val most = maxOf(3, (durationMs / 360_000L).toInt())
-  val chosen = mutableListOf<Long>()
-  for (p in pauses.filter { it.lengthMs >= 2_000 && it.endMs > 5_000 }.sortedByDescending { it.lengthMs }) {
+  val usable = pauses.filter { it.lengthMs >= 2_000 && it.endMs > 5_000 }
+  val ranked = if (learned.size >= 2) {
+    val lo = learned.min() * 7 / 10
+    val hi = learned.max() * 14 / 10
+    val typical = learned.sorted()[learned.size / 2]
+    usable.filter { it.lengthMs in lo..hi }.sortedBy { kotlin.math.abs(it.lengthMs - typical) } +
+      usable.filter { it.lengthMs > hi }.sortedByDescending { it.lengthMs }.take(2)
+  } else usable.sortedByDescending { it.lengthMs }
+  val chosen = mutableListOf<Pause>()
+  for (p in ranked) {
     if (chosen.size >= most) break
-    if (chosen.none { kotlin.math.abs(it - p.endMs) < 15_000 }) chosen += p.endMs
+    if (chosen.none { kotlin.math.abs(it.endMs - p.endMs) < 15_000 }) chosen += p
   }
-  return chosen.sorted()
+  return chosen.sortedBy { it.endMs }
 }
 
 private val SPOKEN_CHAPTER = Regex(
@@ -497,15 +516,20 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
             val headers = app.settings.authFor(src)?.let { mapOf("Authorization" to it) }
             // The pauses to listen after are found once (decoding the whole file) and saved; then
             // each one is saved as it's done, so nothing is decoded or listened to twice.
-            val candidates = progress.candidates ?: chapterCandidates(findPausesIn(applicationContext, src, headers, t.durationMs), t.durationMs).also {
-              progress.candidates = it
-              progress.save(applicationContext, book.id)
-            }
+            val candidates = progress.candidates
+              ?: chapterCandidates(findPausesIn(applicationContext, src, headers, t.durationMs), t.durationMs, progress.learned).also {
+                progress.candidates = it
+                progress.save(applicationContext, book.id)
+              }
             while (progress.checked < candidates.size) {
-              val at = candidates[progress.checked]
+              val pause = candidates[progress.checked]
+              val at = pause.endMs
               val text = spoken.decode(src, (at - 300) * 1000, headers, seconds = 6)
                 ?.let { pcm -> Whisper.transcribe(handle, pcm, lang, 4)?.let { String(it, Charsets.UTF_8) } }
-              text?.let(::spokenChapterTitle)?.let { progress.found[t.idx] = progress.found[t.idx].orEmpty() + FileChapter(at, it) }
+              text?.let(::spokenChapterTitle)?.let {
+                progress.found[t.idx] = progress.found[t.idx].orEmpty() + FileChapter(at, it)
+                progress.learned += pause.lengthMs  // what a chapter break sounds like in this book
+              }
               progress.checked++
               progress.save(applicationContext, book.id)
             }
@@ -556,14 +580,16 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
 /**
  * How far listening for a book's chapters got: the file being listened to ([next]), the pauses in
  * it to listen after ([candidates], once found) and how many of them are done ([checked]), what
- * each file announced, and how much was heard.
+ * each file announced, how much was heard, and how long its chapter breaks are ([learned]).
  */
 class WhisperProgress(
   var next: Int = 0,
   var heardMs: Long = 0,
   val found: MutableMap<Int, List<FileChapter>> = mutableMapOf(),
-  var candidates: List<Long>? = null,
+  var candidates: List<Pause>? = null,
   var checked: Int = 0,
+  /** Lengths of the pauses before announcements heard so far. */
+  val learned: MutableList<Long> = mutableListOf(),
 ) {
   fun save(context: Context, bookId: Long) {
     val f = org.json.JSONObject()
@@ -571,7 +597,8 @@ class WhisperProgress(
       f.put(track.toString(), org.json.JSONArray().apply { list.forEach { put(org.json.JSONArray().put(it.startMs).put(it.title)) } })
     }
     val o = org.json.JSONObject().put("next", next).put("heard", heardMs).put("found", f).put("checked", checked)
-    candidates?.let { c -> o.put("candidates", org.json.JSONArray().apply { c.forEach { put(it) } }) }
+      .put("learned", org.json.JSONArray().apply { learned.forEach { put(it) } })
+    candidates?.let { c -> o.put("pauses", org.json.JSONArray().apply { c.forEach { put(org.json.JSONArray().put(it.endMs).put(it.lengthMs)) } }) }
     prefs(context).edit().putString(bookId.toString(), o.toString()).apply()
   }
 
@@ -589,8 +616,11 @@ class WhisperProgress(
             val a = f.getJSONArray(k)
             k.toInt() to (0 until a.length()).map { a.getJSONArray(it).let { c -> FileChapter(c.getLong(0), c.getString(1)) } }
           }.toMutableMap(),
-          o.optJSONArray("candidates")?.let { a -> (0 until a.length()).map { a.getLong(it) } },
+          o.optJSONArray("pauses")?.let { a -> (0 until a.length()).map { a.getJSONArray(it).let { p -> Pause(p.getLong(0), p.getLong(1)) } } }
+            // Saved by an earlier version: positions only.
+            ?: o.optJSONArray("candidates")?.let { a -> (0 until a.length()).map { Pause(a.getLong(it), 2_000) } },
           o.optInt("checked", 0),
+          o.optJSONArray("learned")?.let { a -> MutableList(a.length()) { a.getLong(it) } } ?: mutableListOf(),
         )
       }.getOrDefault(WhisperProgress())
     }

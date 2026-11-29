@@ -12,8 +12,6 @@ import org.junit.runner.RunWith
 import pl.ninozaur.audiobooks.library.SpokenLanguage
 import pl.ninozaur.audiobooks.library.Whisper
 import pl.ninozaur.audiobooks.library.chapterCandidates
-import pl.ninozaur.audiobooks.library.pauses
-import pl.ninozaur.audiobooks.library.pausesFast
 import pl.ninozaur.audiobooks.library.spokenChapterTitle
 
 /**
@@ -37,17 +35,14 @@ class ChapterBench {
   }
 
   @Test fun pauseFinding() {
-    val uri = "file://" + File(dir, "hour_pl.mp3").path
-    val ways: List<Pair<String, () -> List<pl.ninozaur.audiobooks.library.Pause>>> = listOf(
-      "parallel 4" to { pl.ninozaur.audiobooks.library.pausesParallel(context, uri, null, 1_200, 4) },
-      "one decoder" to { pausesFast(context, uri, null, 1_200) },
-    )
-    for ((name, find) in ways) {
+    // (Measured 2026-11-29 on a Pixel 7 Pro, decoding an hour of MP3: one decoder 110 s, four at
+    // once 74 s, eight 71 s.)
+    for (file in listOf("hour_pl.mp3", "hour_en.m4b").filter { File(dir, it).exists() }) {
+      val uri = "file://" + File(dir, file).path
       val t = SystemClock.elapsedRealtime()
-      val p = find()
+      val p = pl.ninozaur.audiobooks.library.findPausesIn(context, uri, null, 3_600_000)
       val ms = SystemClock.elapsedRealtime() - t
-      val cand = chapterCandidates(p, 3_600_000)
-      log("pauses $name: ${ms} ms for 1 h; ${p.size} pauses; candidates (s): ${cand.map { it / 1000 }}")
+      log("pauses $file from frames: $ms ms for 1 h; ${p.size} pauses; candidates (s): ${chapterCandidates(p, 3_600_000).map { it.endMs / 1000 }}")
     }
   }
 
