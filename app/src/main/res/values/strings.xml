@@ -199,9 +199,7 @@
     <string name="rescan">Rescan now</string>
     <string name="save">Save</string>
     <string name="saved">Saved</string>
-    <string name="scan_book_of">book %1$d of %2$d</string>
-    <string name="scan_looking">looking for books…</string>
-    <string name="scanning">Scanning: %1$d/%2$d · %3$s</string>
+    <string name="scanning_all">Scanning: book %1$d of %2$d</string>
     <string name="search">Search</string>
     <string name="search_hint">Title, author or series</string>
     <string name="seconds_short">%1$d s</string>

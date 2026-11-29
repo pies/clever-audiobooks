@@ -9,11 +9,14 @@ package pl.ninozaur.audiobooks.library
  */
 fun firstAuthor(author: String?): String? = authors(author).firstOrNull()
 
+private val AUTHOR_SEPARATORS = Regex("\\s+(&|and|i|und|et)\\s+|\\s*[;/]\\s*", RegexOption.IGNORE_CASE)
+private val SPACES = Regex("\\s+")
+
 /** All authors of a book, in "First Last" form, in tag order. */
 fun authors(author: String?): List<String> {
   // "Astrid Lindgren czyta Edyta Jungowska": the reader isn't an author.
   val a = author?.replace(READ_BY, "")?.trim()?.takeIf { it.isNotEmpty() } ?: return emptyList()
-  return a.split(Regex("\\s+(&|and|i|und|et)\\s+|\\s*[;/]\\s*", RegexOption.IGNORE_CASE)).flatMap { chunk ->
+  return a.split(AUTHOR_SEPARATORS).flatMap { chunk ->
     val parts = chunk.split(',').map { it.trim() }.filter { it.isNotEmpty() }
     if (parts.size == 2 && parts.all { ' ' !in it }) listOf("${parts[1]} ${parts[0]}") else parts
   }
@@ -81,7 +84,7 @@ fun titleAndAuthor(album: String?, name: String): Pair<String, String?> {
   // "PIPPI POŃCZOSZANKA" → "Pippi pończoszanka".
   if (title.count { it.isLetter() } > 1 && title.none { it.isLowerCase() }) title = title.lowercase().replaceFirstChar { it.uppercase() }
   title = title.replace(TECH_TAGS, " ").replace(READ_BY, "").replace(UNABRIDGED, "").replace(DISC, "").replace(TRAILING_TAGS, "")
-    .replace(Regex("\\s+"), " ").trim().ifEmpty { title }
+    .replace(SPACES, " ").trim().ifEmpty { title }
   return title to author
 }
 
@@ -93,7 +96,7 @@ private val PARTICLES = setOf("van", "von", "de", "der", "den", "du", "la", "le"
 
 /** "Pratchett, Terry"; "Le Guin, Ursula K."; a single name stays as it is. */
 fun surnameFirst(name: String): String {
-  val words = name.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+  val words = name.trim().split(SPACES).filter { it.isNotEmpty() }
   if (words.size < 2) return name.trim()
   var start = words.lastIndex
   while (start > 1 && words[start - 1].lowercase() in PARTICLES) start--

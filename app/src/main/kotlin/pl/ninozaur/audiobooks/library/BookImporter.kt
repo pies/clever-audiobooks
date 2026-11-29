@@ -376,14 +376,13 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
    * from it (unless they were downloaded). [reread] refreshes names of unchanged books too, after
    * the naming rules change. Returns how many books the source has.
    */
-  suspend fun scanSource(source: Source, reread: Boolean = false, progress: suspend (String) -> Unit = {}): Int = withContext(Dispatchers.IO) {
-    progress(context.getString(R.string.scan_looking))
+  suspend fun scanSource(source: Source, reread: Boolean = false, progress: suspend (done: Int, total: Int) -> Unit = { _, _ -> }): Int = withContext(Dispatchers.IO) {
     val found = findBooks(rootNode(source))
     val known = db.books().booksInSource(source.uri).associateBy { it.sourceKey }
     // Books found when a folder is first added aren't "new"; the folder is.
     val firstScan = known.isEmpty()
     for ((i, f) in found.withIndex()) {
-      progress(context.getString(R.string.scan_book_of, i + 1, found.size))
+      progress(i + 1, found.size)
       val old = known[f.key]
       // Reading tags means opening every file (over WiFi for shares); skip books that haven't changed.
       // (A book whose cover was lost, e.g. after a restore, is read again for it.)

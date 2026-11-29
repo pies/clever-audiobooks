@@ -22,6 +22,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import java.io.File
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
@@ -72,18 +73,29 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
     val reread = app.settings.namingVersion < NAMING_VERSION
     // Series found online under older rules may be wrong: clear them; names and the lookup refill them.
     if (reread) app.db.books().resetSeries()
-    for ((k, s) in sources.withIndex()) {
-      try {
-        app.importer.scanSource(s, reread) { step ->
-          // "Scanning: 1/2 · book 12 of 150": which source of how many, and how far in it.
-          val status = applicationContext.getString(R.string.scanning, k + 1, sources.size, step)
-          setProgress(workDataOf(KEY_STATUS to status))
-          show(status)
+    // All sources at once: the phone folder and the shares wait on different things. Progress is
+    // the books of all of them together ("book 40 of 211").
+    val counts = java.util.concurrent.ConcurrentHashMap<Int, Pair<Int, Int>>()
+    val statusLock = Mutex()
+    kotlinx.coroutines.coroutineScope {
+      sources.mapIndexed { k, s ->
+        launch {
+          try {
+            app.importer.scanSource(s, reread) { done, total ->
+              counts[k] = done to total
+              statusLock.withLock {
+                val status = applicationContext.getString(R.string.scanning_all, counts.values.sumOf { it.first }, counts.values.sumOf { it.second })
+                setProgress(workDataOf(KEY_STATUS to status))
+                show(status)
+              }
+            }
+          } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            // A share that's off, or a folder that was removed: keep its books and try next time.
+            Log.w("LibraryScan", "Can't scan ${s.uri}", e)
+            failed = true
+          }
         }
-      } catch (e: Exception) {
-        // A share that's off, or a folder that was removed: keep its books and try next time.
-        Log.w("LibraryScan", "Can't scan ${s.uri}", e)
-        failed = true
       }
     }
     if (reread && !failed && only == null) app.settings.namingVersion = NAMING_VERSION

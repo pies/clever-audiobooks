@@ -11,21 +11,33 @@ import pl.ninozaur.audiobooks.data.Track
  * "(Long Earth 01)", no accents or punctuation, lower case.
  */
 fun normalizeTitle(title: String): String =
-  Normalizer.normalize(title.replace(Regex("[(\\[][^)\\]]*[)\\]]"), " "), Normalizer.Form.NFD)
-    .replace(Regex("\\p{M}"), "")
+  Normalizer.normalize(title.replace(BRACKETS, " "), Normalizer.Form.NFD)
+    .replace(MARKS, "")
     .replace('ł', 'l').replace('Ł', 'L')
     .lowercase()
-    .replace(Regex("[^\\p{L}\\p{N}]+"), " ")
+    .replace(NOT_WORDS, " ")
     .trim()
 
+private val BRACKETS = Regex("[(\\[][^)\\]]*[)\\]]")
+private val MARKS = Regex("\\p{M}")
+private val NOT_WORDS = Regex("[^\\p{L}\\p{N}]+")
+
 /** Same book: same first author and title, and lengths within 2% (so abridged editions stay apart). */
-fun sameBook(a: Book, b: Book): Boolean {
-  if (normalizeTitle(a.title) != normalizeTitle(b.title)) return false
-  val aa = firstAuthor(a.author)?.let(::authorKey)
-  val ba = firstAuthor(b.author)?.let(::authorKey)
-  if (aa != null && ba != null && aa != ba) return false
-  if (a.durationMs <= 0 || b.durationMs <= 0) return aa != null && aa == ba
-  return abs(a.durationMs - b.durationMs) <= 0.02 * maxOf(a.durationMs, b.durationMs)
+fun sameBook(a: Book, b: Book): Boolean = sameBook(Copy(a), Copy(b))
+
+/** A book with its title and author reduced once, for comparing with many others. */
+private class Copy(val book: Book) {
+  val title = normalizeTitle(book.title)
+  val author = firstAuthor(book.author)?.let(::authorKey)
+}
+
+private fun sameBook(a: Copy, b: Copy): Boolean {
+  if (a.title != b.title) return false
+  if (a.author != null && b.author != null && a.author != b.author) return false
+  val ad = a.book.durationMs
+  val bd = b.book.durationMs
+  if (ad <= 0 || bd <= 0) return a.author != null && a.author == b.author
+  return abs(ad - bd) <= 0.02 * maxOf(ad, bd)
 }
 
 /** The copy to show: one on the phone, then one downloaded from a share, then the oldest. */
@@ -52,11 +64,14 @@ fun positionAt(tracks: List<Track>, ms: Long): Pair<Int, Long> {
 suspend fun mergeCopies(db: AppDatabase) {
   val dao = db.books()
   val books = dao.allCopies()
-  val groups = mutableListOf<MutableList<Book>>()
-  for (b in books.sortedWith(preferredCopy)) {
-    groups.firstOrNull { g -> sameBook(g.first(), b) }?.add(b) ?: groups.add(mutableListOf(b))
+  // Only books with the same title can be copies: compared within those.
+  val groups = mutableListOf<MutableList<Copy>>()
+  for (sameTitle in books.sortedWith(preferredCopy).map(::Copy).groupBy { it.title }.values) {
+    val here = mutableListOf<MutableList<Copy>>()
+    for (c in sameTitle) here.firstOrNull { g -> sameBook(g.first(), c) }?.add(c) ?: here.add(mutableListOf(c))
+    groups += here
   }
-  for (g in groups) {
+  for (g in groups.map { g -> g.map { it.book } }) {
     val main = g.first()
     if (main.hiddenBy != null) dao.setHiddenBy(main.id, null)
     if (g.size == 1) continue
