@@ -20,7 +20,7 @@ class LookupComparison {
       val (id, title, author, lang, series) = line.split('\t')
       val polish = lang == "pl"
       val only = System.getenv("LOOKUP_SERVICES")?.split(',')
-      for (s in listOf(Wikidata, OpenLibrary, Audible, LubimyCzytac).filter { only == null || it.name in only }) {
+      for (s in listOf(Wikidata, OpenLibrary, Audible, LubimyCzytac, BibliotekaNarodowa, ITunes).filter { only == null || it.name in only }) {
         val info = runCatching { s.find(title, author.ifEmpty { null }, polish) }.onFailure { System.err.println("${s.name}: $it") }.getOrNull()
         out.println(listOf(id, title, lang, series, s.name, info?.series ?: "", info?.seriesIndex ?: "", if (info?.coverUrl != null) "y" else "", info?.label ?: "").joinToString("\t"))
         out.flush()

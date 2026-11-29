@@ -58,6 +58,9 @@ private fun titlesMatch(a: String, b: String): Boolean {
 private fun authorsMatch(want: String?, have: List<String>): Boolean =
   want == null || have.isEmpty() || have.any { h -> authors(h).any { sameAuthor(it, want) } }
 
+/** How the open services see the app: who's asking, without anything about the user. */
+private const val USER_AGENT = "Audiobooks/1.0 (personal Android audiobook player; series lookup)"
+
 /**
  * A page or JSON. "Too many requests" (429, as Wikidata answers when asked quickly) waits as long
  * as the service says, up to two minutes, and asks again, twice.
@@ -160,7 +163,7 @@ object Wikidata : BookService {
   override val name = "Wikidata"
   private const val API = "https://www.wikidata.org/w/api.php"
   // Wikimedia asks automated clients to say what they are.
-  private const val AGENT = "Audiobooks/1.0 (personal Android audiobook player; series lookup)"
+  private const val AGENT = USER_AGENT
   private val SERIES_WORD = Regex("\\s*\\((book |novel )?series\\)$|\\s+(book |novel )?series$", RegexOption.IGNORE_CASE)
 
   private fun JSONObject.claims(prop: String): List<JSONObject> =
@@ -267,18 +270,120 @@ object OpenLibrary : BookService {
   }
 }
 
+/**
+ * Biblioteka Narodowa, the Polish national library (data.bn.org.pl, open): nearly every Polish
+ * book and audiobook, with the series it belongs to from the catalogue record. No covers.
+ *
+ * A record's series fields (MARC 490) mix the book's own series ("Ekspansja / James S. A. Corey ;
+ * 1") with publishers' collections ("Fantastyka", "Wielka kolekcja / Terry Pratchett ; 17"). Only
+ * series signed with the book's author count, and a number only when it isn't a publisher's
+ * volume ("t. 10") and every record agrees on it.
+ */
+object BibliotekaNarodowa : BookService {
+  override val name = "Biblioteka Narodowa"
+  private val KINDS = setOf("książka", "audiobook", "dokument elektroniczny")
+  private val COLLECTION = Regex("""(?i)kolekcj|lektur|bestseller|klasyka|biblioteka|dzieła|pisma|utwory|wybór""")
+
+  override suspend fun search(title: String, author: String?, other: Boolean, polish: Boolean): List<BookInfo> {
+    if (other) return emptyList()
+    val surname = author?.let { authors(it).firstOrNull() }?.substringAfterLast(' ')
+    val url = "https://data.bn.org.pl/api/institutions/bibs.json".toHttpUrl().newBuilder()
+      .addQueryParameter("title", title)
+      .apply { surname?.let { addQueryParameter("author", it) } }
+      .addQueryParameter("limit", "20")
+      .build().toString()
+    val bibs = JSONObject(get(url, USER_AGENT)).optJSONArray("bibs") ?: return emptyList()
+    val records = (0 until bibs.length()).map { bibs.getJSONObject(it) }
+      .filter { it.optString("kind") in KINDS && titlesMatch(it.optString("title").substringBefore(" / "), title) }
+    if (records.isEmpty()) return emptyList()
+    // Each record's series signed with the author: name -> number ("" for none or a volume).
+    val seen = records.map { r -> seriesOf(r, surname) }
+    val names = seen.flatMap { it.keys }.groupingBy { it }.eachCount()
+    val best = names.maxByOrNull { it.value }?.key
+    val numbers = seen.mapNotNull { it[best] }.toSet()
+    val index = numbers.singleOrNull()?.toFloatOrNull()
+    val first = records.first()
+    val writer = fields(first, "100").firstOrNull()?.get("a")?.trimEnd(',', ' ')?.let { surnameFirst ->
+      surnameFirst.split(", ", limit = 2).let { if (it.size == 2) "${it[1]} ${it[0]}" else surnameFirst }
+    }
+    val t = first.optString("title").substringBefore(" / ").trim()
+    return listOf(BookInfo(best, if (best != null) index else null, null, name, t, title = t, authors = listOfNotNull(writer)))
+  }
+
+  /** The MARC fields with this tag, as subfield code -> text. */
+  private fun fields(record: JSONObject, tag: String): List<Map<String, String>> {
+    val fields = record.optJSONObject("marc")?.optJSONArray("fields") ?: return emptyList()
+    return (0 until fields.length()).mapNotNull { fields.getJSONObject(it).optJSONObject(tag) }.map { f ->
+      val subs = f.optJSONArray("subfields") ?: return@map emptyMap()
+      (0 until subs.length()).map { subs.getJSONObject(it) }.flatMap { o -> o.keys().asSequence().map { it to o.getString(it) }.toList() }.toMap()
+    }
+  }
+
+  private fun seriesOf(record: JSONObject, surname: String?): Map<String, String> =
+    fields(record, "490").mapNotNull { f ->
+      val a = f["a"] ?: return@mapNotNull null
+      val (series, by) = a.split(" / ", limit = 2).let { it[0].trim() to it.getOrNull(1).orEmpty() }
+      if (by.isEmpty() || COLLECTION.containsMatchIn(series)) return@mapNotNull null
+      if (surname != null && !by.contains(surname, ignoreCase = true)) return@mapNotNull null
+      // "; 2" is the book's place in the series; "; t. 18" is a publisher's volume.
+      val v = (f["v"] ?: a.substringAfter(";", "")).trim()
+      series to (if (v.startsWith("t.")) "" else Regex("""^\d+(?:[.,]\d+)?""").find(v)?.value?.replace(',', '.').orEmpty())
+    }.toMap()
+}
+
+/**
+ * Apple's iTunes Search API (free, no key): English audiobooks, whose names often carry the series
+ * ("Off to Be the Wizard: Magic 2.0, Book 1 (Unabridged)"), with large covers. Hardly any Polish ones.
+ */
+object ITunes : BookService {
+  override val name = "Apple Books"
+  private val EDITION = Regex("""\s*\((Un)?abridged\)\s*$""", RegexOption.IGNORE_CASE)
+  private val WORDS = listOf("one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve")
+  // "Title: Series, Book 1", "Title (Series, Book 1)", "Title (Series—Book One): Subtitle"
+  private val AFTER_COLON = Regex("""^(.+?): (.+?),? Book (\w+)$""")
+  private val IN_BRACKETS = Regex("""^(.+?) \((.+?)(?:,|—| -)\s*Book (\w+)\)(?::.*)?$""")
+
+  override suspend fun search(title: String, author: String?, other: Boolean, polish: Boolean): List<BookInfo> {
+    if (polish || (other && author == null)) return emptyList()
+    val url = "https://itunes.apple.com/search".toHttpUrl().newBuilder()
+      .addQueryParameter("term", if (other) title else listOfNotNull(title, author).joinToString(" "))
+      .addQueryParameter("media", "audiobook")
+      .addQueryParameter("country", "us")
+      .addQueryParameter("limit", "10")
+      .build().toString()
+    val results = JSONObject(get(url, USER_AGENT)).optJSONArray("results") ?: return emptyList()
+    return (0 until results.length()).map { results.getJSONObject(it) }.mapNotNull { r ->
+      val full = EDITION.replace(r.optString("collectionName"), "")
+      val (t, series, number) = parse(full)
+      val by = r.optString("artistName")
+      if (!titlesMatch(t, title) || !authorsMatch(author, listOf(by))) return@mapNotNull null
+      val cover = r.optString("artworkUrl100").takeIf { it.isNotEmpty() }?.replace("100x100bb", "600x600bb")
+      BookInfo(series, number, cover, name, full, title = t, authors = listOf(by))
+    }
+  }
+
+  /** The title, series and number in an audiobook's name, if it has them. */
+  fun parse(full: String): Triple<String, String?, Float?> {
+    val m = IN_BRACKETS.find(full) ?: AFTER_COLON.find(full) ?: return Triple(full, null, null)
+    val (t, series, n) = m.destructured
+    val number = n.toFloatOrNull() ?: WORDS.indexOf(n.lowercase()).takeIf { it >= 0 }?.let { it + 1f }
+    return Triple(t.trim(), series.trim(), number)
+  }
+}
+
 /** Every cover the services offer for a book, for the user to choose from. */
 suspend fun coverChoices(book: Book): List<BookInfo> {
   val author = firstAuthor(book.author)
   // Wikidata has hardly any covers.
-  return (servicesFor(isPolish(book)) - Wikidata).flatMap { s ->
+  return (servicesFor(isPolish(book)) - Wikidata - BibliotekaNarodowa).flatMap { s ->
     runCatching { s.search(book.title, author, polish = isPolish(book)) }.getOrDefault(emptyList())
   }.filter { it.coverUrl != null }.distinctBy { it.coverUrl }
 }
 
 /**
- * Wikidata first. In the full edition, Polish books then go to lubimyczytac.pl and others to
- * Audible, each trying the other next; the store edition asks only open sources.
+ * Wikidata first, then the Polish national library for Polish books or Apple's audiobooks for
+ * others, then Open Library. The full edition also asks lubimyczytac.pl and Audible (after the
+ * national library for Polish books, before Apple for others); the store edition doesn't.
  */
 fun servicesFor(polish: Boolean): List<BookService> {
   val shops = when {
@@ -286,7 +391,8 @@ fun servicesFor(polish: Boolean): List<BookService> {
     polish -> listOf(LubimyCzytac, Audible)
     else -> listOf(Audible, LubimyCzytac)
   }
-  return listOf(Wikidata) + shops + OpenLibrary
+  val open = if (polish) listOf(BibliotekaNarodowa) else listOf(ITunes)
+  return listOf(Wikidata) + (if (polish) open + shops else shops + open) + OpenLibrary
 }
 
 /**
@@ -380,7 +486,8 @@ class LookupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
 
   private fun fromOwnLanguage(polish: Boolean, info: BookInfo) =
     if (info.source == Wikidata.name) true
-    else if (polish) info.source == LubimyCzytac.name else info.source != LubimyCzytac.name
+    else if (polish) info.source == LubimyCzytac.name || info.source == BibliotekaNarodowa.name
+    else info.source != LubimyCzytac.name && info.source != BibliotekaNarodowa.name
 
   /**
    * The English name of a series lubimyczytac.pl gave in Polish for an English book: another
