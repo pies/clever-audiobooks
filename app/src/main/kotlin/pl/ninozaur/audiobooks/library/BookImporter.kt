@@ -65,8 +65,6 @@ fun isShelf(names: List<String>): Boolean {
   return common.trim().length < 4
 }
 
-fun isZip(name: String) = name.extension() == "zip"
-
 fun isImage(name: String) = name.extension() in setOf("jpg", "jpeg", "png", "webp")
 
 private fun coverRank(name: String) =

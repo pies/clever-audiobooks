@@ -27,32 +27,25 @@ import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.library.DownloadWorker
 
 /**
- * Before downloading a book from the computer: how big it is and how much room the phone has
- * where downloads go. Download is off when it won't fit.
+ * Before downloading books from the computer (one, or all of an author's): how big they are and how
+ * much room the phone has where downloads go. Download is off when they won't fit.
  */
 @Composable
-fun DownloadDialog(book: Book, onDismiss: () -> Unit) {
+fun DownloadDialog(books: List<Book>, title: String, onDismiss: () -> Unit) {
   val context = LocalContext.current
   val app = context.app
   var size by remember { mutableStateOf<Long?>(null) }
-  LaunchedEffect(book.id) {
-    size = app.db.books().tracks(book.id).sumOf { it.size.coerceAtLeast(0) }
-  }
+  LaunchedEffect(books) { size = books.sumOf { b -> app.db.books().tracks(b.id).sumOf { it.size.coerceAtLeast(0) } } }
   val free = remember { runCatching { StatFs(app.importer.booksDir.path).availableBytes }.getOrNull() }
   fun bytes(n: Long) = Formatter.formatShortFileSize(context, n)
   val fits = size == null || free == null || size!! < free
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(stringResource(R.string.download_q, book.title), maxLines = 2, overflow = TextOverflow.Ellipsis) },
+    title = { Text(title, maxLines = 2, overflow = TextOverflow.Ellipsis) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-          when {
-            size == null -> stringResource(R.string.book_size_unknown)
-            else -> stringResource(R.string.book_size, bytes(size!!))
-          },
-        )
+        Text(size?.let { stringResource(R.string.book_size, bytes(it)) } ?: stringResource(R.string.book_size_unknown))
         Text(free?.let { stringResource(R.string.free_space, bytes(it)) } ?: stringResource(R.string.free_space_unknown))
         if (!fits) {
           Text(stringResource(R.string.no_room), color = MaterialTheme.colorScheme.error)
@@ -66,7 +59,7 @@ fun DownloadDialog(book: Book, onDismiss: () -> Unit) {
       }
     },
     confirmButton = {
-      TextButton(onClick = { DownloadWorker.enqueue(context, book.id); onDismiss() }, enabled = fits && size != null) { Text(stringResource(R.string.download)) }
+      TextButton(onClick = { books.forEach { DownloadWorker.enqueue(context, it.id) }; onDismiss() }, enabled = fits && size != null) { Text(stringResource(R.string.download)) }
     },
     dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
   )

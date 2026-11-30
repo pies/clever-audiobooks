@@ -96,6 +96,15 @@ data class Source(val uri: String, val name: String) {
 
 /** Small settings kept in SharedPreferences. */
 class Settings(private val prefs: SharedPreferences) {
+  private fun <T> pref(get: (String, T) -> T, put: SharedPreferences.Editor.(String, T) -> Unit, key: String, default: T) =
+    object : kotlin.properties.ReadWriteProperty<Any?, T> {
+      override fun getValue(thisRef: Any?, property: kotlin.reflect.KProperty<*>) = get(key, default)
+      override fun setValue(thisRef: Any?, property: kotlin.reflect.KProperty<*>, value: T) = prefs.edit().apply { put(key, value) }.apply()
+    }
+  private fun bool(key: String, default: Boolean) = pref(prefs::getBoolean, { k, v -> putBoolean(k, v) }, key, default)
+  private fun long(key: String, default: Long) = pref(prefs::getLong, { k, v -> putLong(k, v) }, key, default)
+  private fun int(key: String, default: Int) = pref(prefs::getInt, { k, v -> putInt(k, v) }, key, default)
+
   var sources: List<Source>
     get() = prefs.getString("sources", "[]")!!.let(::JSONArray).let { arr ->
       (0 until arr.length()).map { arr.getJSONObject(it).let { o -> Source(o.getString("uri"), o.getString("name")) } }
@@ -153,26 +162,16 @@ class Settings(private val prefs: SharedPreferences) {
     set(v) = prefs.edit().putString("libraryFolder", v).apply()
 
   /** When the whole library was last opened; books added after it count as new. */
-  var libraryBrowsedAt: Long
-    get() = prefs.getLong("libraryBrowsedAt", 0)
-    set(v) = prefs.edit().putLong("libraryBrowsedAt", v).apply()
+  var libraryBrowsedAt by long("libraryBrowsedAt", 0)
 
   /** Last sleep timer chosen, in ms (-1: end of chapter). */
-  var sleepDurationMs: Long
-    get() = prefs.getLong("sleepDurationMs", 30 * 60_000L)
-    set(v) = prefs.edit().putLong("sleepDurationMs", v).apply()
+  var sleepDurationMs by long("sleepDurationMs", 30 * 60_000L)
 
-  var sleepFadeMs: Long
-    get() = prefs.getLong("sleepFadeMs", 30_000L)
-    set(v) = prefs.edit().putLong("sleepFadeMs", v).apply()
+  var sleepFadeMs by long("sleepFadeMs", 30_000L)
 
-  var sleepRewindMs: Long
-    get() = prefs.getLong("sleepRewindMs", 10_000L)
-    set(v) = prefs.edit().putLong("sleepRewindMs", v).apply()
+  var sleepRewindMs by long("sleepRewindMs", 10_000L)
 
-  var shakeToExtend: Boolean
-    get() = prefs.getBoolean("shakeToExtend", true)
-    set(v) = prefs.edit().putBoolean("shakeToExtend", v).apply()
+  var shakeToExtend by bool("shakeToExtend", true)
 
   /** The library's filter: the ticked choices (all of them: no filter). */
   var libraryFilter: Set<pl.ninozaur.audiobooks.library.LibraryFilter>
@@ -192,36 +191,22 @@ class Settings(private val prefs: SharedPreferences) {
     set(v) = prefs.edit().putStringSet("folded", v).apply()
 
   /** When the last full scan finished. */
-  var scannedAt: Long
-    get() = prefs.getLong("scannedAt", 0)
-    set(v) = prefs.edit().putLong("scannedAt", v).apply()
+  var scannedAt by long("scannedAt", 0)
 
-  var namingVersion: Int
-    get() = prefs.getInt("namingVersion", 1)
-    set(v) = prefs.edit().putInt("namingVersion", v).apply()
+  var namingVersion by int("namingVersion", 1)
 
-  var lastBookId: Long
-    get() = prefs.getLong("lastBookId", -1)
-    set(v) = prefs.edit().putLong("lastBookId", v).apply()
+  var lastBookId by long("lastBookId", -1)
 
   // ---------- playback ----------
-  var skipBackMs: Long
-    get() = prefs.getLong("skipBackMs", 30_000L)
-    set(v) = prefs.edit().putLong("skipBackMs", v).apply()
+  var skipBackMs by long("skipBackMs", 30_000L)
 
-  var skipForwardMs: Long
-    get() = prefs.getLong("skipForwardMs", 30_000L)
-    set(v) = prefs.edit().putLong("skipForwardMs", v).apply()
+  var skipForwardMs by long("skipForwardMs", 30_000L)
 
   /** Step back more the longer playback was paused (else a fixed 3 seconds). */
   /** The first-run guide has been seen (or skipped by an install that already had folders). */
-  var welcomed: Boolean
-    get() = prefs.getBoolean("welcomed", false)
-    set(v) = prefs.edit().putBoolean("welcomed", v).apply()
+  var welcomed by bool("welcomed", false)
 
-  var smartRewind: Boolean
-    get() = prefs.getBoolean("smartRewind", true)
-    set(v) = prefs.edit().putBoolean("smartRewind", v).apply()
+  var smartRewind by bool("smartRewind", true)
 
   /**
    * Sound options for books without their own: whether each is on for all books, and the level it
@@ -238,40 +223,26 @@ class Settings(private val prefs: SharedPreferences) {
 
   // ---------- sleep ----------
   /** Start the sleep timer by itself when playback starts at night. */
-  var nightTimer: Boolean
-    get() = prefs.getBoolean("nightTimer", false)
-    set(v) = prefs.edit().putBoolean("nightTimer", v).apply()
+  var nightTimer by bool("nightTimer", false)
 
   /** The night, in minutes after midnight: from [nightFrom] to [nightTo] (next morning). */
-  var nightFrom: Int
-    get() = prefs.getInt("nightFrom", 22 * 60)
-    set(v) = prefs.edit().putInt("nightFrom", v).apply()
+  var nightFrom by int("nightFrom", 22 * 60)
 
-  var nightTo: Int
-    get() = prefs.getInt("nightTo", 6 * 60)
-    set(v) = prefs.edit().putInt("nightTo", v).apply()
+  var nightTo by int("nightTo", 6 * 60)
 
   // ---------- downloads ----------
   /** Download books on the bedside table from the computer (on WiFi, while charging). */
-  var autoDownload: Boolean
-    get() = prefs.getBoolean("autoDownload", true)
-    set(v) = prefs.edit().putBoolean("autoDownload", v).apply()
+  var autoDownload by bool("autoDownload", true)
 
   /** Remove downloads of books finished a week ago or more. */
-  var removeFinishedDownloads: Boolean
-    get() = prefs.getBoolean("removeFinishedDownloads", true)
-    set(v) = prefs.edit().putBoolean("removeFinishedDownloads", v).apply()
+  var removeFinishedDownloads by bool("removeFinishedDownloads", true)
 
   // ---------- library ----------
   /** Listen to books whose language tags and lookups can't tell (Whisper). */
-  var languageDetection: Boolean
-    get() = prefs.getBoolean("languageDetection", true)
-    set(v) = prefs.edit().putBoolean("languageDetection", v).apply()
+  var languageDetection by bool("languageDetection", true)
 
   /** Listen for spoken chapter announcements in long books without chapters (Whisper, while charging). */
-  var whisperChapters: Boolean
-    get() = prefs.getBoolean("whisperChapters", true)
-    set(v) = prefs.edit().putBoolean("whisperChapters", v).apply()
+  var whisperChapters by bool("whisperChapters", true)
 
   /** "Next in series" suggestions the user dismissed. */
   var dismissedNext: Set<String>

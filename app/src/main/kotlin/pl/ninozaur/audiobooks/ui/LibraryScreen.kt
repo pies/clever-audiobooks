@@ -282,15 +282,19 @@ fun LibraryScreen(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         else -> LazyColumn(contentPadding = PaddingValues(bottom = 8.dp)) {
+          // One book in the list: tap to play, hold for its menu.
+          @Composable
+          fun Row(item: BookProgress, inSeries: Boolean = false) = BookRow(
+            item,
+            downloadProgress = downloading[item.book.id],
+            isNew = item.book.addedAt > newSince,
+            inSeries = inSeries,
+            alsoOnShare = item.book.id in twins,
+            onStar = { scope.launch { app.db.books().setStarred(item.book.id, !item.book.starred) } },
+            modifier = Modifier.combinedClickable(onClick = { onPlay(item.book.id) }, onLongClick = { actionsFor = item }),
+          )
           items(byTitle, key = { it.book.id }) { item ->
-            BookRow(
-              item,
-              downloadProgress = downloading[item.book.id],
-              isNew = item.book.addedAt > newSince,
-              alsoOnShare = item.book.id in twins,
-              onStar = { scope.launch { app.db.books().setStarred(item.book.id, !item.book.starred) } },
-              modifier = Modifier.combinedClickable(onClick = { onPlay(item.book.id) }, onLongClick = { actionsFor = item }),
-            )
+            Row(item)
           }
           groups.forEach { shelf ->
             val authorKey = "a:${authorKey(shelf.author)}"
@@ -315,26 +319,11 @@ fun LibraryScreen(
                   }, onClick = { toggle(seriesKey) })
                 }
                 if (seriesOpen) items(list, key = { it.book.id }) { item ->
-                  BookRow(
-                    item,
-                    downloadProgress = downloading[item.book.id],
-                    isNew = item.book.addedAt > newSince,
-                    inSeries = true,
-                    alsoOnShare = item.book.id in twins,
-                    onStar = { scope.launch { app.db.books().setStarred(item.book.id, !item.book.starred) } },
-                    modifier = Modifier.combinedClickable(onClick = { onPlay(item.book.id) }, onLongClick = { actionsFor = item }),
-                  )
+                  Row(item, inSeries = true)
                 }
               }
               items(shelf.others, key = { it.book.id }) { item ->
-                BookRow(
-                  item,
-                  downloadProgress = downloading[item.book.id],
-                  isNew = item.book.addedAt > newSince,
-                  alsoOnShare = item.book.id in twins,
-                  onStar = { scope.launch { app.db.books().setStarred(item.book.id, !item.book.starred) } },
-                  modifier = Modifier.combinedClickable(onClick = { onPlay(item.book.id) }, onLongClick = { actionsFor = item }),
-                )
+                Row(item)
               }
             }
           }
@@ -603,7 +592,7 @@ fun BookRow(
     }
     if (asking) {
       if (downloadProgress != null) StopDownloadDialog(b, downloadProgress, onDismiss = { asking = false })
-      else if (b.isRemote && !b.isDownloaded) DownloadDialog(b, onDismiss = { asking = false })
+      else if (b.isRemote && !b.isDownloaded) DownloadDialog(listOf(b), stringResource(R.string.download_q, b.title), onDismiss = { asking = false })
       else DeleteLocalCopyDialog(b, onDismiss = { asking = false })
     }
     IconButton(onClick = onStar) {

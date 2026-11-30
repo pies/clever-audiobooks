@@ -277,12 +277,6 @@ interface BookDao {
   @Query("UPDATE books SET audio = :audio WHERE id = :id")
   suspend fun setAudio(id: Long, audio: String?)
 
-  @Query("UPDATE books SET eqPreset = :preset WHERE id = :id")
-  suspend fun setEqPreset(id: Long, preset: String?)
-
-  @Query("UPDATE books SET skipSilence = :skip, evenVolume = :even WHERE id = :id")
-  suspend fun setAudioOverrides(id: Long, skip: Boolean?, even: Boolean?)
-
   @Query("UPDATE books SET asleepTrack = :track, asleepMs = :ms WHERE id = :id")
   suspend fun setAsleep(id: Long, track: Int?, ms: Long?)
 

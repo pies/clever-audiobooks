@@ -36,8 +36,6 @@ import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.playback.SleepTimer
 
 private val DURATIONS = listOf(5, 10, 15, 20, 30, 45, 60, 90).map { it * 60_000L } + SleepTimer.END_OF_CHAPTER
-private val FADES = listOf(0L, 10_000L, 30_000L, 60_000L, 120_000L)
-private val REWINDS = listOf(0L, 10_000L, 30_000L, 60_000L)
 
 @Composable
 private fun label(ms: Long) = when {

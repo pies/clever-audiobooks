@@ -1,7 +1,5 @@
 package pl.ninozaur.audiobooks.ui
 
-import android.os.StatFs
-import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
@@ -19,7 +17,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,28 +75,7 @@ fun GroupActions(group: BookGroup, downloading: Map<Long, Float>, onDismiss: () 
       return
     }
     "download" -> {
-      var size by remember { mutableStateOf<Long?>(null) }
-      LaunchedEffect(Unit) { size = toDownload.sumOf { b -> app.db.books().tracks(b.id).sumOf { it.size.coerceAtLeast(0) } } }
-      val free = remember { runCatching { StatFs(app.importer.booksDir.path).availableBytes }.getOrNull() }
-      fun bytes(n: Long) = Formatter.formatShortFileSize(context, n)
-      val fits = size == null || free == null || size!! < free
-      AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(pluralStringResource(R.plurals.group_download_q, toDownload.size, toDownload.size)) },
-        text = {
-          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            size?.let { Text(stringResource(R.string.book_size, bytes(it))) }
-            Text(free?.let { stringResource(R.string.free_space, bytes(it)) } ?: stringResource(R.string.free_space_unknown))
-            if (!fits) Text(stringResource(R.string.no_room), color = MaterialTheme.colorScheme.error)
-          }
-        },
-        confirmButton = {
-          TextButton(onClick = { toDownload.forEach { DownloadWorker.enqueue(context, it.id) }; onDismiss() }, enabled = fits && size != null) {
-            Text(stringResource(R.string.download))
-          }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
-      )
+      DownloadDialog(toDownload, pluralStringResource(R.plurals.group_download_q, toDownload.size, toDownload.size), onDismiss)
       return
     }
   }

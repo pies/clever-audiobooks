@@ -21,10 +21,7 @@ private val RATES = mapOf(3 to intArrayOf(44100, 48000, 32000), 2 to intArrayOf(
 /** Reads the granules of an MP3 stream; null when it isn't MP3 (no frames found). */
 fun readMp3Granules(input: InputStream): Mp3Granules? {
   val r = Reader(input)
-  // An ID3v2 tag at the start: skipped whole (it may hold a cover of a few hundred KB).
-  if (r.ensure(10) && r.byte(0) == 'I'.code && r.byte(1) == 'D'.code && r.byte(2) == '3'.code) {
-    r.skip(10L + (((r.byte(6) and 0x7f) shl 21) or ((r.byte(7) and 0x7f) shl 14) or ((r.byte(8) and 0x7f) shl 7) or (r.byte(9) and 0x7f)))
-  }
+  r.skipId3()
   var bits = ShortArray(1 shl 16)
   var gain = ByteArray(1 shl 16)
   var n = 0
@@ -113,9 +110,7 @@ private fun percentile(hist: IntArray, total: Int, p: Int): Int {
  */
 fun mp3HeaderDurationMs(input: InputStream): Long? {
   val r = Reader(input)
-  if (r.ensure(10) && r.byte(0) == 'I'.code && r.byte(1) == 'D'.code && r.byte(2) == '3'.code) {
-    r.skip(10L + (((r.byte(6) and 0x7f) shl 21) or ((r.byte(7) and 0x7f) shl 14) or ((r.byte(8) and 0x7f) shl 7) or (r.byte(9) and 0x7f)))
-  }
+  r.skipId3()
   // The first frame, within the first few KB after the tag.
   var scanned = 0
   while (r.ensure(4) && scanned < 8192) {
@@ -177,6 +172,13 @@ private class Reader(private val input: InputStream) {
   }
 
   fun byte(i: Int) = buf[pos + i].toInt() and 0xff
+
+  /** An ID3v2 tag at the start: skipped whole (it may hold a cover of a few hundred KB). */
+  fun skipId3() {
+    if (ensure(10) && byte(0) == 'I'.code && byte(1) == 'D'.code && byte(2) == '3'.code) {
+      skip(10L + (((byte(6) and 0x7f) shl 21) or ((byte(7) and 0x7f) shl 14) or ((byte(8) and 0x7f) shl 7) or (byte(9) and 0x7f)))
+    }
+  }
 
   fun skip(n: Long) {
     var left = n

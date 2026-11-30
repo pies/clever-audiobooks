@@ -95,8 +95,7 @@ object Backup {
     val o = JSONObject(json)
     require(o.optString("app") == "Clever Audiobooks") { "Not a Clever Audiobooks backup" }
     o.optJSONObject("settings")?.let { applySettings(context.getSharedPreferences("settings", Context.MODE_PRIVATE), it) }
-    val entries = o.optJSONArray("books")?.let { a -> (0 until a.length()).map { entryFrom(a.getJSONObject(it)) } }.orEmpty()
-    val listening = o.optJSONArray("listening")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
+    val (entries, listening) = entriesAndListening(o)
     val (updated, waiting) = apply(context, entries, listening)
     savePending(context, waiting.first, waiting.second)
     return Imported(updated, waiting.first.size)
@@ -107,8 +106,7 @@ object Backup {
     val f = pendingFile(context)
     if (!f.exists()) return
     val o = runCatching { JSONObject(f.readText()) }.getOrNull() ?: return
-    val entries = o.optJSONArray("books")?.let { a -> (0 until a.length()).map { entryFrom(a.getJSONObject(it)) } }.orEmpty()
-    val listening = o.optJSONArray("listening")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
+    val (entries, listening) = entriesAndListening(o)
     val (_, waiting) = apply(context, entries, listening)
     savePending(context, waiting.first, waiting.second)
   }
@@ -133,6 +131,12 @@ object Backup {
       dao.keepLongerListening(l.getLong("day"), id, l.getLong("ms"))
     }
     return updated to (waiting to waitingListening)
+  }
+
+  private fun entriesAndListening(o: JSONObject): Pair<List<Entry>, List<JSONObject>> {
+    val entries = o.optJSONArray("books")?.let { a -> (0 until a.length()).map { entryFrom(a.getJSONObject(it)) } }.orEmpty()
+    val listening = o.optJSONArray("listening")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty()
+    return entries to listening
   }
 
   private fun pendingFile(context: Context) = File(context.filesDir, "import-pending.json")
