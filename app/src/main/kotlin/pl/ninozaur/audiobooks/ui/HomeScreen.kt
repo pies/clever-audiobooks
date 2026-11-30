@@ -1,6 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
 import androidx.compose.ui.res.pluralStringResource
+import pl.ninozaur.audiobooks.BuildConfig
 import pl.ninozaur.audiobooks.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -97,7 +98,7 @@ fun HomeScreen(
       TopAppBar(
         title = { Text(stringResource(R.string.home_title)) },
         actions = {
-          IconButton(onClick = { shopping = true }) { Icon(Icons.Default.ShoppingBag, stringResource(R.string.home_shop)) }
+          if (BuildConfig.SHOPS) IconButton(onClick = { shopping = true }) { Icon(Icons.Default.ShoppingBag, stringResource(R.string.home_shop)) }
           IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, stringResource(R.string.settings)) }
         },
       )
@@ -183,7 +184,7 @@ fun HomeScreen(
           items(next, key = { it.key }) { m ->
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
               Text("${m.series} #${m.index}", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-              TextButton(onClick = {
+              if (BuildConfig.SHOPS) TextButton(onClick = {
                 shopFor = listOfNotNull(firstAuthor(m.author), m.series, "${m.index}").joinToString(" ")
                 shopping = true
               }) { Text(stringResource(R.string.find)) }

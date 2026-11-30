@@ -1,6 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
 import pl.ninozaur.audiobooks.playback.showsPause
+import pl.ninozaur.audiobooks.BuildConfig
 import pl.ninozaur.audiobooks.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
@@ -139,7 +140,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
                   controller?.seekTo(0, 0)
                   app.scope.launch { markNotStarted(app, b) }
                 })
-                DropdownMenuItem(text = { Text(if (b.series != null) stringResource(R.string.find_more_of, b.series) else stringResource(R.string.find_in_stores)) }, onClick = { shopping = true; moreMenu = false })
+                if (BuildConfig.SHOPS) DropdownMenuItem(text = { Text(if (b.series != null) stringResource(R.string.find_more_of, b.series) else stringResource(R.string.find_in_stores)) }, onClick = { shopping = true; moreMenu = false })
                 chapterSearchLabel(b)?.let { label ->
                   DropdownMenuItem(text = { Text(label) }, onClick = { findChaptersNow(context, b); moreMenu = false })
                 }

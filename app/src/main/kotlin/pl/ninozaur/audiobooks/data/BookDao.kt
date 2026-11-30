@@ -250,9 +250,6 @@ interface BookDao {
         lookedUp = existing.lookedUp,
         // Tags that say win; otherwise what the lookup found.
         language = book.language ?: existing.language,
-        eqPreset = existing.eqPreset,
-        skipSilence = existing.skipSilence,
-        evenVolume = existing.evenVolume,
         asleepTrack = existing.asleepTrack,
         asleepMs = existing.asleepMs,
         finishedAt = existing.finishedAt,

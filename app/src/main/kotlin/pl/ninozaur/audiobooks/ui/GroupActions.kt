@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import pl.ninozaur.audiobooks.BuildConfig
 import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.BookProgress
@@ -95,7 +96,7 @@ fun GroupActions(group: BookGroup, downloading: Map<Long, Float>, onDismiss: () 
           app.scope.launch { books.forEach { app.db.books().setStarred(it.id, !allStarred) } }
           onDismiss()
         }
-        MenuRow(Icons.Default.ShoppingBag, stringResource(R.string.group_find_more, group.title)) { shopping = true }
+        if (BuildConfig.SHOPS) MenuRow(Icons.Default.ShoppingBag, stringResource(R.string.group_find_more, group.title)) { shopping = true }
         if (toDownload.isNotEmpty()) MenuRow(Icons.Default.Download, stringResource(R.string.group_download)) { confirm = "download" }
         val going = books.filter { it.id in downloading }
         if (going.isNotEmpty()) MenuRow(Icons.Default.Close, stringResource(R.string.stop_download)) { going.forEach { DownloadWorker.cancel(context, it.id) }; onDismiss() }

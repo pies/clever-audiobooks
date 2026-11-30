@@ -42,7 +42,8 @@ There are two editions: **full**, to install yourself, and **store** (`./gradlew
 for Google Play. They look books up the same way. Books are looked up through the lookup service
 (a separate server); without its address and key in `local.properties` (`LOOKUP_API_URL`,
 `LOOKUP_API_KEY`) the app plays everything but finds no series or covers online. The full edition
-can use a second key, `LOOKUP_API_FULL_KEY`, with which the service also asks Audible.
+can use a second key, `LOOKUP_API_FULL_KEY`, with which the service also asks Audible. Only the
+full edition has "Find to buy" links to shops.
 
 The build downloads the Whisper model (`ggml-tiny-q5_1.bin`, 32 MB) and checks its SHA-256. The
 native library is built for arm64-v8a phones only.

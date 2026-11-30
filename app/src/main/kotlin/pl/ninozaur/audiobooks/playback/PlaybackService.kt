@@ -70,6 +70,13 @@ class PlaybackService : MediaLibraryService() {
   /** A seek to where another device left off: already saved, not a change of this device's. */
   private var syncedSeek = false
 
+  /**
+   * The loaded book has played, or the listener moved in it, since it was loaded. Until then its
+   * place isn't saved: loading starts a little before it (smart rewind), and saving that would move
+   * the place back, and make this device look like the one listened on last, at every opening.
+   */
+  private var moved = false
+
   /** Another device moved a book's place: if it's loaded here and paused, it goes there too. */
   private fun followSync() {
     scope.launch {
@@ -117,6 +124,7 @@ class PlaybackService : MediaLibraryService() {
     followSync()
     player.addListener(object : Player.Listener {
       override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (isPlaying) moved = true
         savePosition()
         if (isPlaying) { listenTick = SystemClock.elapsedRealtime(); startSaver() } else { countListening(); saver?.cancel() }
       }
@@ -137,7 +145,7 @@ class PlaybackService : MediaLibraryService() {
       // Seeks, including the sleep timer's step back, are saved right away.
       override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
         if (reason == Player.DISCONTINUITY_REASON_SEEK) {
-          if (syncedSeek) syncedSeek = false else savePosition()
+          if (syncedSeek) syncedSeek = false else { moved = true; savePosition() }
           if (sleep.isRunning) sleep.noteInteraction()
           player.refreshTitle()
         }
@@ -237,9 +245,10 @@ class PlaybackService : MediaLibraryService() {
   private suspend fun savePositionNow(finished: Boolean = false) {
     val id = currentBookId() ?: return
     val idx = player.currentMediaItemIndex
+    app.settings.lastBookId = id
+    if (!moved && !finished) return
     val pos = if (finished) 0L else player.currentPosition.coerceAtLeast(0)
     db.savePosition(id, if (finished) 0 else idx, pos, finished)
-    app.settings.lastBookId = id
   }
 
   /**
@@ -396,6 +405,7 @@ class PlaybackService : MediaLibraryService() {
     val start = if (back > 0) PauseMaps.cached(this, tracks[idx].uri)?.let { PauseMaps.sentenceStart(it, target, 4_000) } ?: target else target
     preparePauses(tracks, idx)
     pausedAt = 0
+    moved = false
     loadedBook = book
     player.bookTitle = book.title
     player.chapters = db.chapters(bookId)

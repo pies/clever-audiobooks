@@ -36,7 +36,7 @@ The service asks public catalogues and bookshops about the book: Wikidata, Open 
 
 **Sync between devices.** Off unless you turn it on. When it's on, the app keeps a file in a hidden folder of your own Google Drive that only this app can see (Google calls it the app data folder); the app can't see anything else in your Drive. The file holds each book's title and author, where you are in it, stars, hidden books, sound, series corrections and language, and your listening statistics, along with the device's model name, so your other devices can carry on where you left off. Folders, shares and settings are not in it. Turning sync off removes this device's file. The file is stored by Google, under Google's privacy policy; it is never sent anywhere else.
 
-**Shops.** "Find to buy" opens a shop's search page in your browser, with the title or series you searched for. What happens there is up to the shop.
+**Shops.** In the edition installed outside Google Play, "Find to buy" opens a shop's search page in your browser, with the title or series you searched for. What happens there is up to the shop.
 
 ## Crash reports
 

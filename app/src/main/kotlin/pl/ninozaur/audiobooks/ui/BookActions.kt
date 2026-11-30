@@ -39,6 +39,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import pl.ninozaur.audiobooks.BuildConfig
 import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.BookProgress
@@ -89,7 +90,7 @@ fun BookActions(item: BookProgress, downloading: Map<Long, Float>, onDismiss: ()
         )
         MenuRow(Icons.Default.Image, stringResource(R.string.choose_cover)) { choosingCover = true }
         // For a book in a series, this looks for the series, so the next book is easy to find.
-        MenuRow(Icons.Default.ShoppingBag, if (b.series != null) stringResource(R.string.find_more_of, b.series) else stringResource(R.string.find_in_stores)) { shopping = true }
+        if (BuildConfig.SHOPS) MenuRow(Icons.Default.ShoppingBag, if (b.series != null) stringResource(R.string.find_more_of, b.series) else stringResource(R.string.find_in_stores)) { shopping = true }
         chapterSearchLabel(b)?.let { label -> MenuRow(Icons.Default.Hearing, label) { findChaptersNow(context, b); onDismiss() } }
         if (!b.finished) MenuRow(Icons.Default.DoneAll, stringResource(R.string.mark_finished)) { app.scope.launch { markFinished(app, b) }; onDismiss() }
         if (b.finished || b.lastPlayedAt > 0) MenuRow(Icons.Default.RestartAlt, stringResource(R.string.mark_not_started)) { app.scope.launch { markNotStarted(app, b) }; onDismiss() }

@@ -30,7 +30,7 @@ interface NameDao {
   suspend fun add(name: Name): Long
 }
 
-@Database(entities = [Book::class, Track::class, Name::class, Chapter::class, Listening::class], version = 14, exportSchema = false)
+@Database(entities = [Book::class, Track::class, Name::class, Chapter::class, Listening::class], version = 15, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
   abstract fun books(): BookDao
   abstract fun names(): NameDao
@@ -38,10 +38,37 @@ abstract class AppDatabase : RoomDatabase() {
   companion object {
     fun create(context: Context): AppDatabase =
       Room.databaseBuilder(context, AppDatabase::class.java, "audiobooks.db")
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
         .build()
 
-    /** Sound options per book, combinable, replacing one equaliser preset. */
+    /**
+     * The old per-book sound columns (equaliser preset, skip silence, even volume) go: [Book.audio]
+     * replaced them. SQLite before Android 14 can't drop a column, so the table is made again. The
+     * books' files and chapters are kept aside meanwhile: with foreign keys on, dropping the old
+     * table would delete them too.
+     */
+    private val MIGRATION_14_15 = object : Migration(14, 15) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        val cols = "id, sourceKey, sourceId, title, author, coverUri, durationMs, trackIndex, positionMs, speed, lastPlayedAt, addedAt, finished, localDir, starred, hiddenBy, series, seriesIndex, lookedUp, lookupAfter, lookupTries, language, asleepTrack, asleepMs, chaptersChecked, whisperChecked, finishedAt, audio, hidden"
+        db.execSQL("CREATE TABLE IF NOT EXISTS `books_new` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sourceKey` TEXT NOT NULL, `sourceId` TEXT, `title` TEXT NOT NULL, `author` TEXT, `coverUri` TEXT, `durationMs` INTEGER NOT NULL, `trackIndex` INTEGER NOT NULL, `positionMs` INTEGER NOT NULL, `speed` REAL NOT NULL, `lastPlayedAt` INTEGER NOT NULL, `addedAt` INTEGER NOT NULL, `finished` INTEGER NOT NULL, `localDir` TEXT, `starred` INTEGER NOT NULL DEFAULT 0, `hiddenBy` INTEGER, `series` TEXT, `seriesIndex` REAL, `lookedUp` INTEGER NOT NULL DEFAULT 0, `lookupAfter` INTEGER NOT NULL DEFAULT 0, `lookupTries` INTEGER NOT NULL DEFAULT 0, `language` TEXT, `asleepTrack` INTEGER, `asleepMs` INTEGER, `chaptersChecked` INTEGER NOT NULL DEFAULT 0, `whisperChecked` INTEGER NOT NULL DEFAULT 0, `finishedAt` INTEGER NOT NULL DEFAULT 0, `audio` TEXT, `hidden` INTEGER NOT NULL DEFAULT 0)")
+        db.execSQL("INSERT INTO books_new ($cols) SELECT $cols FROM books")
+        db.execSQL("CREATE TEMP TABLE tracks_kept AS SELECT * FROM tracks")
+        db.execSQL("CREATE TEMP TABLE chapters_kept AS SELECT * FROM chapters")
+        // New books' ids go on from where they were, not from the highest one left.
+        db.execSQL("CREATE TEMP TABLE seq_kept AS SELECT seq FROM sqlite_sequence WHERE name = 'books'")
+        db.execSQL("DROP TABLE books")
+        db.execSQL("ALTER TABLE books_new RENAME TO books")
+        db.execSQL("UPDATE sqlite_sequence SET seq = max(seq, coalesce((SELECT seq FROM seq_kept), 0)) WHERE name = 'books'")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_books_sourceKey` ON `books` (`sourceKey`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_books_sourceId` ON `books` (`sourceId`)")
+        db.execSQL("INSERT OR IGNORE INTO tracks SELECT * FROM tracks_kept")
+        db.execSQL("INSERT OR IGNORE INTO chapters SELECT * FROM chapters_kept")
+        db.execSQL("DROP TABLE tracks_kept")
+        db.execSQL("DROP TABLE chapters_kept")
+        db.execSQL("DROP TABLE seq_kept")
+      }
+    }
+
     /** Books the lookup service queued for the shops are asked again later. */
     private val MIGRATION_13_14 = object : Migration(13, 14) {
       override fun migrate(db: SupportSQLiteDatabase) {
@@ -70,6 +97,7 @@ abstract class AppDatabase : RoomDatabase() {
       }
     }
 
+    /** Sound options per book, combinable, replacing one equaliser preset. */
     private val MIGRATION_10_11 = object : Migration(10, 11) {
       override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE books ADD COLUMN audio TEXT")

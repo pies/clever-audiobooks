@@ -48,11 +48,6 @@ data class Book(
   @ColumnInfo(defaultValue = "0") val lookupTries: Int = 0,
   /** "pl", "en", or null when not known: from the tags, else from the lookup. */
   val language: String? = null,
-  /** Equaliser preset for this book; null: the default one (Settings). */
-  val eqPreset: String? = null,
-  /** Per-book overrides of the defaults in Settings; null: the default. */
-  val skipSilence: Boolean? = null,
-  val evenVolume: Boolean? = null,
   /** Where the listener last did something before the sleep timer stopped playback ("where did I fall asleep"). */
   val asleepTrack: Int? = null,
   val asleepMs: Long? = null,
