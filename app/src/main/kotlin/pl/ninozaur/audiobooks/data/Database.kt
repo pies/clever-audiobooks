@@ -255,6 +255,15 @@ interface BookDao {
   @Query("UPDATE books SET whisperChecked = 1 WHERE id = :id")
   suspend fun setWhisperChecked(id: Long)
 
+  /** Every book waiting for Whisper to listen for spoken chapters, in the order it will (for the work page). */
+  @Query(
+    "SELECT * FROM books b WHERE whisperChecked = 0 AND chaptersChecked = 1 AND hiddenBy IS NULL AND hidden = 0 " +
+      "AND NOT EXISTS (SELECT 1 FROM chapters c WHERE c.bookId = b.id) " +
+      "AND EXISTS (SELECT 1 FROM tracks t WHERE t.bookId = b.id AND t.durationMs > :minTrackMs) " +
+      "ORDER BY starred DESC, lastPlayedAt DESC"
+  )
+  fun observeWhisperQueue(minTrackMs: Long): Flow<List<Book>>
+
   // ---------- finished, per-book settings, falling asleep ----------
   /** Finished: off the bedside table, back to the start. */
   @Query("UPDATE books SET finished = 1, finishedAt = :now, trackIndex = 0, positionMs = 0, starred = 0 WHERE id = :id")

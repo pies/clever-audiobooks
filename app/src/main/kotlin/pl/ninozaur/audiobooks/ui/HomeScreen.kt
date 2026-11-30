@@ -67,6 +67,7 @@ fun HomeScreen(
   onLibrary: () -> Unit,
   onSources: () -> Unit,
   onSettings: () -> Unit,
+  onWork: () -> Unit,
 ) {
   val context = LocalContext.current
   var crash by remember { mutableStateOf(pl.ninozaur.audiobooks.CrashReports.pending(context)) }
@@ -104,7 +105,7 @@ fun HomeScreen(
     bottomBar = {
       Column {
         val current = all.firstOrNull { it.book.id == ui.bookId }
-        ScanStatus(atBottomEdge = current == null)
+        ScanStatus(atBottomEdge = current == null, onClick = onWork)
         if (current != null) MiniPlayer(current, ui, controller, onOpenPlayer)
       }
     },

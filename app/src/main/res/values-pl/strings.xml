@@ -330,6 +330,26 @@
     <string name="where_downloading">Pobieranie do tego telefonu.</string>
     <string name="where_local">W tym telefonie.</string>
     <string name="where_remote">Gra z komputera przez WiFi.</string>
+    <string name="work_chapters">Czytanie list rozdziałów</string>
+    <string name="work_done_of">Gotowe: %1$d z %2$d</string>
+    <string name="work_downloads_when">Książki z nocnego stolika pobierają się przez WiFi podczas ładowania</string>
+    <string name="work_language">Rozpoznawanie języka</string>
+    <string name="work_language_how">Książki, których wyszukiwanie nie rozpoznało: kilka sekund każdej jest odsłuchiwanych w telefonie</string>
+    <string name="work_lookup">Szukanie serii i okładek</string>
+    <string name="work_lookup_again">%1$s · ponownie o %2$s</string>
+    <string name="work_lookup_off">Wyłączone: ta wersja nie ma usługi wyszukiwania</string>
+    <string name="work_next">Następne</string>
+    <string name="work_nothing">Nic nie czeka</string>
+    <string name="work_now">Teraz: %1$s</string>
+    <string name="work_percent">%1$s · %2$d%%</string>
+    <string name="work_scan">Szukanie książek</string>
+    <string name="work_scan_last">Ostatnio %1$s</string>
+    <string name="work_scan_never">Jeszcze nie</string>
+    <string name="work_scan_when">Znowu przy otwarciu aplikacji, jeśli minęły 3 godziny, i co 4 godziny</string>
+    <string name="work_spoken">Słuchanie zapowiedzi rozdziałów</string>
+    <string name="work_spoken_off">Wyłączone w ustawieniach</string>
+    <string name="work_spoken_when">Gdy telefon się ładuje</string>
+    <string name="work_title">Co robi aplikacja</string>
     <string name="wrong_login">Zła nazwa użytkownika lub hasło</string>
     <plurals name="about_days">
         <item quantity="one">, około %d dnia</item>
@@ -390,5 +410,11 @@
         <item quantity="few">brakuje %d</item>
         <item quantity="many">brakuje %d</item>
         <item quantity="other">brakuje %d</item>
+    </plurals>
+    <plurals name="work_more">
+        <item quantity="one">i jeszcze %d</item>
+        <item quantity="few">i jeszcze %d</item>
+        <item quantity="many">i jeszcze %d</item>
+        <item quantity="other">i jeszcze %d</item>
     </plurals>
 </resources>

@@ -129,6 +129,7 @@ fun LibraryScreen(
   onPlay: (Long) -> Unit,
   onOpenPlayer: () -> Unit,
   onSources: () -> Unit,
+  onWork: () -> Unit,
   onBack: () -> Unit,
 ) {
   val context = LocalContext.current
@@ -240,7 +241,7 @@ fun LibraryScreen(
     bottomBar = {
       Column {
         val current = books?.firstOrNull { it.book.id == ui.bookId }
-        ScanStatus(atBottomEdge = current == null)
+        ScanStatus(atBottomEdge = current == null, onClick = onWork)
         if (current != null) MiniPlayer(current, ui, controller, onOpenPlayer)
       }
     },
@@ -466,7 +467,7 @@ fun rememberDownloads(): Map<Long, Float> {
 private val SCAN_COUNT = Regex("(\\d+) \\S+ (\\d+)")
 
 @Composable
-fun ScanStatus(atBottomEdge: Boolean = true) {
+fun ScanStatus(atBottomEdge: Boolean = true, onClick: () -> Unit = {}) {
   val context = LocalContext.current
   val wm = WorkManager.getInstance(context)
   val scans by remember { wm.getWorkInfosByTagFlow(LibraryScanWorker.TAG) }.collectAsState(initial = emptyList())
@@ -505,7 +506,8 @@ fun ScanStatus(atBottomEdge: Boolean = true) {
   val color = MaterialTheme.colorScheme.secondaryContainer
   // Under the list, above the player: what the library is doing in the background. Its background
   // fills from the left as the work gets done; quieter than a running progress line.
-  Surface(tonalElevation = 2.dp) {
+  // Touched: what's been done and what's next.
+  Surface(tonalElevation = 2.dp, modifier = Modifier.clickable(onClick = onClick)) {
     Box(
       Modifier.fillMaxWidth()
         .drawBehind { drawRect(color, size = size.copy(width = size.width * fill)) }

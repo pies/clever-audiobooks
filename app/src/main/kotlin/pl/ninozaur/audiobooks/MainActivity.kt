@@ -92,7 +92,9 @@ class MainActivity : ComponentActivity() {
     // Screens: "home", "library", "player", "sources", "computer".
     // Debug builds: "adb shell am start -n pl.ninozaur.audiobooks/.MainActivity --ez showWelcome true" shows the guide again.
     val showWelcome = BuildConfig.DEBUG && intent.getBooleanExtra("showWelcome", false)
-    var screen by rememberSaveable { mutableStateOf(if (settings.welcomed && !showWelcome) "home" else "welcome") }
+    // Debug builds: "--es screen work" (or any screen's name) opens that screen.
+    val debugScreen = if (BuildConfig.DEBUG) intent.getStringExtra("screen") else null
+    var screen by rememberSaveable { mutableStateOf(debugScreen ?: if (settings.welcomed && !showWelcome) "home" else "welcome") }
     var browsedAt by remember { mutableLongStateOf(settings.libraryBrowsedAt) }
     // Books added after this show as "New" in the library; set when the library is opened.
     var newSince by rememberSaveable { mutableLongStateOf(browsedAt) }
@@ -172,11 +174,13 @@ class MainActivity : ComponentActivity() {
     // Settings opened from the player's sleep or sound dialog starts at that section and goes back there.
     var settingsSection by remember { mutableStateOf<String?>(null) }
     var settingsBack by remember { mutableStateOf("home") }
+    var workBack by remember { mutableStateOf("home") }
     BackHandler(screen != "home" && screen != "welcome") {
       screen = when (screen) {
         "computer" -> "sources"
         "sources", "stats", "hidden" -> "settings"
         "settings" -> settingsBack
+        "work" -> workBack
         else -> "home"
       }
     }
@@ -196,6 +200,7 @@ class MainActivity : ComponentActivity() {
         onHidden = { screen = "hidden" },
       )
       "hidden" -> pl.ninozaur.audiobooks.ui.HiddenBooksScreen(onBack = { screen = "settings" })
+      "work" -> pl.ninozaur.audiobooks.ui.WorkScreen(onBack = { screen = workBack })
       "stats" -> pl.ninozaur.audiobooks.ui.StatsScreen(onBack = { screen = "settings" })
       "computer" -> ComputerScreen(onBack = { screen = "sources" }, onAdded = { screen = "home" })
       "library" -> LibraryScreen(
@@ -205,6 +210,7 @@ class MainActivity : ComponentActivity() {
         onPlay = ::play,
         onOpenPlayer = { screen = "player" },
         onSources = { screen = "sources" },
+        onWork = { workBack = "library"; screen = "work" },
         onBack = { screen = "home" },
       )
       else -> HomeScreen(
@@ -221,6 +227,7 @@ class MainActivity : ComponentActivity() {
         },
         onSources = { screen = "sources" },
         onSettings = { settingsSection = null; settingsBack = "home"; screen = "settings" },
+        onWork = { workBack = "home"; screen = "work" },
       )
     }
   }

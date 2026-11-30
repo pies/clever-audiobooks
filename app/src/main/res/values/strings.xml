@@ -331,6 +331,26 @@
     <string name="where_downloading">Downloading to this phone.</string>
     <string name="where_local">On this phone.</string>
     <string name="where_remote">Plays from the computer over WiFi.</string>
+    <string name="work_chapters">Reading chapter lists</string>
+    <string name="work_done_of">%1$d of %2$d done</string>
+    <string name="work_downloads_when">Books on the bedside table download on WiFi while charging</string>
+    <string name="work_language">Telling the language</string>
+    <string name="work_language_how">Books the lookup couldn\'t place: a few seconds of each are listened to on the phone</string>
+    <string name="work_lookup">Finding series and covers</string>
+    <string name="work_lookup_again">%1$s · asked again at %2$s</string>
+    <string name="work_lookup_off">Off: this build has no lookup service</string>
+    <string name="work_next">Next</string>
+    <string name="work_nothing">Nothing waiting</string>
+    <string name="work_now">Now: %1$s</string>
+    <string name="work_percent">%1$s · %2$d%%</string>
+    <string name="work_scan">Finding books</string>
+    <string name="work_scan_last">Last done %1$s</string>
+    <string name="work_scan_never">Not done yet</string>
+    <string name="work_scan_when">Again when the app opens, if it\'s been 3 hours, and every 4 hours</string>
+    <string name="work_spoken">Listening for spoken chapters</string>
+    <string name="work_spoken_off">Off in Settings</string>
+    <string name="work_spoken_when">While the phone is charging</string>
+    <string name="work_title">What the app is doing</string>
     <string name="wrong_login">Wrong user name or password</string>
     <plurals name="about_days">
         <item quantity="one">, about %d day</item>
@@ -371,5 +391,9 @@
     <plurals name="missing_count">
         <item quantity="one">%d missing</item>
         <item quantity="other">%d missing</item>
+    </plurals>
+    <plurals name="work_more">
+        <item quantity="one">and %d more</item>
+        <item quantity="other">and %d more</item>
     </plurals>
 </resources>

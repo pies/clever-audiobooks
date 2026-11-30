@@ -511,7 +511,7 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
         dao.book(only)?.let { listen(it) }
         start(applicationContext)  // the background search carries on afterwards
       } else {
-        while (true) listen(dao.nextForWhisper(20 * 60_000L) ?: break)
+        while (true) listen(dao.nextForWhisper(MIN_TRACK_MS) ?: break)
       }
     } catch (e: IOException) {
       return Result.retry()
@@ -629,6 +629,8 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
   }
 
   companion object {
+    /** Books with a file this long or longer and no chapters are listened to. */
+    const val MIN_TRACK_MS = 20 * 60_000L
     const val NAME = "whisper-chapters"
     const val TAG = "whisper-chapters"
     const val KEY_BOOK = "book"
