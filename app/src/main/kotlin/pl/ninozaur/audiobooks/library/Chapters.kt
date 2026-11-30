@@ -34,42 +34,20 @@ object ChapterReader {
   }
 
   // ---------- MP4 ----------
-  private class Atom(val type: String, val start: Long, val size: Long, val header: Int) {
-    val body get() = start + header
-    val end get() = start + size
-  }
+  private fun child(b: Bytes, parent: Mp4Atom, type: String, skip: Int = 0) =
+    mp4Atoms(b, parent.body + skip, parent.end).firstOrNull { it.type == type }
 
-  private fun atoms(b: Bytes, from: Long, to: Long): List<Atom> {
-    val out = mutableListOf<Atom>()
-    var p = from
-    while (p + 8 <= to) {
-      val h = ByteBuffer.wrap(b.read(p, 16.coerceAtMost((to - p).toInt())))
-      var size = h.int.toLong() and 0xffffffffL
-      val type = String(ByteArray(4).also { h.get(it) }, Charsets.ISO_8859_1)
-      var header = 8
-      if (size == 1L && h.remaining() >= 8) { size = h.long; header = 16 }
-      if (size == 0L) size = to - p
-      if (size < header) break
-      out += Atom(type, p, size, header)
-      p += size
-    }
-    return out
-  }
-
-  private fun child(b: Bytes, parent: Atom, type: String, skip: Int = 0) =
-    atoms(b, parent.body + skip, parent.end).firstOrNull { it.type == type }
-
-  private fun children(b: Bytes, parent: Atom, type: String) = atoms(b, parent.body, parent.end).filter { it.type == type }
+  private fun children(b: Bytes, parent: Mp4Atom, type: String) = mp4Atoms(b, parent.body, parent.end).filter { it.type == type }
 
   private fun mp4(b: Bytes): List<FileChapter> {
-    val moov = atoms(b, 0, b.size).firstOrNull { it.type == "moov" } ?: return emptyList()
+    val moov = mp4Atoms(b, 0, b.size).firstOrNull { it.type == "moov" } ?: return emptyList()
     if (moov.size > 64 * 1024 * 1024) return emptyList()
     nero(b, moov).takeIf { it.isNotEmpty() }?.let { return it }
     return quicktime(b, moov)
   }
 
   /** moov/udta/chpl: version, flags, (reserved), count, then [start in 100 ns, title length, title]. */
-  private fun nero(b: Bytes, moov: Atom): List<FileChapter> {
+  private fun nero(b: Bytes, moov: Mp4Atom): List<FileChapter> {
     val udta = child(b, moov, "udta") ?: return emptyList()
     val chpl = child(b, udta, "chpl") ?: return emptyList()
     val d = ByteBuffer.wrap(b.read(chpl.body, (chpl.size - chpl.header).toInt()))
@@ -85,7 +63,7 @@ object ChapterReader {
   }
 
   /** The audio track's tref/chap names a text track; its samples are the chapter titles, its times their starts. */
-  private fun quicktime(b: Bytes, moov: Atom): List<FileChapter> {
+  private fun quicktime(b: Bytes, moov: Mp4Atom): List<FileChapter> {
     val traks = children(b, moov, "trak")
     val chapId = traks.firstNotNullOfOrNull { t ->
       child(b, t, "tref")?.let { tref -> child(b, tref, "chap") }?.let { chap -> ByteBuffer.wrap(b.read(chap.body, 4)).int }
@@ -197,14 +175,7 @@ object ChapterReader {
   }
 
   private fun text(tag: ByteArray, start: Int, len: Int, keepNul: Boolean = false): String {
-    if (len <= 1) return ""
-    val body = tag.copyOfRange(start + 1, start + len)
-    val s = when (tag[start].toInt()) {
-      1 -> String(body, Charsets.UTF_16)
-      2 -> String(body, Charsets.UTF_16BE)
-      3 -> String(body, Charsets.UTF_8)
-      else -> String(body, Charsets.ISO_8859_1)
-    }.replace("﻿", "")
+    val s = id3Text(tag.copyOfRange(start, start + len)).replace("\ufeff", "")
     return if (keepNul) s else s.trimEnd('\u0000').trim()
   }
 

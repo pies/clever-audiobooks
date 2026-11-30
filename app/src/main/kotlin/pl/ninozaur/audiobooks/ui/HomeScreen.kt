@@ -114,14 +114,7 @@ fun HomeScreen(
       // Not read yet (only just after the app starts): nothing, rather than an empty table.
       if (books == null) return@Column
       if (all.isEmpty() && app.settings.sources.isEmpty()) {
-        Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-          Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleLarge)
-            Text(stringResource(R.string.home_empty_text), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = addFolder) { Text(stringResource(R.string.add_phone_folder)) }
-            TextButton(onClick = onSources) { Text(stringResource(R.string.add_shared_folder)) }
-          }
-        }
+        EmptyLibrary(onAddFolder = addFolder, onSources = onSources)
         return@Column
       }
       LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {

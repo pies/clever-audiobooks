@@ -12,7 +12,7 @@ import org.junit.runner.RunWith
 import pl.ninozaur.audiobooks.library.SpokenLanguage
 import pl.ninozaur.audiobooks.library.Whisper
 import pl.ninozaur.audiobooks.library.chapterCandidates
-import pl.ninozaur.audiobooks.library.spokenChapterTitle
+import pl.ninozaur.audiobooks.library.parseAnnouncement
 
 /**
  * Not a test: measures finding spoken chapters on the phone. Needs clips pushed to the app's
@@ -53,7 +53,7 @@ class ChapterBench {
         val pcm = floats(f)
         val t = SystemClock.elapsedRealtime()
         val text = Whisper.transcribe(handle, pcm, lang(f), 4)?.let { String(it, Charsets.UTF_8) }
-        log("whisper ${f.name}: ${SystemClock.elapsedRealtime() - t} ms | $text | chapter: ${text?.let(::spokenChapterTitle)}")
+        log("whisper ${f.name}: ${SystemClock.elapsedRealtime() - t} ms | $text | chapter: ${text?.let(::parseAnnouncement)?.title}")
       }
     } finally {
       Whisper.free(handle)

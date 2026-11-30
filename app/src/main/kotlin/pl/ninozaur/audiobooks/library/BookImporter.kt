@@ -679,20 +679,10 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
 
   companion object {
     /**
-     * Unpacks a zip, dropping a single wrapping folder and macOS junk. Polish zips made on Windows
-     * often store names in CP852 instead of UTF-8, so that is tried when UTF-8 fails.
+     * Calls [write] with each file's path (wrapper folder and macOS junk removed) and contents.
+     * Polish zips made on Windows often store names in CP852 instead of UTF-8, so that is tried
+     * when UTF-8 fails.
      */
-    fun unzip(zip: File, dest: File) {
-      val root = dest.canonicalPath
-      unzipEntries(zip) { path, input ->
-        val out = File(dest, path)
-        require(out.canonicalPath.startsWith(root + File.separator)) { "Bad zip entry $path" }
-        out.parentFile?.mkdirs()
-        out.outputStream().use { input.copyTo(it) }
-      }
-    }
-
-    /** Calls [write] with each file's path (wrapper folder removed) and contents. */
     fun unzipEntries(zip: File, write: (String, java.io.InputStream) -> Unit) {
       val zf = listOf(Charsets.UTF_8, Charset.forName("CP852")).firstNotNullOfOrNull { cs ->
         // A wrong charset fails either when opening (JVM) or when reading names (some Androids).

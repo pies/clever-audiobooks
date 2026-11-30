@@ -217,71 +217,8 @@ class LanguageWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
 
 /**
- * Where speech starts again after a long pause, in ms: the likely chapter breaks of a file.
- * Decodes the whole file once, measuring loudness in 50 ms steps; a pause is at least [minPauseMs]
- * well below the file's usual quiet level.
- */
-fun pauses(context: Context, uri: String, headers: Map<String, String>?, minPauseMs: Long = 1_200): List<Pause> {
-  val ex = MediaExtractor()
-  var codec: MediaCodec? = null
-  val levels = ArrayList<Float>()
-  try {
-    ex.setDataSource(context, Uri.parse(uri), headers)
-    val track = (0 until ex.trackCount).firstOrNull { ex.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: return emptyList()
-    ex.selectTrack(track)
-    val format = ex.getTrackFormat(track)
-    codec = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!).apply { configure(format, null, null, 0); start() }
-    var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-    var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-    var floatPcm = false
-    var window = rate / 20
-    var sum = 0.0
-    var count = 0
-    val info = MediaCodec.BufferInfo()
-    var inputDone = false
-    while (true) {
-      if (!inputDone) {
-        val i = codec.dequeueInputBuffer(10_000)
-        if (i >= 0) {
-          val n = ex.readSampleData(codec.getInputBuffer(i)!!, 0)
-          if (n < 0) { codec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inputDone = true }
-          else { codec.queueInputBuffer(i, 0, n, ex.sampleTime, 0); ex.advance() }
-        }
-      }
-      val o = codec.dequeueOutputBuffer(info, 10_000)
-      if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-        val f = codec.outputFormat
-        rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE); channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT); window = rate / 20
-        floatPcm = f.containsKey(MediaFormat.KEY_PCM_ENCODING) && f.getInteger(MediaFormat.KEY_PCM_ENCODING) == android.media.AudioFormat.ENCODING_PCM_FLOAT
-      } else if (o >= 0) {
-        val buf = codec.getOutputBuffer(o)!!.order(ByteOrder.nativeOrder())
-        buf.position(info.offset); buf.limit(info.offset + info.size)
-        if (floatPcm) {
-          val f = buf.asFloatBuffer()
-          while (f.remaining() >= channels) { val v = f.get(); repeat(channels - 1) { f.get() }; sum += v * v; if (++count == window) { levels += (sum / count).toFloat(); sum = 0.0; count = 0 } }
-        } else {
-          val sb = buf.asShortBuffer()
-          while (sb.remaining() >= channels) { val v = sb.get() / 32768f; repeat(channels - 1) { sb.get() }; sum += v * v; if (++count == window) { levels += (sum / count).toFloat(); sum = 0.0; count = 0 } }
-        }
-        codec.releaseOutputBuffer(o, false)
-        if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) break
-      }
-    }
-  } catch (e: Exception) {
-    Log.w("Pauses", "Can't scan $uri", e)
-    return emptyList()
-  } finally {
-    runCatching { codec?.stop() }
-    codec?.release()
-    ex.release()
-  }
-  return findPauseRuns(levels, 50, minPauseMs)
-}
-
-/**
- * Like [pauses], but quicker: the decoder is given input whenever it will take some (instead of
- * one frame, then waiting for output), each decoded block is copied at once, and loudness is
- * measured on every fourth sample of one channel, plenty to tell speech from silence.
+ * Where speech starts again after a long pause ([minPauseMs] or longer), decoding the whole file:
+ * the likely chapter breaks.
  */
 fun pausesFast(context: Context, uri: String, headers: Map<String, String>?, minPauseMs: Long = 1_200): List<Pause> {
   val (_, levels) = levelsBetween(context, uri, headers, 0, Long.MAX_VALUE) ?: return emptyList()
@@ -435,9 +372,7 @@ private fun openAudio(context: Context, uri: String, headers: Map<String, String
 /** A pause in speech: where it ends (speech starts again) and how long it was. */
 data class Pause(val endMs: Long, val lengthMs: Long)
 
-/** Ends of quiet stretches in loudness steps of [stepMs]; quiet: some 23 dB below typical speech (the 60th percentile). */
-fun findPauses(levels: List<Float>, stepMs: Long, minPauseMs: Long): List<Long> = findPauseRuns(levels, stepMs, minPauseMs).map { it.endMs }
-
+/** Quiet stretches in loudness steps of [stepMs]; quiet: some 23 dB below typical speech (the 60th percentile). */
 fun findPauseRuns(levels: List<Float>, stepMs: Long, minPauseMs: Long): List<Pause> {
   if (levels.isEmpty()) return emptyList()
   val quiet = levels.sorted()[levels.size * 3 / 5] * 0.005f + 1e-9f
@@ -477,19 +412,6 @@ fun chapterCandidates(pauses: List<Pause>, durationMs: Long, learned: List<Long>
     if (chosen.none { kotlin.math.abs(it.endMs - p.endMs) < 15_000 }) chosen += p
   }
   return chosen.sortedBy { it.endMs }
-}
-
-private val SPOKEN_CHAPTER = Regex(
-  "^\\W*(chapter|rozdzia[łl]|cz[ęe][śs][ćc]|part|book|ksi[ęe]ga|prologu?e?|prolog|epilogu?e?|epilog|interlude|intermezzo|introduction|wst[ęe]p|preface|przedmowa|afterword|pos[łl]owie)(?!\\p{L})",
-  RegexOption.IGNORE_CASE,
-)
-
-/** A chapter title from what Whisper heard, if it's an announcement ("Chapter 12. The Road"); else null. */
-fun spokenChapterTitle(text: String): String? {
-  val t = text.trim().trimStart('-', '.', ' ', '"')
-  if (!SPOKEN_CHAPTER.containsMatchIn(t)) return null
-  val sentence = t.split(Regex("(?<=[.!?])\\s")).take(2).joinToString(" ").trim().trimEnd('.', ',')
-  return sentence.take(50).replaceFirstChar { it.uppercase() }
 }
 
 /**

@@ -50,7 +50,7 @@ fun id3Language(input: InputStream): String? {
       if (frameSize <= 0 || read + frameSize > size) break
       if ((id == "TLAN" || id == "TXXX") && frameSize < 4096) {
         val data = ByteArray(frameSize).also { s.readFully(it) }
-        val parts = text(data).replace("\uFEFF", "").split('\u0000').map { it.trim() }.filter { it.isNotEmpty() }
+        val parts = id3Text(data).replace("\uFEFF", "").split('\u0000').map { it.trim() }.filter { it.isNotEmpty() }
         when {
           id == "TLAN" -> normalizeLanguage(parts.firstOrNull())?.let { return it }
           parts.size >= 2 && parts[0].equals("LANGUAGE", ignoreCase = true) -> normalizeLanguage(parts[1])?.let { return it }
@@ -71,9 +71,12 @@ private fun synchsafe(b: ByteArray, at: Int) =
 private fun int32(b: ByteArray, at: Int) =
   (b[at].toInt() and 0xff shl 24) or (b[at + 1].toInt() and 0xff shl 16) or (b[at + 2].toInt() and 0xff shl 8) or (b[at + 3].toInt() and 0xff)
 
-/** A text frame's text, after its encoding byte; "\u0000" separates TXXX's description and value. */
-private fun text(data: ByteArray): String {
-  if (data.isEmpty()) return ""
+/**
+ * An ID3 text frame's text: an encoding byte (Latin-1, UTF-16 with a BOM, UTF-16BE, UTF-8) and the
+ * text; "\u0000" separates TXXX's description and value.
+ */
+internal fun id3Text(data: ByteArray): String {
+  if (data.size <= 1) return ""
   val body = data.copyOfRange(1, data.size)
   return when (data[0].toInt()) {
     1 -> String(body, Charsets.UTF_16)

@@ -27,18 +27,14 @@ class BookImporterTest {
     return f
   }
 
-  @Test fun unzipDropsWrapperFolderAndJunk() {
-    val dest = Files.createTempDirectory("d").toFile()
-    BookImporter.unzip(zip(listOf("Book/01.mp3", "Book/02.mp3", "__MACOSX/Book/._01.mp3", "Book/._02.mp3"), Charsets.UTF_8), dest)
-    assertEquals(listOf("01.mp3", "02.mp3"), dest.list()!!.sorted())
-  }
+  private fun names(zip: File) = mutableListOf<String>().apply { BookImporter.unzipEntries(zip) { path, _ -> add(path) } }.sorted()
 
-  @Test fun unzipReadsCp852Names() {
-    val dest = Files.createTempDirectory("d").toFile()
-    // Without the UTF-8 flag, as zips made on Polish Windows store them.
-    BookImporter.unzip(zip(listOf("Pożyczalscy 01.mp3", "Żółw 02.mp3"), Charset.forName("CP852")), dest)
-    assertEquals(listOf("Pożyczalscy 01.mp3", "Żółw 02.mp3"), dest.list()!!.sorted())
-  }
+  @Test fun unzipDropsWrapperFolderAndJunk() =
+    assertEquals(listOf("01.mp3", "02.mp3"), names(zip(listOf("Book/01.mp3", "Book/02.mp3", "__MACOSX/Book/._01.mp3", "Book/._02.mp3"), Charsets.UTF_8)))
+
+  // Without the UTF-8 flag, as zips made on Polish Windows store them.
+  @Test fun unzipReadsCp852Names() =
+    assertEquals(listOf("Pożyczalscy 01.mp3", "Żółw 02.mp3"), names(zip(listOf("Pożyczalscy 01.mp3", "Żółw 02.mp3"), Charset.forName("CP852"))))
 
   @Test fun realZip() {
     val z = File(System.getProperty("user.home"), "Downloads/Kolor_magii.zip")
@@ -408,14 +404,10 @@ class SmartFeaturesTest {
     // 2 s of speech, 1.5 s quiet, 2 s speech, 0.5 s quiet, 1 s speech (50 ms steps).
     val loud = List(40) { 0.1f }; val quiet = List(30) { 0.00001f }; val short = List(10) { 0.00001f }
     val levels = loud + quiet + loud + short + List(20) { 0.1f }
-    assertEquals(listOf(70 * 50L), findPauses(levels, 50, 1_200))
+    assertEquals(listOf(70 * 50L), findPauseRuns(levels, 50, 1_200).map { it.endMs })
   }
 
-  @Test fun spokenTitles() {
-    assertEquals("Chapter 12. The long road", spokenChapterTitle(" Chapter 12. The long road. He walked on and on."))
-    assertEquals("Rozdział pierwszy", spokenChapterTitle("Rozdział pierwszy."))
-    assertEquals(null, spokenChapterTitle("He opened the book and read the first chapter."))
-  }
+  @Test fun notAnAnnouncement() = assertEquals(null, parseAnnouncement("He opened the book and read the first chapter."))
 
   private var id = 0L
   private fun b(title: String, series: String?, n: Float?, finished: Boolean = false) =

@@ -626,7 +626,7 @@ fun MiniPlayer(item: BookProgress, ui: PlayerUi, controller: MediaController?, o
 }
 
 @Composable
-private fun EmptyLibrary(onAddFolder: () -> Unit, onSources: () -> Unit) {
+internal fun EmptyLibrary(onAddFolder: () -> Unit, onSources: () -> Unit) {
   Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
       Text(stringResource(R.string.home_empty_title), style = MaterialTheme.typography.titleLarge)
