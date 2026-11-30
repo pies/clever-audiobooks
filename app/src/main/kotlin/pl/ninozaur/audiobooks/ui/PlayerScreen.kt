@@ -202,12 +202,15 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
                   Text(stringResource(R.string.fell_asleep), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                   IconButton(onClick = { done() }) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
                 }
+                // In listening time, like the timer: at 1.5x, "5 min" goes back 7.5 min of the book.
+                val speed = ui.speed.coerceAtLeast(0.1f)
+                val listened = (span / speed).toLong()
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                   // Steps shorter than the whole by a minute or more; the whole is the last one.
-                  BACK_STEPS_MIN.filter { it * 60_000L <= span - 60_000 }.forEach { min ->
-                    SuggestionChip(onClick = { seekAbs(stoppedAt - min * 60_000L); done() }, label = { Text(stringResource(R.string.back_min, min)) })
+                  BACK_STEPS_MIN.filter { it * 60_000L <= listened - 60_000 }.forEach { min ->
+                    SuggestionChip(onClick = { seekAbs(stoppedAt - (min * 60_000L * speed).toLong()); done() }, label = { Text(stringResource(R.string.back_min, min)) })
                   }
-                  SuggestionChip(onClick = { controller?.seekTo(track, at); done() }, label = { Text(stringResource(R.string.back_all, formatTime(span))) })
+                  SuggestionChip(onClick = { controller?.seekTo(track, at); done() }, label = { Text(stringResource(R.string.back_all, formatTime(listened))) })
                 }
               }
             }
