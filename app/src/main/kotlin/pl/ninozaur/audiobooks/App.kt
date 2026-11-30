@@ -54,25 +54,8 @@ class App : Application() {
     // Which shares answer now, and by which address; checked again whenever the network changes.
     pl.ninozaur.audiobooks.remote.Shares.servers = { settings.servers }
     pl.ninozaur.audiobooks.remote.Shares.start(this, scope)
-    // Chapters heard before titles were tidied ("Chapter 1. The plague The snow came down…") are
-    // tidied once.
-    if (!settings.chapterTitlesTidied) scope.launch {
-      val dao = db.books()
-      for (c in dao.heardChapters()) {
-        val tidy = pl.ninozaur.audiobooks.library.parseAnnouncement(c.title)?.title ?: continue
-        if (tidy != c.title) dao.setChapterTitle(c.bookId, c.idx, tidy)
-      }
-      settings.chapterTitlesTidied = true
-    }
-    // Publishers' collections saved as series before they were told apart: cleared, once.
-    if (!settings.collectionsCleared) scope.launch {
-      val dao = db.books()
-      dao.allCopies().filter { b -> b.series?.let { pl.ninozaur.audiobooks.library.notSeries(it, b.author) } == true }.forEach { dao.clearSeries(it.id) }
-      settings.collectionsCleared = true
-    }
     // Nothing counts as new before the library has ever been opened.
     if (settings.libraryBrowsedAt == 0L) settings.libraryBrowsedAt = System.currentTimeMillis()
-    settings.migrateFolders { uri -> androidx.documentfile.provider.DocumentFile.fromTreeUri(this, android.net.Uri.parse(uri))?.name }
     importer = BookImporter(this, db, settings)
     getSystemService(NotificationManager::class.java).createNotificationChannel(
       NotificationChannel(DOWNLOAD_CHANNEL, getString(R.string.channel_downloads), NotificationManager.IMPORTANCE_LOW)
@@ -80,13 +63,6 @@ class App : Application() {
     // After a restore from backup, covers other than chosen ones are missing: forget them, so the
     // scan and the lookup bring them back.
     scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-      // Covers chosen before they had their own folder (the only covers in the backup) move there.
-      val custom = java.io.File(filesDir, "custom-covers").apply { mkdirs() }
-      db.books().allCopies().filter { it.coverUri?.contains("/covers/custom-") == true }.forEach { b ->
-        val old = java.io.File(android.net.Uri.parse(b.coverUri).path!!)
-        val moved = java.io.File(custom, old.name)
-        if (old.exists() && old.renameTo(moved)) db.books().upsertBook(b.copy(coverUri = android.net.Uri.fromFile(moved).toString()))
-      }
       db.books().allCopies().filter { b ->
         b.coverUri?.startsWith("file:") == true && !java.io.File(android.net.Uri.parse(b.coverUri).path!!).exists()
       }.forEach { db.books().forgetCover(it.id) }
@@ -176,13 +152,6 @@ class Settings(private val prefs: SharedPreferences) {
       ?: sources.firstOrNull { !it.isRemote }?.uri
     set(v) = prefs.edit().putString("libraryFolder", v).apply()
 
-  /** Phone folders saved by the first version, before shares were sources too. */
-  fun migrateFolders(nameOf: (String) -> String?) {
-    val old = prefs.getStringSet("folders", null) ?: return
-    old.forEach { addSource(Source(it, nameOf(it) ?: "Phone folder")) }
-    prefs.edit().remove("folders").remove("knownZips").apply()
-  }
-
   /** When the whole library was last opened; books added after it count as new. */
   var libraryBrowsedAt: Long
     get() = prefs.getLong("libraryBrowsedAt", 0)
@@ -205,11 +174,6 @@ class Settings(private val prefs: SharedPreferences) {
     get() = prefs.getBoolean("shakeToExtend", true)
     set(v) = prefs.edit().putBoolean("shakeToExtend", v).apply()
 
-  /** Folded author and series headers in the library. */
-  var chapterTitlesTidied: Boolean
-    get() = prefs.getBoolean("chapterTitlesTidied", false)
-    set(v) = prefs.edit().putBoolean("chapterTitlesTidied", v).apply()
-
   /** The library's filter: the ticked choices (all of them: no filter). */
   var libraryFilter: Set<pl.ninozaur.audiobooks.library.LibraryFilter>
     get() = prefs.getString("libraryFilter", null)?.split(',')
@@ -222,18 +186,10 @@ class Settings(private val prefs: SharedPreferences) {
       .getOrDefault(pl.ninozaur.audiobooks.library.LibrarySort.SURNAME)
     set(v) = prefs.edit().putString("librarySort", v.name).apply()
 
+  /** Folded author and series headers in the library. */
   var folded: Set<String>
     get() = prefs.getStringSet("folded", emptySet())!!
     set(v) = prefs.edit().putStringSet("folded", v).apply()
-
-  /** Lengths of MP3s on shares read from their headers (once, for books scanned before). */
-  var mp3LengthsFixed: Boolean
-    get() = prefs.getBoolean("mp3Lengths2", false)
-    set(v) = prefs.edit().putBoolean("mp3Lengths2", v).apply()
-
-  var collectionsCleared: Boolean
-    get() = prefs.getBoolean("collectionsCleared", false)
-    set(v) = prefs.edit().putBoolean("collectionsCleared", v).apply()
 
   /** When the last full scan finished. */
   var scannedAt: Long
@@ -271,12 +227,7 @@ class Settings(private val prefs: SharedPreferences) {
    * Sound options for books without their own: whether each is on for all books, and the level it
    * uses (also when turned on for one book).
    */
-  fun soundOn(o: pl.ninozaur.audiobooks.playback.SoundOption): Boolean = prefs.getBoolean("sound.on.${o.key}", when (o) {
-    // From before the options: these two were plain switches.
-    pl.ninozaur.audiobooks.playback.SoundOption.EVEN -> prefs.getBoolean("evenVolume", false)
-    pl.ninozaur.audiobooks.playback.SoundOption.SKIP -> prefs.getBoolean("skipSilence", false)
-    else -> false
-  })
+  fun soundOn(o: pl.ninozaur.audiobooks.playback.SoundOption): Boolean = prefs.getBoolean("sound.on.${o.key}", false)
 
   fun setSoundOn(o: pl.ninozaur.audiobooks.playback.SoundOption, on: Boolean) = prefs.edit().putBoolean("sound.on.${o.key}", on).apply()
 

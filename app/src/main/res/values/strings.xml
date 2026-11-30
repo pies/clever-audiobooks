@@ -24,7 +24,6 @@
     <string name="back_seconds">Back %1$d seconds</string>
     <string name="badge_new">New</string>
     <string name="book_size">Book size: %1$s</string>
-    <string name="book_size_at_least">Book size: at least %1$s</string>
     <string name="book_size_unknown">Book size: …</string>
     <string name="cancel">Cancel</string>
     <string name="cannot_delete">Can\'t delete it: %1$s</string>

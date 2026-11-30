@@ -452,7 +452,7 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
       val old = known[f.key]
       // Reading tags means opening every file (over WiFi for shares); skip books that haven't changed.
       // (A book whose cover was lost, e.g. after a restore, is read again for it.)
-      if (old != null && sameFiles(old, f) && old.durationMs > 0 && (old.coverUri != null || old.lookedUp) && !reread && !needsMp3Lengths(f)) continue
+      if (old != null && sameFiles(old, f) && old.durationMs > 0 && (old.coverUri != null || old.lookedUp) && !reread) continue
       runCatching { save(f, source.uri, addedAt = if (firstScan) 0 else System.currentTimeMillis()) }.onFailure { Log.w(TAG, "Can't add ${f.key}", it) }
     }
     val keys = found.map { it.key }.toSet()
@@ -460,22 +460,11 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
     found.size
   }
 
-  /**
-   * True if the book's files haven't changed since the last scan. Books from the first version
-   * have no file sizes yet; they count as unchanged and get their sizes filled in.
-   */
+  /** True if the book's files haven't changed since the last scan: the same files, the same sizes. */
   private suspend fun sameFiles(book: Book, f: FoundBook): Boolean {
     val tracks = db.books().tracks(book.id)
-    if (tracks.size != f.tracks.size || tracks.zip(f.tracks).any { (t, n) -> t.uri != n.first }) return false
-    if (tracks.zip(f.tracks).all { (t, n) -> t.size == n.third }) return true
-    if (tracks.any { it.size != 0L }) return false
-    db.books().upsertTracks(tracks.zip(f.tracks).map { (t, n) -> t.copy(size = n.third) })
-    return true
+    return tracks.size == f.tracks.size && tracks.zip(f.tracks).all { (t, n) -> t.uri == n.first && t.size == n.third }
   }
-
-  /** MP3s on shares, read before their lengths came from their headers: read again, once. */
-  private fun needsMp3Length(uri: String) = !settings.mp3LengthsFixed && uri.extension() == "mp3" && isShareUri(uri)
-  private fun needsMp3Lengths(f: FoundBook) = f.tracks.any { needsMp3Length(it.first) }
 
   /** Adds or refreshes a book, reading durations, tags and cover from its files. */
   suspend fun save(found: FoundBook, sourceId: String?, addedAt: Long = System.currentTimeMillis()): Long = withContext(Dispatchers.IO) {
@@ -491,7 +480,7 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
       val name = path.substringAfterLast('/').substringBeforeLast('.')
       var duration = 0L
       var title = name
-      val old = known[uri]?.takeIf { it.size == size && it.durationMs > 0 && !needsMp3Length(uri) }
+      val old = known[uri]?.takeIf { it.size == size && it.durationMs > 0 }
       if (old != null && i > 0) return@mapIndexed old.copy(idx = i)
       try {
         setSource(retriever, uri)

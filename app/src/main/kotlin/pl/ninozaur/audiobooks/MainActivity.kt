@@ -62,8 +62,6 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
-    // Installs from before the guide, with folders already: no guide.
-    if (!app.settings.welcomed && app.settings.sources.isNotEmpty()) app.settings.welcomed = true
     // New installs ask for notifications at the end of the guide, with a reason.
     if (Build.VERSION.SDK_INT >= 33 && app.settings.welcomed) {
       registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)

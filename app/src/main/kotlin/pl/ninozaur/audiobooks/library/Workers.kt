@@ -109,7 +109,6 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
     }
     if (reread && !failed && only == null) app.settings.namingVersion = NAMING_VERSION
     if (!failed && only == null) app.settings.scannedAt = System.currentTimeMillis()
-    if (!failed && only == null) app.settings.mp3LengthsFixed = true
     mergeCopies(app.db)
     // An imported backup's books that weren't in the library yet: placed now if they've appeared.
     runCatching { Backup.applyPending(applicationContext) }.onFailure { Log.w("LibraryScan", "Backup entries", it) }
@@ -147,7 +146,7 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
     fun startIfStale(context: Context) {
       val s = context.app.settings
       val age = System.currentTimeMillis() - s.scannedAt
-      if (s.namingVersion >= NAMING_VERSION && s.mp3LengthsFixed && age in 0 until TimeUnit.HOURS.toMillis(3)) return
+      if (s.namingVersion >= NAMING_VERSION && age in 0 until TimeUnit.HOURS.toMillis(3)) return
       start(context)
     }
 

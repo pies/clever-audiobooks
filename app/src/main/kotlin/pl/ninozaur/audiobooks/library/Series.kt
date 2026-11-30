@@ -66,4 +66,4 @@ fun searchBooks(books: List<Book>, query: String): List<Book> {
 }
 
 /** A cover the user chose; the only covers kept in the backup (older ones were "covers/custom-…"). */
-fun isCustomCover(uri: String) = "/custom-covers/" in uri || "/covers/custom-" in uri
+fun isCustomCover(uri: String) = "/custom-covers/" in uri

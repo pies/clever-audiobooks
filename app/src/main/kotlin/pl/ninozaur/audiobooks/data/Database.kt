@@ -220,11 +220,7 @@ interface BookDao {
   @Query("SELECT * FROM chapters WHERE bookId = :bookId ORDER BY idx")
   suspend fun chapters(bookId: Long): List<Chapter>
 
-  @Query("SELECT * FROM chapters WHERE source = 'whisper'")
-  suspend fun heardChapters(): List<Chapter>
 
-  @Query("UPDATE chapters SET title = :title WHERE bookId = :bookId AND idx = :idx")
-  suspend fun setChapterTitle(bookId: Long, idx: Int, title: String)
 
   @Query("SELECT * FROM chapters WHERE bookId = :bookId ORDER BY idx")
   fun observeChapters(bookId: Long): Flow<List<Chapter>>
@@ -320,9 +316,6 @@ interface BookDao {
   @Query("UPDATE books SET series = NULL, seriesIndex = NULL, lookedUp = 0")
   suspend fun resetSeries()
 
-  /** A series found to be no series: cleared, and the book looked up again for a real one. */
-  @Query("UPDATE books SET series = NULL, seriesIndex = NULL, lookedUp = 0 WHERE id = :id")
-  suspend fun clearSeries(id: Long)
 
   @Query("UPDATE books SET starred = :starred WHERE id = :id")
   suspend fun setStarred(id: Long, starred: Boolean)

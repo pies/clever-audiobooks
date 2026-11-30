@@ -35,16 +35,12 @@ fun DownloadDialog(book: Book, onDismiss: () -> Unit) {
   val context = LocalContext.current
   val app = context.app
   var size by remember { mutableStateOf<Long?>(null) }
-  var sizeKnown by remember { mutableStateOf(true) }
   LaunchedEffect(book.id) {
-    val tracks = app.db.books().tracks(book.id)
-    // Shares added before sizes were kept have 0 for some files until the next scan.
-    sizeKnown = tracks.none { it.size <= 0 }
-    size = tracks.sumOf { it.size.coerceAtLeast(0) }
+    size = app.db.books().tracks(book.id).sumOf { it.size.coerceAtLeast(0) }
   }
   val free = remember { runCatching { StatFs(app.importer.booksDir.path).availableBytes }.getOrNull() }
   fun bytes(n: Long) = Formatter.formatShortFileSize(context, n)
-  val fits = size == null || free == null || !sizeKnown || size!! < free
+  val fits = size == null || free == null || size!! < free
 
   AlertDialog(
     onDismissRequest = onDismiss,
@@ -54,7 +50,6 @@ fun DownloadDialog(book: Book, onDismiss: () -> Unit) {
         Text(
           when {
             size == null -> stringResource(R.string.book_size_unknown)
-            !sizeKnown -> stringResource(R.string.book_size_at_least, bytes(size!!))
             else -> stringResource(R.string.book_size, bytes(size!!))
           },
         )

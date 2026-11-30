@@ -23,7 +23,6 @@
     <string name="back_seconds">Cofnij o %1$d sekund</string>
     <string name="badge_new">Nowa</string>
     <string name="book_size">Rozmiar książki: %1$s</string>
-    <string name="book_size_at_least">Rozmiar książki: co najmniej %1$s</string>
     <string name="book_size_unknown">Rozmiar książki: …</string>
     <string name="cancel">Anuluj</string>
     <string name="cannot_delete">Nie można usunąć: %1$s</string>
