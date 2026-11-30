@@ -36,7 +36,7 @@ fun DownloadDialog(books: List<Book>, title: String, onDismiss: () -> Unit) {
   val app = context.app
   var size by remember { mutableStateOf<Long?>(null) }
   LaunchedEffect(books) { size = books.sumOf { b -> app.db.books().tracks(b.id).sumOf { it.size.coerceAtLeast(0) } } }
-  val free = remember { runCatching { StatFs(app.importer.booksDir.path).availableBytes }.getOrNull() }
+  val free = remember { runCatching { StatFs(app.downloads.booksDir.path).availableBytes }.getOrNull() }
   fun bytes(n: Long) = Formatter.formatShortFileSize(context, n)
   val fits = size == null || free == null || size!! < free
 
@@ -108,7 +108,7 @@ fun DeleteLocalCopyDialog(book: Book, onDismiss: () -> Unit) {
       TextButton(onClick = {
         // Not the dialog's scope: closing the dialog mustn't stop a delete halfway.
         app.scope.launch {
-          runCatching { app.importer.deleteLocalCopy(book) }
+          runCatching { app.downloads.deleteLocalCopy(book) }
             .onFailure { Toast.makeText(context, context.getString(R.string.cannot_delete, it.message ?: ""), Toast.LENGTH_LONG).show() }
         }
         onDismiss()

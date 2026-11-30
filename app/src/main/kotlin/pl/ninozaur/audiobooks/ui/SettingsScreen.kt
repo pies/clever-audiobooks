@@ -241,8 +241,8 @@ fun SettingsScreen(
         if (it) pl.ninozaur.audiobooks.library.AutoDownloadWorker.start(context)
       }
       SwitchRow(stringResource(R.string.remove_finished), stringResource(R.string.remove_finished_sub), removeFinished) { removeFinished = it; s.removeFinishedDownloads = it }
-      val used = remember { app.importer.booksDir.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
-      val free = remember { runCatching { StatFs(app.importer.booksDir.path).availableBytes }.getOrDefault(0L) }
+      val used = remember { app.downloads.booksDir.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
+      val free = remember { runCatching { StatFs(app.downloads.booksDir.path).availableBytes }.getOrDefault(0L) }
       Text(
         stringResource(R.string.downloads_space, Formatter.formatShortFileSize(context, used), Formatter.formatShortFileSize(context, free)),
         style = MaterialTheme.typography.bodySmall,

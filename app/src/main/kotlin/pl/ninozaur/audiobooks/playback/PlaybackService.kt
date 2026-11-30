@@ -1,22 +1,18 @@
 package pl.ninozaur.audiobooks.playback
 
-import androidx.media3.session.MediaConstants
 import android.app.PendingIntent
 import android.content.Intent
-import android.view.KeyEvent
-import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
+import android.view.KeyEvent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
-import androidx.media3.session.CommandButton
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -43,16 +39,12 @@ import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.Track
-import pl.ninozaur.audiobooks.library.partTitles
 import pl.ninozaur.audiobooks.library.AutoDownloadWorker
 import pl.ninozaur.audiobooks.library.DownloadWorker
 import pl.ninozaur.audiobooks.library.PauseMaps
-import pl.ninozaur.audiobooks.library.authorKey
-import pl.ninozaur.audiobooks.library.formatIndex
 import pl.ninozaur.audiobooks.library.nextInSeries
-import pl.ninozaur.audiobooks.library.normalizeTitle
+import pl.ninozaur.audiobooks.library.partTitles
 import pl.ninozaur.audiobooks.library.searchBooks
-import pl.ninozaur.audiobooks.library.shelves
 
 /**
  * Plays books. A book is a playlist of its tracks; media ids are "book:<id>" for a whole book
@@ -68,6 +60,7 @@ class PlaybackService : MediaLibraryService() {
   private var saver: Job? = null
   private lateinit var sleep: SleepTimer
   private val effects = AudioEffects()
+  private val car by lazy { CarLibrary(this) }
   private val db get() = app.db.books()
   private val settings get() = app.settings
 
@@ -409,7 +402,7 @@ class PlaybackService : MediaLibraryService() {
     player.setPlaybackSpeed(book.speed)
     applyAudio(book)
     val names = partTitles(tracks.map { it.title })
-    return MediaItemsWithStartPosition(tracks.mapIndexed { i, t -> trackItem(book, t, names[i]) }, idx, start)
+    return MediaItemsWithStartPosition(tracks.mapIndexed { i, t -> trackItem(this, book, t, names[i]) }, idx, start)
   }
 
   // ---------- sound ----------
@@ -469,101 +462,17 @@ class PlaybackService : MediaLibraryService() {
     })
   }
 
-  /** The moon in the notification and on the lock screen: starts the last timer, or starts it over. */
-  private fun sleepButton() = CommandButton.Builder(CommandButton.ICON_UNDEFINED)
-    .setCustomIconResId(R.drawable.ic_bedtime)
-    .setDisplayName(
-      sleep.takeIf { ::sleep.isInitialized && it.isRunning }?.remainingMs?.let { getString(R.string.sleep_in_min_restart, (it / 60_000 + 1).toInt()) }
-        ?: getString(R.string.sleep_timer)
-    )
-    .setSessionCommand(SessionCommand(CMD_SLEEP_TOGGLE, Bundle.EMPTY))
-    .build()
 
-  /** In the car: speed, clear speech on/off, and louder in steps, each a tap; no sleep timer. */
-  private fun carButtons(): List<CommandButton> {
-    val sound = Sound.forBook(loadedBook?.audio, settings)
-    return listOf(
-      CommandButton.Builder(CommandButton.ICON_UNDEFINED).setCustomIconResId(R.drawable.ic_speed)
-        .setDisplayName(getString(R.string.car_speed, "%.2gx".format(player.playbackParameters.speed)))
-        .setSessionCommand(SessionCommand(CMD_SPEED_CYCLE, Bundle.EMPTY)).build(),
-      CommandButton.Builder(CommandButton.ICON_UNDEFINED).setCustomIconResId(R.drawable.ic_equalizer)
-        .setDisplayName(getString(R.string.car_clear_speech, getString(SoundOption.SPEECH.label(sound[SoundOption.SPEECH]))))
-        .setSessionCommand(SessionCommand(CMD_SPEECH_TOGGLE, Bundle.EMPTY)).build(),
-      CommandButton.Builder(CommandButton.ICON_UNDEFINED).setCustomIconResId(R.drawable.ic_volume_up)
-        .setDisplayName(getString(R.string.car_louder, getString(SoundOption.LOUDER.label(sound[SoundOption.LOUDER]))))
-        .setSessionCommand(SessionCommand(CMD_LOUDER_CYCLE, Bundle.EMPTY)).build(),
-    )
-  }
-
-  /**
-   * Skip back and forward where previous and next would be, then the sleep timer, or the car's
-   * buttons while a car is connected. The notification, the lock screen and Android Auto all show
-   * the system's one media session, which follows these.
-   */
-  private fun mediaButtons(): List<CommandButton> {
-    val back = settings.skipBackMs
-    val forward = settings.skipForwardMs
-    return listOf(
-      CommandButton.Builder(skipIcon(back, back = true)).setPlayerCommand(Player.COMMAND_SEEK_BACK)
-        .setDisplayName(getString(R.string.back_s, (back / 1000).toInt())).setSlots(CommandButton.SLOT_BACK).build(),
-      CommandButton.Builder(skipIcon(forward, back = false)).setPlayerCommand(Player.COMMAND_SEEK_FORWARD)
-        .setDisplayName(getString(R.string.forward_s, (forward / 1000).toInt())).setSlots(CommandButton.SLOT_FORWARD).build(),
-    ) + if (carControllers.isEmpty()) listOf(sleepButton()) else carButtons()
-  }
-
-  private fun skipIcon(ms: Long, back: Boolean) = when (ms) {
-    10_000L -> if (back) CommandButton.ICON_SKIP_BACK_10 else CommandButton.ICON_SKIP_FORWARD_10
-    15_000L -> if (back) CommandButton.ICON_SKIP_BACK_15 else CommandButton.ICON_SKIP_FORWARD_15
-    30_000L -> if (back) CommandButton.ICON_SKIP_BACK_30 else CommandButton.ICON_SKIP_FORWARD_30
-    else -> if (back) CommandButton.ICON_SKIP_BACK else CommandButton.ICON_SKIP_FORWARD
-  }
+  /** Skip back and forward, then the sleep timer, or the car's own buttons while a car is connected. */
+  private fun mediaButtons() = mediaButtons(
+    this, settings, sleep.takeIf { ::sleep.isInitialized && it.isRunning }?.remainingMs,
+    car = carControllers.isNotEmpty(), speed = player.playbackParameters.speed, sound = Sound.forBook(loadedBook?.audio, settings),
+  )
 
   private fun publishButtons() {
     if (!::session.isInitialized) return
     session.setMediaButtonPreferences(mediaButtons())
   }
-
-  // ---------- Android Auto's library ----------
-  /**
-   * The car's book browser. The four sections are Android Auto's tabs (with icons); the bedside
-   * table and recent books are cover grids, the rest lists. Each book shows how far it's been
-   * listened to, and an author's series are folders of their own, in order.
-   */
-  private suspend fun children(parentId: String): List<MediaItem> {
-    suspend fun withProgress(books: List<Book>): List<MediaItem> {
-      val played = db.library().associate { it.book.id to it.playedMs }
-      return books.map { bookItem(it, played[it.id]) }
-    }
-    return when {
-      parentId == ROOT -> listOf(
-        folder(BEDSIDE, getString(R.string.home_title), icon = R.drawable.ic_bedtime, playables = GRID),
-        folder(RECENT, getString(R.string.car_recent), icon = R.drawable.ic_tab_recent, playables = GRID),
-        folder(AUTHORS, getString(R.string.car_authors), icon = R.drawable.ic_tab_authors, folders = LIST),
-        folder(ALL, getString(R.string.car_all), icon = R.drawable.ic_tab_all, playables = LIST),
-      )
-      // Books that can play now first: ones on a share that's out of reach go last.
-      parentId == BEDSIDE -> withProgress(db.books().filter { it.starred }.sortedByDescending { it.lastPlayedAt }.sortedBy { !app.playableNow(it) })
-      parentId == RECENT -> withProgress(db.recent(10).sortedBy { !app.playableNow(it) })
-      parentId == ALL -> withProgress(db.books())
-      parentId == AUTHORS -> shelves(db.library()).map {
-        folder("$AUTHOR${authorKey(it.author)}", it.author, "${it.count} books", folders = LIST, playables = LIST)
-      }
-      parentId.startsWith(AUTHOR) -> {
-        val key = parentId.removePrefix(AUTHOR)
-        shelves(db.library()).firstOrNull { authorKey(it.author) == key }?.let { shelf ->
-          shelf.series.map { (name, books) -> folder("$SERIES$key|$name", name, "${books.size} books", playables = LIST) } +
-            shelf.others.map { bookItem(it.book, it.playedMs) }
-        }.orEmpty()
-      }
-      parentId.startsWith(SERIES) -> {
-        val (key, name) = parentId.removePrefix(SERIES).split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-        shelves(db.library()).firstOrNull { authorKey(it.author) == key }?.series?.firstOrNull { it.first == name }?.second
-          ?.map { bookItem(it.book, it.playedMs) }.orEmpty()
-      }
-      else -> emptyList()
-    }
-  }
-
 
   private inner class Callback : MediaLibrarySession.Callback {
     override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
@@ -571,7 +480,7 @@ class PlaybackService : MediaLibraryService() {
       listOf(CMD_SLEEP_TOGGLE, CMD_SLEEP_SET, CMD_SLEEP_OFF, CMD_SOUND_SET, CMD_SPEECH_TOGGLE, CMD_LOUDER_CYCLE, CMD_SPEED_CYCLE, CMD_AUDIO_REFRESH)
         .forEach { commands.add(SessionCommand(it, Bundle.EMPTY)) }
       val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(commands.build())
-      val car = controller.packageName in CAR_PACKAGES
+      val car = controller.packageName in CarLibrary.CAR_PACKAGES
       // The system's session (notification, lock screen, car) has no previous/next chapter, so
       // the skip buttons take those places; chapters stay on the app's player screen.
       if (car || session.isMediaNotificationController(controller)) {
@@ -634,20 +543,20 @@ class PlaybackService : MediaLibraryService() {
     override fun onGetLibraryRoot(
       session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?,
     ): ListenableFuture<LibraryResult<MediaItem>> =
-      Futures.immediateFuture(LibraryResult.ofItem(folder(ROOT, getString(R.string.car_root)), params))
+      Futures.immediateFuture(LibraryResult.ofItem(car.root(), params))
 
     override fun onGetChildren(
       session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String,
       page: Int, pageSize: Int, params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
-      LibraryResult.ofItemList(ImmutableList.copyOf(children(parentId)), params)
+      LibraryResult.ofItemList(ImmutableList.copyOf(car.children(parentId)), params)
     }
 
     override fun onGetItem(
       session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String,
     ): ListenableFuture<LibraryResult<MediaItem>> = scope.future {
       val book = parseBookId(mediaId)?.let { db.book(it) }
-      if (book == null) LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE) else LibraryResult.ofItem(bookItem(book), null)
+      if (book == null) LibraryResult.ofError(LibraryResult.RESULT_ERROR_BAD_VALUE) else LibraryResult.ofItem(car.bookItem(book), null)
     }
 
     // Search in the car: titles, authors and series.
@@ -661,7 +570,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onGetSearchResult(
       session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
-      LibraryResult.ofItemList(ImmutableList.copyOf(searchBooks(db.books(), query).map { bookItem(it) }), params)
+      LibraryResult.ofItemList(ImmutableList.copyOf(searchBooks(db.books(), query).map { car.bookItem(it) }), params)
     }
 
     /**
@@ -691,66 +600,6 @@ class PlaybackService : MediaLibraryService() {
     }
   }
 
-  /**
-   * A folder in the car's browser. [folders] and [playables] say how Android Auto lays out what's
-   * inside it (list or grid); [icon] shows on its tab.
-   */
-  private fun folder(id: String, title: String, subtitle: String? = null, icon: Int? = null, folders: Int? = null, playables: Int? = null) =
-    MediaItem.Builder()
-      .setMediaId(id)
-      .setMediaMetadata(
-        MediaMetadata.Builder().setTitle(title).setSubtitle(subtitle).setIsBrowsable(true).setIsPlayable(false)
-          .setMediaType(MediaMetadata.MEDIA_TYPE_FOLDER_AUDIO_BOOKS)
-          .apply { icon?.let { setArtworkUri(Uri.parse("android.resource://$packageName/$it")) } }
-          .setExtras(Bundle().apply {
-            folders?.let { putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_BROWSABLE, it) }
-            playables?.let { putInt(MediaConstants.EXTRAS_KEY_CONTENT_STYLE_PLAYABLE, it) }
-          })
-          .build()
-      ).build()
-
-  /**
-   * A book in the car's lists, with how far it's been listened to ([playedMs], when known: Android
-   * Auto draws it as a bar, and marks finished books); one on a share out of reach says it plays on
-   * the home WiFi only.
-   */
-  private fun bookItem(book: Book, playedMs: Long? = null) = MediaItem.Builder()
-    .setMediaId("book:${book.id}")
-    .setMediaMetadata(
-      MediaMetadata.Builder().setTitle(book.title).setArtist(book.author).setAlbumTitle(book.title)
-        .setSubtitle(
-          (if (app.playableNow(book)) "" else getString(R.string.home_wifi_only)) +
-            (book.series?.let { s -> s + (book.seriesIndex?.let { " #${formatIndex(it)}" } ?: "") } ?: book.author.orEmpty())
-        )
-        .setExtras(Bundle().apply {
-          val fraction = if (book.durationMs > 0 && playedMs != null) (playedMs.toDouble() / book.durationMs).coerceIn(0.0, 1.0) else null
-          putInt(MediaConstants.EXTRAS_KEY_COMPLETION_STATUS, when {
-            book.finished -> MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_FULLY_PLAYED
-            (playedMs ?: 0) > 0 || book.lastPlayedAt > 0 -> MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_PARTIALLY_PLAYED
-            else -> MediaConstants.EXTRAS_VALUE_COMPLETION_STATUS_NOT_PLAYED
-          })
-          if (!book.finished && fraction != null && fraction > 0) putDouble(MediaConstants.EXTRAS_KEY_COMPLETION_PERCENTAGE, fraction)
-        })
-        .setArtworkUri(CoverProvider.uriFor(this, book))
-        .setIsBrowsable(false).setIsPlayable(true)
-        .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK).build()
-    ).build()
-
-  private fun trackItem(book: Book, track: Track, name: String = track.title) = MediaItem.Builder()
-    .setMediaId("book:${book.id}:${track.idx}")
-    .setUri(Uri.parse(pl.ninozaur.audiobooks.remote.streamUrl(track.playUri)))
-    .setMediaMetadata(
-      MediaMetadata.Builder()
-        .setTitle(name)
-        .setArtist(book.author)
-        .setAlbumTitle(book.title)
-        .setDisplayTitle(book.title)
-        .setSubtitle(name)
-        .setArtworkUri(CoverProvider.uriFor(this, book))
-        .setTrackNumber(track.idx + 1)
-        .setMediaType(MediaMetadata.MEDIA_TYPE_AUDIO_BOOK_CHAPTER)
-        .build()
-    ).build()
 
   companion object {
     const val CMD_SLEEP_TOGGLE = "sleep.toggle"
@@ -770,16 +619,6 @@ class PlaybackService : MediaLibraryService() {
     const val EXTRA_SOUND_OWN = "soundOwn"
     const val RESUME_REWIND_MS = 3_000L
     private val CAR_SPEEDS = listOf(0.9f, 1f, 1.1f, 1.2f, 1.3f, 1.5f, 1.75f, 2f)
-    private val CAR_PACKAGES = setOf("com.google.android.projection.gearhead", "com.google.android.apps.automotive.media")
-    private const val ROOT = "root"
-    private const val BEDSIDE = "bedside"
-    private const val RECENT = "recent"
-    private const val AUTHORS = "authors"
-    private const val AUTHOR = "author:"
-    private const val SERIES = "series:"
-    private const val LIST = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_LIST_ITEM
-    private const val GRID = MediaConstants.EXTRAS_VALUE_CONTENT_STYLE_GRID_ITEM
-    private const val ALL = "all"
 
     fun parseBookId(mediaId: String): Long? = mediaId.split(':').takeIf { it.size >= 2 && it[0] == "book" }?.get(1)?.toLongOrNull()
   }

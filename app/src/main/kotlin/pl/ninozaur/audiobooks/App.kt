@@ -13,13 +13,17 @@ import okhttp3.Credentials
 import org.json.JSONArray
 import org.json.JSONObject
 import pl.ninozaur.audiobooks.data.AppDatabase
+import pl.ninozaur.audiobooks.library.AudioFiles
 import pl.ninozaur.audiobooks.library.BookImporter
+import pl.ninozaur.audiobooks.library.Downloads
 import pl.ninozaur.audiobooks.library.LibraryScanWorker
 import pl.ninozaur.audiobooks.remote.Server
 
 class App : Application() {
   lateinit var db: AppDatabase
   lateinit var importer: BookImporter
+  lateinit var files: AudioFiles
+  lateinit var downloads: Downloads
   lateinit var settings: Settings
 
   /**
@@ -56,7 +60,9 @@ class App : Application() {
     pl.ninozaur.audiobooks.remote.Shares.start(this, scope)
     // Nothing counts as new before the library has ever been opened.
     if (settings.libraryBrowsedAt == 0L) settings.libraryBrowsedAt = System.currentTimeMillis()
-    importer = BookImporter(this, db, settings)
+    files = AudioFiles(this, settings)
+    downloads = Downloads(this, db, settings)
+    importer = BookImporter(this, db, settings, files)
     getSystemService(NotificationManager::class.java).createNotificationChannel(
       NotificationChannel(DOWNLOAD_CHANNEL, getString(R.string.channel_downloads), NotificationManager.IMPORTANCE_LOW)
     )

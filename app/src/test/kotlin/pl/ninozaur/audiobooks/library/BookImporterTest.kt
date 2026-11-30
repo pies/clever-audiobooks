@@ -27,7 +27,7 @@ class BookImporterTest {
     return f
   }
 
-  private fun names(zip: File) = mutableListOf<String>().apply { BookImporter.unzipEntries(zip) { path, _ -> add(path) } }.sorted()
+  private fun names(zip: File) = mutableListOf<String>().apply { Downloads.unzipEntries(zip) { path, _ -> add(path) } }.sorted()
 
   @Test fun unzipDropsWrapperFolderAndJunk() =
     assertEquals(listOf("01.mp3", "02.mp3"), names(zip(listOf("Book/01.mp3", "Book/02.mp3", "__MACOSX/Book/._01.mp3", "Book/._02.mp3"), Charsets.UTF_8)))

@@ -101,7 +101,7 @@ fun GroupActions(group: BookGroup, downloading: Map<Long, Float>, onDismiss: () 
         if (going.isNotEmpty()) MenuRow(Icons.Default.Close, stringResource(R.string.stop_download)) { going.forEach { DownloadWorker.cancel(context, it.id) }; onDismiss() }
         val downloaded = books.filter { it.isRemote && it.isDownloaded }
         if (downloaded.isNotEmpty()) MenuRow(Icons.Default.DeleteOutline, stringResource(R.string.group_remove_downloads)) {
-          app.scope.launch { downloaded.forEach { app.importer.removeDownload(it) } }
+          app.scope.launch { downloaded.forEach { app.downloads.removeDownload(it) } }
           onDismiss()
         }
         if (books.any { !it.finished }) MenuRow(Icons.Default.DoneAll, stringResource(R.string.group_finished)) { confirm = "finished" }
