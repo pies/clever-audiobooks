@@ -320,7 +320,7 @@
     <string name="welcome_import_sub">From another phone, or the other edition of the app</string>
     <string name="welcome_notifications">Next, the app asks to show notifications: for the player\'s controls, downloads and the sleep timer.</string>
     <string name="welcome_on_phone">Where a book doesn\'t say its language or chapters, the app can listen for them, on the phone and while it charges.</string>
-    <string name="welcome_online">To find series and covers, it sends each book\'s title and author to the Clever Audiobooks lookup service and public catalogues such as Wikidata and Open Library. Nothing about you is sent: there\'s no account, and your listening stays on the phone.</string>
+    <string name="welcome_online">To find series and covers, it sends each book\'s title and author to the Clever Audiobooks lookup service, which asks public catalogues such as Wikidata and Open Library. Nothing about you is sent: there\'s no account, and your listening stays on the phone.</string>
     <string name="welcome_phone_folder_sub">Audiobooks already on this phone</string>
     <string name="welcome_settings_note">Both can be turned off in Settings.</string>
     <string name="welcome_shared_folder_sub">A computer or NAS at home: books play over WiFi, or download for later</string>

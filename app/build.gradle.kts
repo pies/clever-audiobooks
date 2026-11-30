@@ -9,6 +9,9 @@ plugins {
   alias(libs.plugins.ksp)
 }
 
+// Lookup service address and keys, from local.properties (not in git).
+val local = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
+
 android {
   namespace = "pl.ninozaur.audiobooks"
   compileSdk = 37
@@ -21,7 +24,6 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     // The lookup service: address and key from local.properties (not in git). Without them the
     // app looks books up itself.
-    val local = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
     buildConfigField("String", "LOOKUP_API_URL", "\"${local.getProperty("LOOKUP_API_URL", "")}\"")
     buildConfigField("String", "LOOKUP_API_KEY", "\"${local.getProperty("LOOKUP_API_KEY", "")}\"")
     // Whisper (spoken-language detection) is built for 64-bit ARM phones only.
@@ -42,6 +44,8 @@ android {
     create("full") {
       dimension = "sources"
       buildConfigField("boolean", "SHOPS", "true")
+      // The owner's own build: its key also gets Audible from the lookup service.
+      local.getProperty("LOOKUP_API_FULL_KEY")?.let { buildConfigField("String", "LOOKUP_API_KEY", "\"$it\"") }
     }
     create("store") {
       dimension = "sources"

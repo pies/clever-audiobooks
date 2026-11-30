@@ -6,8 +6,9 @@ An Android audiobook player for books on your phone and on your computer.
 
 - **Library:** books in phone folders, on shared folders on the network (Windows, macOS and NAS
   file sharing over SMB, or a WebDAV share, see `server/`), or in zip
-  files from web stores. Authors, series and covers come from the tags and from Wikidata, Open
-  Library, Audible and lubimyczytac.pl. Polish and English editions are kept apart.
+  files from web stores. Authors, series and covers come from the tags and from a lookup service
+  (Wikidata, Open Library, the National Library of Poland, Apple, lubimyczytac.pl and Publio).
+  Polish and English editions are kept apart.
 - **Language:** from the tags or the lookups. If those can't tell, a small on-device Whisper model
   listens to a few seconds of the book.
 - **Chapters:** read from MP4, MP3 (ID3 CHAP, cue sheets) and Nero chapter lists. In long books
@@ -37,9 +38,11 @@ cd clever-audiobooks
 ./gradlew assembleFullDebug
 ```
 
-There are two editions. **full** also looks books up on Audible and lubimyczytac.pl, whose terms
-don't allow that in a published app. **store** (`./gradlew bundleStoreRelease`) asks only open
-sources (Wikidata, Open Library). Polish books get fewer series and covers in it.
+There are two editions: **full**, to install yourself, and **store** (`./gradlew bundleStoreRelease`)
+for Google Play. They look books up the same way. Books are looked up through the lookup service
+(a separate server); without its address and key in `local.properties` (`LOOKUP_API_URL`,
+`LOOKUP_API_KEY`) the app plays everything but finds no series or covers online. The full edition
+can use a second key, `LOOKUP_API_FULL_KEY`, with which the service also asks Audible.
 
 The build downloads the Whisper model (`ggml-tiny-q5_1.bin`, 32 MB) and checks its SHA-256. The
 native library is built for arm64-v8a phones only.

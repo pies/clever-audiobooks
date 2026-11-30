@@ -46,15 +46,15 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.Book
-import pl.ninozaur.audiobooks.library.BookInfo
-import pl.ninozaur.audiobooks.library.coverChoices
+import pl.ninozaur.audiobooks.library.LookupApi
+import pl.ninozaur.audiobooks.library.firstAuthor
 
 /** Covers from the book services to choose from, plus one from the phone's photos. */
 @Composable
 fun CoverChooser(book: Book, onDismiss: () -> Unit) {
   val context = LocalContext.current
-  var choices by remember { mutableStateOf<List<BookInfo>?>(null) }
-  LaunchedEffect(book.id) { choices = coverChoices(book) }
+  var choices by remember { mutableStateOf<List<LookupApi.Cover>?>(null) }
+  LaunchedEffect(book.id) { choices = LookupApi.covers(book.title, firstAuthor(book.author), book.language) }
 
   fun use(uri: Uri) {
     context.app.scope.launch {
@@ -88,10 +88,10 @@ fun CoverChooser(book: Book, onDismiss: () -> Unit) {
               }
             }
           }
-          items(choices.orEmpty(), key = { it.coverUrl!! }) { c ->
-            Column(Modifier.clickable { use(Uri.parse(c.coverUrl)) }) {
+          items(choices.orEmpty(), key = { it.url }) { c ->
+            Column(Modifier.clickable { use(Uri.parse(c.url)) }) {
               AsyncImage(
-                model = c.coverUrl, contentDescription = c.label, contentScale = ContentScale.Crop,
+                model = c.url, contentDescription = c.label, contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxWidth().aspectRatio(0.7f).clip(RoundedCornerShape(8.dp)),
               )
               Text(c.source, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)

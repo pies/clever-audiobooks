@@ -319,7 +319,7 @@
     <string name="welcome_import_sub">Z innego telefonu albo z drugiej wersji aplikacji</string>
     <string name="welcome_notifications">Za chwilę aplikacja zapyta o powiadomienia: do sterowania odtwarzaczem, pobierania i wyłącznika czasowego.</string>
     <string name="welcome_on_phone">Gdy książka nie podaje języka ani rozdziałów, aplikacja może ich posłuchać, w telefonie i podczas ładowania.</string>
-    <string name="welcome_online">Żeby znaleźć serie i okładki, wysyła tytuł i autora każdej książki do usługi wyszukiwania Clever Audiobooks i publicznych katalogów, takich jak Wikidata i Open Library. Nic o Tobie nie jest wysyłane: nie ma konta, a to, czego słuchasz, zostaje w telefonie.</string>
+    <string name="welcome_online">Żeby znaleźć serie i okładki, wysyła tytuł i autora każdej książki do usługi wyszukiwania Clever Audiobooks, która pyta publiczne katalogi, takie jak Wikidata i Open Library. Nic o Tobie nie jest wysyłane: nie ma konta, a to, czego słuchasz, zostaje w telefonie.</string>
     <string name="welcome_phone_folder_sub">Audiobooki, które już są w telefonie</string>
     <string name="welcome_settings_note">Obie funkcje wyłączysz w Ustawieniach.</string>
     <string name="welcome_shared_folder_sub">Komputer lub NAS w domu: książki grają przez WiFi albo pobierają się na później</string>

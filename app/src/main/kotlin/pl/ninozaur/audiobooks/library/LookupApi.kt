@@ -35,10 +35,7 @@ object LookupApi {
   // A new book can take the server a while (it spaces out its requests to each source).
   private val client by lazy { WebDav.client.newBuilder().callTimeout(60, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build() }
 
-  /**
-   * The service's answer, or null when it's off, unreachable or fails: the app then looks the book
-   * up itself. Throws [Busy] when the service asks to wait.
-   */
+  /** The service's answer, or null when it's off, unreachable or fails. Throws [Busy] when it asks to wait. */
   suspend fun lookup(title: String, author: String?, language: String?, hasCover: Boolean): Answer? {
     if (!enabled) return null
     val url = "${BuildConfig.LOOKUP_API_URL.trimEnd('/')}/v1/lookup".toHttpUrl().newBuilder()
@@ -66,6 +63,29 @@ object LookupApi {
         Log.w("LookupApi", "Bad answer: ${e.message}")
         null
       }
+    }
+  }
+
+  /** A cover a source has for a book: its picture, the source's name and the edition it's from. */
+  data class Cover(val url: String, val source: String, val label: String)
+
+  /** Every cover the sources have for a book, for the listener to choose from; empty when unreachable. */
+  suspend fun covers(title: String, author: String?, language: String?): List<Cover> {
+    if (!enabled) return emptyList()
+    val url = "${BuildConfig.LOOKUP_API_URL.trimEnd('/')}/v1/covers".toHttpUrl().newBuilder()
+      .addQueryParameter("title", title)
+      .apply { author?.let { addQueryParameter("author", it) } }
+      .apply { language?.let { addQueryParameter("lang", it) } }
+      .build()
+    val request = Request.Builder().url(url).header("X-API-Key", BuildConfig.LOOKUP_API_KEY).build()
+    return withContext(Dispatchers.IO) {
+      runCatching {
+        client.newCall(request).execute().use { r ->
+          if (!r.isSuccessful) return@use emptyList()
+          val a = JSONObject(r.body.string()).getJSONArray("covers")
+          (0 until a.length()).map { a.getJSONObject(it).let { c -> Cover(c.getString("url"), c.optString("source"), c.optString("label")) } }
+        }
+      }.onFailure { Log.w("LookupApi", "Covers: ${it.message}") }.getOrDefault(emptyList())
     }
   }
 
