@@ -15,6 +15,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Forward10
@@ -60,6 +62,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -90,6 +93,9 @@ import pl.ninozaur.audiobooks.playback.setSleep
 import pl.ninozaur.audiobooks.playback.sleepOff
 
 private val SPEEDS = listOf(0.8f, 0.9f, 1f, 1.1f, 1.2f, 1.3f, 1.5f, 1.75f, 2f)
+
+/** How far, in minutes, the "fell asleep" offer can go back (up to the whole sleep). */
+private val BACK_STEPS_MIN = listOf(1, 5, 10, 15, 30, 45, 60, 90)
 
 /** A chapter as the player shows it: from the files' chapter lists, or a whole file. */
 private data class Part(val track: Int, val startMs: Long, val title: String)
@@ -171,27 +177,6 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
       }
       Text(book?.title ?: "", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
       book?.author?.let { Text(it, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-      // Fell asleep with the sleep timer: offer to go back to the last thing the listener did.
-      book?.let { b ->
-        val track = b.asleepTrack
-        val at = b.asleepMs
-        if (track != null && at != null) {
-          Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-            Row(Modifier.padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-              Text(
-                if (tracks.size > 1) stringResource(R.string.fell_asleep_part, formatTime(at), track + 1) else stringResource(R.string.fell_asleep, formatTime(at)),
-                style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
-              )
-              TextButton(onClick = {
-                controller?.seekTo(track, at)
-                app.scope.launch { db.setAsleep(b.id, null, null) }
-              }) { Text(stringResource(R.string.go_back)) }
-              TextButton(onClick = { app.scope.launch { db.setAsleep(b.id, null, null) } }) { Text(stringResource(R.string.no)) }
-            }
-          }
-        }
-      }
-
       // Where things are in the whole book (ms from its start): each file's start, and the chapters'.
       val lengths = tracks.mapIndexed { i, t -> if (i == ui.trackIndex && ui.durationMs > 0) ui.durationMs else t.durationMs.coerceAtLeast(0) }
       val offsets = lengths.runningFold(0L) { a, b -> a + b }
@@ -201,6 +186,35 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
         val i = (lengths.indices.lastOrNull { offsets[it] <= to } ?: 0).coerceAtMost((tracks.size - 1).coerceAtLeast(0))
         controller?.seekTo(i, (to - offsets.getOrElse(i) { 0L }).coerceAtLeast(0))
       }
+      // The sleep timer paused the book: offer to go back, by steps, up to where the listener last
+      // did something (started the timer, moved in the book). Playing again takes the offer away.
+      book?.let { b ->
+        val track = b.asleepTrack
+        val at = b.asleepMs
+        if (track != null && at != null && !ui.isPlaying) {
+          val stoppedAt = abs(ui.trackIndex, ui.positionMs)
+          val span = stoppedAt - abs(track, at)
+          if (span > 0) {
+            fun done() = app.scope.launch { db.setAsleep(b.id, null, null) }
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+              Column(Modifier.padding(start = 12.dp, top = 4.dp, end = 4.dp, bottom = 4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                  Text(stringResource(R.string.fell_asleep), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                  IconButton(onClick = { done() }) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  // Steps shorter than the whole by a minute or more; the whole is the last one.
+                  BACK_STEPS_MIN.filter { it * 60_000L <= span - 60_000 }.forEach { min ->
+                    SuggestionChip(onClick = { seekAbs(stoppedAt - min * 60_000L); done() }, label = { Text(stringResource(R.string.back_min, min)) })
+                  }
+                  SuggestionChip(onClick = { controller?.seekTo(track, at); done() }, label = { Text(stringResource(R.string.back_all, formatTime(span))) })
+                }
+              }
+            }
+          }
+        }
+      }
+
       val starts = parts.map { abs(it.track, it.startMs) }
       val byChapter = parts.size > 1 && total > 0
 

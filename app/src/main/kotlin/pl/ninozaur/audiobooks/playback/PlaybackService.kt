@@ -273,6 +273,7 @@ class PlaybackService : MediaLibraryService() {
     }
     val id = currentBookId() ?: return
     scope.launch {
+      db.clearAsleep(id)
       val chapters = db.chapters(id)
       if (chapters != player.chapters) player.chapters = chapters
     }
@@ -368,14 +369,15 @@ class PlaybackService : MediaLibraryService() {
     }
   }
 
-  /** The sleep timer stopped playback: remember where the listener last did something, if it's well before. */
+  /**
+   * The sleep timer stopped playback: remember where the listener last did something (started the
+   * timer, moved in the book), the furthest the player offers to go back to. Cleared on playing again.
+   */
   private fun fellAsleep(track: Int, positionMs: Long) {
     val id = currentBookId() ?: return
-    val nowTrack = player.currentMediaItemIndex
-    val gap = if (nowTrack == track) player.currentPosition - positionMs else Long.MAX_VALUE
-    // "Go back" lands at the start of the sentence the listener was last awake for.
+    // The furthest "go back" lands at the start of the sentence the listener was last awake for.
     val at = pausesOf(track)?.let { PauseMaps.sentenceStart(it, positionMs, 15_000) } ?: positionMs
-    scope.launch { db.setAsleep(id, if (gap > 2 * 60_000) track else null, if (gap > 2 * 60_000) at else null) }
+    scope.launch { db.setAsleep(id, track, at) }
   }
 
   // ---------- pauses (sentence starts) ----------

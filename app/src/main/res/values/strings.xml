@@ -81,8 +81,9 @@
     <string name="export_backup">Export your places and settings</string>
     <string name="export_backup_sub">Where you are in each book, stars, statistics, settings</string>
     <string name="fade_over">Fade out over the last</string>
-    <string name="fell_asleep">Fell asleep? You were last awake at %1$s.</string>
-    <string name="fell_asleep_part">Fell asleep? You were last awake at %1$s in part %2$d.</string>
+    <string name="fell_asleep">The sleep timer paused the book. Fell asleep? Go back:</string>
+    <string name="back_min">%1$d min</string>
+    <string name="back_all">All %1$s</string>
     <string name="filter">Filter</string>
     <string name="filter_downloaded">Downloaded</string>
     <string name="filter_finished">Finished</string>
@@ -115,7 +116,6 @@
     <string name="from_share_hour">Download the next hour</string>
     <string name="from_share_stream">Just stream it</string>
     <string name="from_share_title">When a book plays from a shared folder</string>
-    <string name="go_back">Go back</string>
     <string name="group_download">Download all</string>
     <string name="group_find_more">Find more by %1$s</string>
     <string name="group_finished">Mark all as finished</string>
@@ -172,7 +172,6 @@
     <string name="next_chapter">Next chapter</string>
     <string name="night_timer">At night, start it by itself</string>
     <string name="night_timer_sub">Whenever playback starts between %1$s and %2$s</string>
-    <string name="no">No</string>
     <string name="no_covers">No covers found online.</string>
     <string name="no_match_filter">No books match the filter.</string>
     <string name="no_match_query">No books match “%1$s”.</string>

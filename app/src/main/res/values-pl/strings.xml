@@ -80,8 +80,9 @@
     <string name="export_backup">Eksportuj miejsca i ustawienia</string>
     <string name="export_backup_sub">Miejsce w każdej książce, gwiazdki, statystyki, ustawienia</string>
     <string name="fade_over">Wyciszaj przez ostatnie</string>
-    <string name="fell_asleep">Zasnęło się? Ostatnio słuchano o %1$s.</string>
-    <string name="fell_asleep_part">Zasnęło się? Ostatnio słuchano o %1$s w części %2$d.</string>
+    <string name="fell_asleep">Uśpienie zatrzymało książkę. Zasnęło się? Cofnij o:</string>
+    <string name="back_min">%1$d min</string>
+    <string name="back_all">Całe %1$s</string>
     <string name="filter">Filtr</string>
     <string name="filter_downloaded">Pobrane</string>
     <string name="filter_finished">Skończone</string>
@@ -114,7 +115,6 @@
     <string name="from_share_hour">Pobierz następną godzinę</string>
     <string name="from_share_stream">Tylko odtwarzaj</string>
     <string name="from_share_title">Gdy książka gra z folderu udostępnionego</string>
-    <string name="go_back">Wróć</string>
     <string name="group_download">Pobierz wszystkie</string>
     <string name="group_find_more">Znajdź więcej: %1$s</string>
     <string name="group_finished">Oznacz wszystkie jako skończone</string>
@@ -171,7 +171,6 @@
     <string name="next_chapter">Następny rozdział</string>
     <string name="night_timer">W nocy włączaj go sam</string>
     <string name="night_timer_sub">Gdy odtwarzanie zaczyna się między %1$s a %2$s</string>
-    <string name="no">Nie</string>
     <string name="no_covers">Nie znaleziono okładek w sieci.</string>
     <string name="no_match_filter">Żadna książka nie pasuje do filtru.</string>
     <string name="no_match_query">Żadna książka nie pasuje do „%1$s”.</string>
