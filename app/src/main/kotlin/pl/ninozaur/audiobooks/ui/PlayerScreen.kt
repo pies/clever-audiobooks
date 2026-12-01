@@ -6,6 +6,7 @@ import pl.ninozaur.audiobooks.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -233,6 +234,46 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
       }
       val shown = seekingTo ?: now
 
+      // The chapters, each with its length; behind each, how much of it has been heard: all of
+      // the ones before, the current one as far as it's got, none of the ones after.
+      if (chapterList) {
+        val listState = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
+        val heard = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
+        AlertDialog(
+          onDismissRequest = { chapterList = false },
+          title = { Text(stringResource(R.string.chapters)) },
+          text = {
+            LazyColumn(state = listState, modifier = Modifier.heightIn(max = 480.dp)) {
+              itemsIndexed(parts) { i, p ->
+                val start = starts[i]
+                val end = starts.getOrNull(i + 1) ?: total
+                val done = when {
+                  i < current -> 1f
+                  i == current && end > start -> ((shown - start).toFloat() / (end - start)).coerceIn(0f, 1f)
+                  else -> 0f
+                }
+                Row(
+                  Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(MaterialTheme.shapes.small)
+                    .drawBehind { if (done > 0f) drawRect(heard, size = size.copy(width = size.width * done)) }
+                    .clickable { controller?.seekTo(p.track, p.startMs); chapterList = false }
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  Text(
+                    p.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    fontWeight = if (i == current) FontWeight.Bold else null,
+                    color = if (i == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                  )
+                  if (end > start) Text(formatTime(end - start), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+                }
+              }
+            }
+          },
+          confirmButton = { TextButton(onClick = { chapterList = false }) { Text(stringResource(R.string.close)) } },
+        )
+      }
+
+
       if (byChapter) {
         // The whole book, with a mark at each chapter; touch it for the chapter list.
         Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).clickable { chapterList = true }.padding(vertical = 4.dp)) {
@@ -355,31 +396,6 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
     StoreSearchDialog(listOfNotNull(firstAuthor(b.author), b.series ?: b.title).joinToString(" "), onDismiss = { shopping = false })
   }
 
-  if (chapterList) {
-    val listState = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
-    AlertDialog(
-      onDismissRequest = { chapterList = false },
-      title = { Text(stringResource(R.string.chapters)) },
-      text = {
-        LazyColumn(state = listState, modifier = Modifier.heightIn(max = 480.dp)) {
-          itemsIndexed(parts) { i, p ->
-            Row(
-              Modifier.fillMaxWidth().clickable { controller?.seekTo(p.track, p.startMs); chapterList = false }.padding(vertical = 10.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Text(
-                p.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis,
-                fontWeight = if (i == current) FontWeight.Bold else null,
-                color = if (i == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-              )
-              if (chapters.size > 1) Text(formatTime(p.startMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-          }
-        }
-      },
-      confirmButton = { TextButton(onClick = { chapterList = false }) { Text(stringResource(R.string.close)) } },
-    )
-  }
 }
 
 private fun backIcon(ms: Long): ImageVector = when (ms) {
