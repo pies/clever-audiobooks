@@ -224,7 +224,7 @@
     <string name="settings_zip">Add a book from a zip</string>
     <string name="settings_zip_sub">As bought from web stores</string>
     <string name="shake">Shake to start over</string>
-    <string name="shake_sub">Also up to a minute after it stopped</string>
+    <string name="shake_sub">Also up to 20 seconds after it stopped</string>
     <string name="shared_folder">Shared folder</string>
     <string name="shared_folders">Shared folders</string>
     <string name="show_all">Show all</string>

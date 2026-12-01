@@ -49,7 +49,7 @@ class SleepTimer(
   var fadeMs: Long = 30_000
   var rewindMs: Long = 10_000
   var shakeToExtend: Boolean = true
-  private val graceMs = 60_000L
+  private val graceMs = GRACE_MS
 
   private var job: Job? = null
   /** For "end of chapter": the file playing when the timer started, and where in it the chapter ends. */
@@ -103,6 +103,13 @@ class SleepTimer(
   fun extend() {
     if (durationMs == 0L) return
     buzz()
+    // A beep too, when it gives at least 10 s more: not for every shake in a row.
+    val gained = when {
+      !isRunning -> Long.MAX_VALUE
+      durationMs == END_OF_CHAPTER -> 0L
+      else -> durationMs - (remainingMs ?: 0)
+    }
+    if (gained >= BEEP_MIN_GAIN_MS) beep()
     if (!isRunning && !player.isPlaying) player.play()
     start(durationMs)
   }
@@ -203,6 +210,13 @@ class SleepTimer(
 
   override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
+  /** A short, soft beep where the book is heard (earphones, the car), saying the timer starts over. */
+  private fun beep() {
+    val tone = runCatching { android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 35) }.getOrNull() ?: return
+    tone.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 200)
+    scope.launch { delay(1_000); tone.release() }
+  }
+
   private fun buzz() {
     if (android.os.Build.VERSION.SDK_INT < 31) return
     val vm = context.getSystemService(VibratorManager::class.java) ?: return
@@ -217,5 +231,8 @@ class SleepTimer(
   companion object {
     const val END_OF_CHAPTER = -1L
     private const val SHAKE_G = 2.3f
+    /** How long after stopping a shake still plays on. */
+    const val GRACE_MS = 20_000L
+    private const val BEEP_MIN_GAIN_MS = 10_000L
   }
 }

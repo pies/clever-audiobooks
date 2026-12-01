@@ -231,7 +231,7 @@ class PlaybackService : MediaLibraryService() {
       controllerInfo.packageName in CarLibrary.CAR_PACKAGES) carSession else session
 
   /**
-   * Stays in the foreground for a minute after the sleep timer paused playback: Android only lets
+   * Stays in the foreground for a little while (SleepTimer.GRACE_MS) after the sleep timer paused playback: Android only lets
    * foreground apps read the accelerometer, and a shake then means "I'm still listening".
    */
   override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {

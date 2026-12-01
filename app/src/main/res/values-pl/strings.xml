@@ -223,7 +223,7 @@
     <string name="settings_zip">Dodaj książkę z pliku zip</string>
     <string name="settings_zip_sub">Tak jak kupiona w sklepie internetowym</string>
     <string name="shake">Potrząśnij, by zacząć od nowa</string>
-    <string name="shake_sub">Także do minuty po zatrzymaniu</string>
+    <string name="shake_sub">Także do 20 sekund po zatrzymaniu</string>
     <string name="shared_folder">Folder udostępniony</string>
     <string name="shared_folders">Foldery udostępnione</string>
     <string name="show_all">Pokaż wszystko</string>
