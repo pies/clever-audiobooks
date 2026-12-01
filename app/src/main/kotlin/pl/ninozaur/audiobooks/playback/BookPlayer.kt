@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks.playback
 
+import androidx.media3.common.C
 import androidx.media3.common.FlagSet
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaMetadata
@@ -31,6 +32,16 @@ class BookPlayer(player: Player, private val settings: Settings) : ForwardingPla
     val t = currentMediaItemIndex
     val p = currentPosition + 500
     return chapters.indexOfLast { it.trackIdx < t || (it.trackIdx == t && it.startMs <= p) }.coerceAtLeast(0)
+  }
+
+  /** How many chapters the book has (0: none; its files stand for them). */
+  val chapterCount get() = if (byChapter) chapters.size else 0
+
+  /** Where the current chapter starts in the current file (0 if it began in an earlier one, or without chapters). */
+  fun chapterStartInFile(): Long {
+    if (!byChapter) return 0
+    val ch = chapters[currentChapter()]
+    return if (ch.trackIdx == currentMediaItemIndex) ch.startMs else 0
   }
 
   /** Where the current chapter ends in the current file; null without chapters. */
@@ -120,7 +131,13 @@ class BookPlayer(player: Player, private val settings: Settings) : ForwardingPla
     if (c == lastChapter) return
     lastChapter = c
     val m = mediaMetadata
-    val events = Player.Events(FlagSet.Builder().add(Player.EVENT_MEDIA_METADATA_CHANGED).build())
-    listeners.toList().forEach { it.onMediaMetadataChanged(m); it.onEvents(this, events) }
+    // The position "moves" too: the car's bar measures the chapter, and starts again at a new one.
+    val at = Player.PositionInfo(null, currentMediaItemIndex, currentMediaItem, null, currentPeriodIndex, currentPosition, contentPosition, C.INDEX_UNSET, C.INDEX_UNSET)
+    val events = Player.Events(FlagSet.Builder().add(Player.EVENT_MEDIA_METADATA_CHANGED).add(Player.EVENT_POSITION_DISCONTINUITY).build())
+    listeners.toList().forEach {
+      it.onMediaMetadataChanged(m)
+      it.onPositionDiscontinuity(at, at, Player.DISCONTINUITY_REASON_INTERNAL)
+      it.onEvents(this, events)
+    }
   }
 }

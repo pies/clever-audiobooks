@@ -57,6 +57,17 @@ class PlaybackService : MediaLibraryService() {
   private lateinit var exo: ExoPlayer
   private lateinit var player: BookPlayer
   private lateinit var session: MediaLibrarySession
+  /**
+   * Android Auto's own session, on the same player: its bar is the current chapter and its buttons
+   * are the car's. The car connects the older way, as all such callers do (see [onGetSession]).
+   */
+  private lateinit var carSession: MediaLibrarySession
+  /**
+   * A stand-in for the car session's notification: Media3 gives the system's side of a session (what
+   * the car reads) the buttons and commands of the session's notification connection, and without
+   * one only its defaults. It is recognised by the hint Media3's own notification connects with.
+   */
+  private var carStandIn: com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.MediaController>? = null
   private var saver: Job? = null
   private lateinit var sleep: SleepTimer
   private val effects = AudioEffects()
@@ -86,7 +97,7 @@ class PlaybackService : MediaLibraryService() {
         if (book.trackIndex >= player.mediaItemCount) return@collect
         syncedSeek = true
         player.seekTo(book.trackIndex, book.positionMs)
-        player.setPlaybackSpeed(book.speed)
+        player.setPlaybackSpeed(speedFor(book))
         // Smart rewind on resuming counts from when it was played there.
         pausedAt = book.lastPlayedAt
       }
@@ -95,7 +106,7 @@ class PlaybackService : MediaLibraryService() {
   /** Listening time not yet counted in the statistics. */
   private var listenTick = 0L
   private var loadedBook: Book? = null
-  /** Android Auto's connections, which get their own buttons (speed, equaliser). */
+  /** Android Auto's connections: while there are any, the car's sound and speed play. */
   private val carControllers = mutableSetOf<MediaSession.ControllerInfo>()
 
   override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(pl.ninozaur.audiobooks.AppLanguage.wrap(base))
@@ -137,6 +148,8 @@ class PlaybackService : MediaLibraryService() {
       override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
         savePosition()
         player.refreshTitle()
+        // A book loaded: the car's chapter buttons show if it has chapters or several files.
+        if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED) publishButtons()
         downloadAhead()
       }
 
@@ -157,6 +170,7 @@ class PlaybackService : MediaLibraryService() {
         if (state == Player.STATE_READY && failure != null) {
           failure = null
           session.setPlaybackException(null)
+          carSession.setPlaybackException(null)
         }
         // Some files have no length the scan can read ("Leviathan Falls"); the player knows it once loaded.
         if (state == Player.STATE_READY && exo.duration != C.TIME_UNSET) {
@@ -169,7 +183,14 @@ class PlaybackService : MediaLibraryService() {
 
       override fun onPlaybackParametersChanged(params: androidx.media3.common.PlaybackParameters) {
         val id = currentBookId() ?: return
-        scope.launch { db.saveSpeed(id, params.speed) }
+        val speed = params.speed
+        val inCar = inCar()
+        scope.launch {
+          if (!inCar) return@launch db.saveSpeed(id, speed)
+          // In the car: its own speed, once it differs from the book's (until then it follows the phone's).
+          val book = db.book(id) ?: return@launch
+          if (book.carSpeed != null || speed != book.speed) db.setCarSpeed(id, speed)
+        }
         publishButtons()
       }
 
@@ -186,17 +207,36 @@ class PlaybackService : MediaLibraryService() {
     )
     session = MediaLibrarySession.Builder(this, player, Callback())
       .setSessionActivity(open)
-      .setMediaButtonPreferences(mediaButtons())
+      .setMediaButtonPreferences(phoneButtons())
       .build()
+    carSession = MediaLibrarySession.Builder(this, CarPlayer(this, player), Callback())
+      .setId("car")
+      .setSessionActivity(open)
+      .setMediaButtonPreferences(carButtons())
+      .build()
+    carStandIn = androidx.media3.session.MediaController.Builder(this, carSession.token)
+      .setConnectionHints(Bundle().apply { putBoolean("androidx.media3.session.MediaNotificationManager", true) })
+      .buildAsync()
+    // Added now, not when something asks for it: it holds the notification, which keeps playback
+    // going while only the car is connected. (Last: the notification connects to it straight away.)
+    addSession(session)
   }
 
-  override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession = session
+  /**
+   * The app and the notification get the phone's session. Android Auto (and anything else that
+   * browses the older way, which Media3 can't tell apart) gets the car's.
+   */
+  override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession =
+    if (controllerInfo.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION ||
+      controllerInfo.packageName in CarLibrary.CAR_PACKAGES) carSession else session
 
   /**
    * Stays in the foreground for a minute after the sleep timer paused playback: Android only lets
    * foreground apps read the accelerometer, and a shake then means "I'm still listening".
    */
   override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+    // One notification: the phone's session's (the car's plays the same book).
+    if (session === carSession) return
     super.onUpdateNotification(session, startInForegroundRequired || (::sleep.isInitialized && sleep.inGrace))
   }
 
@@ -209,6 +249,8 @@ class PlaybackService : MediaLibraryService() {
     countListening()
     runBlocking { savePositionNow() }
     effects.release()
+    carStandIn?.let { androidx.media3.session.MediaController.releaseFuture(it) }
+    carSession.release()
     session.release()
     exo.release()
     scope.cancel()
@@ -319,6 +361,7 @@ class PlaybackService : MediaLibraryService() {
       val message = getString(if (onPhone == 0) R.string.cant_reach_share else R.string.cant_reach_share_rest, share)
       failure = androidx.media3.common.PlaybackException(message, error, androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
       session.setPlaybackException(failure)
+      carSession.setPlaybackException(failure)
     }
   }
 
@@ -411,33 +454,52 @@ class PlaybackService : MediaLibraryService() {
     loadedBook = book
     player.bookTitle = book.title
     player.chapters = db.chapters(bookId)
-    player.setPlaybackSpeed(book.speed)
+    player.setPlaybackSpeed(speedFor(book))
     applyAudio(book)
     val names = partTitles(tracks.map { it.title })
     return MediaItemsWithStartPosition(tracks.mapIndexed { i, t -> trackItem(this, book, t, names[i]) }, idx, start)
   }
 
   // ---------- sound ----------
-  /** The book's sound options (its own over the defaults). */
+  private fun inCar() = carControllers.isNotEmpty()
+
+  /** The car's sound for a book: what was changed in the car, over the phone's. */
+  private fun carSound(book: Book?): Sound =
+    Sound(Sound.forBook(book?.audio, settings).levels + (Sound.fromJson(book?.carAudio)?.levels ?: emptyMap()))
+
+  /** The sound playing: the car's while a car is connected, the phone's otherwise. */
+  private fun soundFor(book: Book?) = if (inCar()) carSound(book) else Sound.forBook(book?.audio, settings)
+
+  /** The speed playing: the car's own once chosen there, while a car is connected. */
+  private fun speedFor(book: Book) = if (inCar()) book.carSpeed ?: book.speed else book.speed
+
   private fun applyAudio(book: Book) {
-    val sound = Sound.forBook(book.audio, settings)
+    val sound = soundFor(book)
     effects.apply(exo.audioSessionId, sound)
     exo.skipSilenceEnabled = sound[SoundOption.SKIP] > 0
     publishExtras()
     publishButtons()
   }
 
-  /** Changes one sound option for the current book (keeping its other choices). */
-  private fun setBookSound(change: (Sound) -> Sound) {
+  /** A car button changed a sound option: saved as the car's, for this book (the phone's stays). */
+  private fun setCarSound(change: (Sound) -> Sound) {
     val id = currentBookId() ?: return
     scope.launch {
       val book = db.book(id) ?: return@launch
-      val own = Sound.fromJson(book.audio) ?: Sound(emptyMap())
-      val effective = Sound.forBook(book.audio, settings)
+      val own = Sound.fromJson(book.carAudio) ?: Sound(emptyMap())
+      val effective = carSound(book)
       val changed = change(effective)
       val updated = Sound(own.levels + SoundOption.entries.filter { changed[it] != effective[it] }.associateWith { changed[it] })
-      db.setAudio(id, updated.toJson())
+      db.setCarAudio(id, updated.toJson())
       reloadAudio()
+    }
+  }
+
+  /** A car connected or went: its sound and speed, or the phone's, for the book loaded. */
+  private fun carChanged() {
+    scope.launch {
+      reloadAudio()
+      loadedBook?.let { player.setPlaybackSpeed(speedFor(it)) }
     }
   }
 
@@ -475,27 +537,30 @@ class PlaybackService : MediaLibraryService() {
   }
 
 
-  /** Skip back and forward, then the sleep timer, or the car's own buttons while a car is connected. */
-  private fun mediaButtons() = mediaButtons(
-    this, settings, sleep.takeIf { ::sleep.isInitialized && it.isRunning }?.remainingMs,
-    car = carControllers.isNotEmpty(), speed = player.playbackParameters.speed, sound = Sound.forBook(loadedBook?.audio, settings),
+  private fun phoneButtons() = phoneButtons(this, settings, sleep.takeIf { ::sleep.isInitialized && it.isRunning }?.remainingMs)
+
+  private fun carButtons() = carButtons(
+    this, settings, speed = player.playbackParameters.speed, sound = carSound(loadedBook),
+    chapters = player.chapterCount > 1 || player.mediaItemCount > 1,
   )
 
   private fun publishButtons() {
-    if (!::session.isInitialized) return
-    session.setMediaButtonPreferences(mediaButtons())
+    if (!::carSession.isInitialized) return
+    session.setMediaButtonPreferences(phoneButtons())
+    carSession.setMediaButtonPreferences(carButtons())
   }
 
   private inner class Callback : MediaLibrarySession.Callback {
     override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
       val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon()
-      listOf(CMD_SLEEP_TOGGLE, CMD_SLEEP_SET, CMD_SLEEP_OFF, CMD_SOUND_SET, CMD_SPEECH_TOGGLE, CMD_LOUDER_CYCLE, CMD_SPEED_CYCLE, CMD_AUDIO_REFRESH)
+      listOf(CMD_SLEEP_TOGGLE, CMD_SLEEP_SET, CMD_SLEEP_OFF, CMD_SOUND_SET, CMD_SPEECH_TOGGLE, CMD_LOUDER_CYCLE, CMD_SPEED_CYCLE, CMD_AUDIO_REFRESH,
+        CMD_CHAPTER_PREVIOUS, CMD_CHAPTER_NEXT)
         .forEach { commands.add(SessionCommand(it, Bundle.EMPTY)) }
       val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(commands.build())
       val car = controller.packageName in CarLibrary.CAR_PACKAGES
-      // The system's session (notification, lock screen, car) has no previous/next chapter, so
-      // the skip buttons take those places; chapters stay on the app's player screen.
-      if (car || session.isMediaNotificationController(controller)) {
+      // The notification, lock screen and car have no previous/next, so the skip buttons take
+      // those places; the car has chapter buttons of its own.
+      if (car || session === carSession || session.isMediaNotificationController(controller)) {
         result.setAvailablePlayerCommands(
           MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon().removeAll(
             Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
@@ -503,15 +568,12 @@ class PlaybackService : MediaLibraryService() {
           ).build()
         )
       }
-      if (car) {
-        carControllers += controller
-        scope.launch { publishButtons() }
-      }
-      return result.setMediaButtonPreferences(mediaButtons()).build()
+      if (car && carControllers.add(controller) && carControllers.size == 1) carChanged()
+      return result.setMediaButtonPreferences(if (session === carSession) carButtons() else phoneButtons()).build()
     }
 
     override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
-      if (carControllers.remove(controller)) publishButtons()
+      if (carControllers.remove(controller) && carControllers.isEmpty()) carChanged()
     }
 
     // Headset and steering-wheel next/previous skip forward/back too.
@@ -539,15 +601,17 @@ class PlaybackService : MediaLibraryService() {
           val json = args.getString(EXTRA_SOUND)
           if (id != null) scope.launch { db.setAudio(id, json); reloadAudio() }
         }
-        CMD_SPEECH_TOGGLE -> setBookSound { s ->
+        CMD_SPEECH_TOGGLE -> setCarSound { s ->
           s.with(SoundOption.SPEECH, if (s[SoundOption.SPEECH] > 0) 0 else settings.soundLevel(SoundOption.SPEECH))
         }
-        CMD_LOUDER_CYCLE -> setBookSound { s -> s.with(SoundOption.LOUDER, (s[SoundOption.LOUDER] + 1) % (SoundOption.LOUDER.max + 1)) }
+        CMD_LOUDER_CYCLE -> setCarSound { s -> s.with(SoundOption.LOUDER, (s[SoundOption.LOUDER] + 1) % (SoundOption.LOUDER.max + 1)) }
         CMD_SPEED_CYCLE -> {
           val now = player.playbackParameters.speed
           player.setPlaybackSpeed(CAR_SPEEDS.firstOrNull { it > now + 0.01f } ?: CAR_SPEEDS.first())
         }
         CMD_AUDIO_REFRESH -> scope.launch { reloadAudio() }
+        CMD_CHAPTER_PREVIOUS -> player.seekToPrevious()
+        CMD_CHAPTER_NEXT -> player.seekToNext()
       }
       return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
     }
@@ -622,6 +686,9 @@ class PlaybackService : MediaLibraryService() {
     const val CMD_SPEECH_TOGGLE = "sound.speech"
     const val CMD_LOUDER_CYCLE = "sound.louder"
     const val CMD_SPEED_CYCLE = "speed.cycle"
+    /** The car's chapter buttons (the car has no previous/next of its own: the skips take their places). */
+    const val CMD_CHAPTER_PREVIOUS = "chapter.previous"
+    const val CMD_CHAPTER_NEXT = "chapter.next"
     /** Settings changed: apply the book's sound again. */
     const val CMD_AUDIO_REFRESH = "audio.refresh"
     const val EXTRA_SLEEP_DURATION = "duration"

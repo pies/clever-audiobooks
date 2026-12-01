@@ -60,6 +60,10 @@ data class Book(
   val audio: String? = null,
   /** Hidden by the user: not in the library, on the bedside table, in the car or in search (Settings lists them). */
   @ColumnInfo(defaultValue = "0") val hidden: Boolean = false,
+  /** Sound options changed in the car, over [audio] (JSON like it); null: the car plays it as the phone does. */
+  val carAudio: String? = null,
+  /** Speed chosen in the car; null: the car plays it at [speed]. */
+  val carSpeed: Float? = null,
 ) {
   val isDownloaded: Boolean get() = localDir != null
   val isRemote: Boolean get() = pl.ninozaur.audiobooks.remote.isShareUri(sourceKey)

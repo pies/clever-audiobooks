@@ -30,7 +30,7 @@ interface NameDao {
   suspend fun add(name: Name): Long
 }
 
-@Database(entities = [Book::class, Track::class, Name::class, Chapter::class, Listening::class], version = 15, exportSchema = false)
+@Database(entities = [Book::class, Track::class, Name::class, Chapter::class, Listening::class], version = 16, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
   abstract fun books(): BookDao
   abstract fun names(): NameDao
@@ -38,7 +38,7 @@ abstract class AppDatabase : RoomDatabase() {
   companion object {
     fun create(context: Context): AppDatabase =
       Room.databaseBuilder(context, AppDatabase::class.java, "audiobooks.db")
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16)
         .build()
 
     /**
@@ -47,6 +47,14 @@ abstract class AppDatabase : RoomDatabase() {
      * books' files and chapters are kept aside meanwhile: with foreign keys on, dropping the old
      * table would delete them too.
      */
+    /** The car's own sound and speed per book. */
+    private val MIGRATION_15_16 = object : Migration(15, 16) {
+      override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE books ADD COLUMN carAudio TEXT")
+        db.execSQL("ALTER TABLE books ADD COLUMN carSpeed REAL")
+      }
+    }
+
     private val MIGRATION_14_15 = object : Migration(14, 15) {
       override fun migrate(db: SupportSQLiteDatabase) {
         val cols = "id, sourceKey, sourceId, title, author, coverUri, durationMs, trackIndex, positionMs, speed, lastPlayedAt, addedAt, finished, localDir, starred, hiddenBy, series, seriesIndex, lookedUp, lookupAfter, lookupTries, language, asleepTrack, asleepMs, chaptersChecked, whisperChecked, finishedAt, audio, hidden"

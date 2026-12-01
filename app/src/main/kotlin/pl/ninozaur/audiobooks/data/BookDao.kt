@@ -170,6 +170,12 @@ interface BookDao {
   @Query("UPDATE books SET audio = :audio WHERE id = :id")
   suspend fun setAudio(id: Long, audio: String?)
 
+  @Query("UPDATE books SET carAudio = :audio WHERE id = :id")
+  suspend fun setCarAudio(id: Long, audio: String?)
+
+  @Query("UPDATE books SET carSpeed = :speed WHERE id = :id")
+  suspend fun setCarSpeed(id: Long, speed: Float)
+
   @Query("UPDATE books SET asleepTrack = :track, asleepMs = :ms WHERE id = :id")
   suspend fun setAsleep(id: Long, track: Int?, ms: Long?)
 
@@ -259,6 +265,8 @@ interface BookDao {
         finishedAt = existing.finishedAt,
         hidden = existing.hidden,
         audio = existing.audio,
+        carAudio = existing.carAudio,
+        carSpeed = existing.carSpeed,
         // Files changed: their chapters are read again.
         chaptersChecked = existing.chaptersChecked && oldTracks.map { it.uri to it.size } == newTracks.map { it.uri to it.size },
         whisperChecked = existing.whisperChecked && oldTracks.map { it.uri to it.size } == newTracks.map { it.uri to it.size },
