@@ -271,7 +271,9 @@ fun LibraryScreen(
             }
             if (authorOpen) {
               shelf.series.forEach { (series, list) ->
-                val seriesKey = "s:${authorKey(shelf.author)}/${normalizeTitle(series)}"
+                // The Polish translation of a series is a row of its own ("Bobiverse (PL)"), which
+                // the tidied name alone doesn't tell apart.
+                val seriesKey = "s:${authorKey(shelf.author)}/${normalizeTitle(series)}" + if (series.endsWith(" (PL)")) "/pl" else ""
                 val seriesOpen = isOpen(seriesKey)
                 // Gaps in the numbers: books of the series the library doesn't have.
                 val gaps = seriesGaps(list.mapNotNull { it.book.seriesIndex })
