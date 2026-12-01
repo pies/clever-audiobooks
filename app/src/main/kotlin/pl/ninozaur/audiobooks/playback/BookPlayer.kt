@@ -22,6 +22,8 @@ class BookPlayer(player: Player, private val settings: Settings) : ForwardingPla
       refreshTitle()
     }
   var bookTitle: String = ""
+  /** Each file's length as the library knows it: the player knows a file's only once it has opened it. */
+  var fileLengths: List<Long> = emptyList()
   private val listeners = mutableSetOf<Player.Listener>()
   private var lastChapter = -1
 
@@ -91,11 +93,13 @@ class BookPlayer(player: Player, private val settings: Settings) : ForwardingPla
 
   // Skips by the lengths in Settings; back across the start of a file goes on into the one before.
   override fun seekBack() {
-    val to = currentPosition - settings.skipBackMs
-    val i = currentMediaItemIndex
-    if (to >= 0 || i == 0) return seekTo(i, to.coerceAtLeast(0))
-    val prevLength = currentTimeline.takeIf { !it.isEmpty }?.getWindow(i - 1, androidx.media3.common.Timeline.Window())?.durationMs ?: 0
-    seekTo(i - 1, (prevLength + to).coerceAtLeast(0))
+    val window = androidx.media3.common.Timeline.Window()
+    val timeline = currentTimeline
+    // The player's length of a file if it has one, else the library's.
+    fun length(i: Int): Long? = timeline.takeIf { i < it.windowCount }?.getWindow(i, window)?.durationMs?.takeIf { it != C.TIME_UNSET && it > 0 }
+      ?: fileLengths.getOrNull(i)?.takeIf { it > 0 }
+    val (i, at) = stepBack(currentMediaItemIndex, currentPosition, settings.skipBackMs, ::length)
+    seekTo(i, at)
   }
 
   override fun seekForward() {
@@ -103,6 +107,23 @@ class BookPlayer(player: Player, private val settings: Settings) : ForwardingPla
     val to = currentPosition + settings.skipForwardMs
     if (d > 0 && to >= d && currentMediaItemIndex < mediaItemCount - 1) seekTo(currentMediaItemIndex + 1, to - d)
     else seekTo(currentMediaItemIndex, if (d > 0) to.coerceAtMost(d) else to)
+  }
+
+  companion object {
+    /**
+     * Where [backMs] before [position] in file [index] is: in an earlier file if it goes past this
+     * one's start. Without an earlier file's length, its start (better than guessing).
+     */
+    fun stepBack(index: Int, position: Long, backMs: Long, length: (Int) -> Long?): Pair<Int, Long> {
+      var i = index
+      var to = position - backMs
+      while (to < 0 && i > 0) {
+        val prev = length(i - 1) ?: return (i - 1) to 0L
+        i--
+        to += prev
+      }
+      return i to to.coerceAtLeast(0)
+    }
   }
 
   override fun getSeekBackIncrement() = settings.skipBackMs

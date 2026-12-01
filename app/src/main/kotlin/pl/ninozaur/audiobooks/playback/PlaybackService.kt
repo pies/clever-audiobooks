@@ -453,6 +453,7 @@ class PlaybackService : MediaLibraryService() {
     moved = false
     loadedBook = book
     player.bookTitle = book.title
+    player.fileLengths = tracks.map { it.durationMs }
     player.chapters = db.chapters(bookId)
     player.setPlaybackSpeed(speedFor(book))
     applyAudio(book)
