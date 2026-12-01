@@ -40,8 +40,19 @@ object CrashReports {
     }
   }
 
-  /** The last crash's report, if there's one not yet sent or dismissed. */
-  fun pending(context: Context): String? = file(context).takeIf { it.exists() }?.readText()
+  /**
+   * The last crash's report, if there's one not yet sent or dismissed. One from before the app was
+   * last updated is dropped: that version is gone, and the update may well have fixed it.
+   */
+  fun pending(context: Context): String? {
+    val f = file(context).takeIf { it.exists() } ?: return null
+    val updated = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime }.getOrDefault(0L)
+    if (f.lastModified() < updated) {
+      f.delete()
+      return null
+    }
+    return f.readText()
+  }
 
   fun dismiss(context: Context) {
     file(context).delete()
