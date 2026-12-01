@@ -529,6 +529,7 @@ class PlaybackService : MediaLibraryService() {
     if (!::session.isInitialized) return
     session.setSessionExtras(Bundle().apply {
       sleep.remainingMs?.let { putLong(EXTRA_SLEEP_LEFT, it) }
+      if (sleep.isRunning && sleep.durationMs == SleepTimer.END_OF_CHAPTER) putBoolean(EXTRA_SLEEP_CHAPTER_END, true)
       loadedBook?.let { b ->
         putString(EXTRA_SOUND, Sound.forBook(b.audio, settings).toJson())
         putBoolean(EXTRA_SOUND_OWN, b.audio != null)
@@ -693,6 +694,8 @@ class PlaybackService : MediaLibraryService() {
     const val CMD_AUDIO_REFRESH = "audio.refresh"
     const val EXTRA_SLEEP_DURATION = "duration"
     const val EXTRA_SLEEP_LEFT = "sleepLeft"
+    /** The sleep timer runs to the end of the chapter: the player shows its countdown from the chapter's. */
+    const val EXTRA_SLEEP_CHAPTER_END = "sleepChapterEnd"
     /** The current book's sound in effect (JSON of levels), and whether it has its own. */
     const val EXTRA_SOUND = "sound"
     const val EXTRA_SOUND_OWN = "soundOwn"

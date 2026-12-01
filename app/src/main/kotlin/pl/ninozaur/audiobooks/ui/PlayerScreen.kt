@@ -260,10 +260,13 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
         }
       }
 
+      // The chapter (or, without chapters, the file) playing now.
+      val from = if (byChapter) starts[current] else abs(ui.trackIndex, 0)
+      val to = if (byChapter) starts.getOrNull(current + 1) ?: total else abs(ui.trackIndex, ui.durationMs.coerceAtLeast(0))
+      // Sleeping at the end of the chapter: the countdown is the chapter's time left (in listening
+      // time), worked out from the same numbers, so the two never differ.
+      val sleepLeft = if (ui.sleepToChapterEnd && ui.sleepLeftMs != null) ((to - shown).coerceAtLeast(0) / ui.speed.coerceAtLeast(0.1f)).toLong() else ui.sleepLeftMs
       Column(Modifier.fillMaxWidth()) {
-        // The chapter (or, without chapters, the file) playing now.
-        val from = if (byChapter) starts[current] else abs(ui.trackIndex, 0)
-        val to = if (byChapter) starts.getOrNull(current + 1) ?: total else abs(ui.trackIndex, ui.durationMs.coerceAtLeast(0))
         val span = (to - from).coerceAtLeast(1)
         if (byChapter) Spacer(Modifier.height(12.dp))
         Slider(
@@ -312,7 +315,17 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         TextButton(onClick = { sleepDialog = true }, colors = faintTextButtonColors()) {
           Icon(Icons.Default.Bedtime, null, Modifier.padding(end = 6.dp))
-          Text(ui.sleepLeftMs?.let { formatTime(it) } ?: stringResource(R.string.sleep))
+          Text(sleepLeft?.let { formatTime(it) } ?: stringResource(R.string.sleep))
+        }
+        // Here, not with the other dialogs: its title shows the same countdown as the button.
+        if (sleepDialog) {
+          SleepDialog(
+            leftMs = sleepLeft,
+            onSet = { controller?.setSleep(it) },
+            onOff = { controller?.sleepOff() },
+            onDismiss = { sleepDialog = false },
+            onSettings = { onSettings("sleep") },
+          )
         }
         Box {
           TextButton(onClick = { speedMenu = true }, colors = faintTextButtonColors()) {
@@ -341,15 +354,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
   if (shopping) book?.let { b ->
     StoreSearchDialog(listOfNotNull(firstAuthor(b.author), b.series ?: b.title).joinToString(" "), onDismiss = { shopping = false })
   }
-  if (sleepDialog) {
-    SleepDialog(
-      leftMs = ui.sleepLeftMs,
-      onSet = { controller?.setSleep(it) },
-      onOff = { controller?.sleepOff() },
-      onDismiss = { sleepDialog = false },
-      onSettings = { onSettings("sleep") },
-    )
-  }
+
   if (chapterList) {
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
     AlertDialog(

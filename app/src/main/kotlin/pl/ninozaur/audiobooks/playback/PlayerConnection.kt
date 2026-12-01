@@ -28,6 +28,8 @@ data class PlayerUi(
   val speed: Float = 1f,
   /** Sleep timer time left; null when it's off. */
   val sleepLeftMs: Long? = null,
+  /** The sleep timer runs to the end of the chapter. */
+  val sleepToChapterEnd: Boolean = false,
   /** The book's sound options in effect, and whether the book has its own. */
   val sound: Sound = Sound(emptyMap()),
   val soundOwn: Boolean = false,
@@ -82,6 +84,7 @@ private fun MediaController.snapshot() = PlayerUi(
   // second, then 29:59.
   sleepLeftMs = sessionExtras.takeIf { it.containsKey(PlaybackService.EXTRA_SLEEP_LEFT) }
     ?.getLong(PlaybackService.EXTRA_SLEEP_LEFT)?.let { (it + 999) / 1000 * 1000 },
+  sleepToChapterEnd = sessionExtras.getBoolean(PlaybackService.EXTRA_SLEEP_CHAPTER_END),
   bookId = currentMediaItem?.mediaId?.let { PlaybackService.parseBookId(it) },
   isPlaying = isPlaying,
   trackIndex = currentMediaItemIndex,
