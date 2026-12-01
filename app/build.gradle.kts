@@ -164,6 +164,8 @@ dependencies {
   ksp(libs.room.compiler)
   implementation(libs.okhttp)
   implementation(libs.coil.compose)
+  // Covers from the internet (the cover chooser); without it Coil shows only files on the phone.
+  implementation(libs.coil.network)
   implementation(libs.work.runtime)
   implementation(libs.compose.icons.extended)
   implementation(libs.documentfile)
