@@ -21,7 +21,8 @@ An Android audiobook player for books on your phone and on your computer.
   itself at night. "Fell asleep?" takes you back to where you last touched the phone.
 - **Bedside table:** starred books, downloaded from the computer on WiFi while charging.
 - **Series:** shows the next book in each series and tells you about gaps.
-- **Android Auto:** browse, search and voice search. The player shows "Chapter 12 of 24" and a bar for the
+- **Android Auto:** browse, search and voice search, through the books that can play where you are (away
+  from home: those on the phone). The player shows "Chapter 12 of 24" and a bar for the
   chapter; buttons for skips, chapters, clear speech, louder and speed show what is chosen. Sound and
   speed changed in the car are kept per book for the car, and follow the phone until changed there.
 - **Statistics:** listening time, streaks and finished books.

@@ -64,6 +64,23 @@ object Shares {
     Log.i(TAG, results.entries.joinToString { "${it.key.substringAfter("://").substringBefore('/')}: ${if (it.value) "up" else "down"}" })
   }
 
+  /** Waits for the first check, if there hasn't been one yet (2 s at most). */
+  suspend fun checked() {
+    if (_reachable.value.isEmpty() && servers().isNotEmpty()) check()
+  }
+
+  /** About to play [uri]: makes sure what's known of its share is true now (a share that answers says so at once). */
+  suspend fun confirm(uri: String) {
+    val server = serverFor(uri) ?: return
+    val base = server.addresses.firstOrNull { addressFor(uri).startsWith(it.trimEnd('/')) }
+    if (base != null && _reachable.value[base] == true && withContext(Dispatchers.IO) { probe(base) }) return
+    check()
+  }
+
+  /** Whether the very address [uri] is on answers (its share may still answer at its other one). */
+  fun answers(uri: String): Boolean =
+    serverFor(uri)?.addresses?.filter { uri.startsWith(it.trimEnd('/')) }?.maxByOrNull { it.length }?.let(::isUp) ?: true
+
   private fun isUp(address: String) = _reachable.value[address] ?: true
 
   /** Whether a share (by either address) answers. */

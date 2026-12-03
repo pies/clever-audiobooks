@@ -137,7 +137,6 @@
     <string name="home_shop">Find a book to buy</string>
     <string name="home_table_empty">Books you start, and books you star in the library, are kept here.</string>
     <string name="home_title">Bedside table</string>
-    <string name="home_wifi_only">Home WiFi only · </string>
     <string name="hours_minutes">%1$d h %2$d min</string>
     <string name="import_backup">Import a backup</string>
     <string name="import_backup_sub">From another phone or the other edition of the app</string>

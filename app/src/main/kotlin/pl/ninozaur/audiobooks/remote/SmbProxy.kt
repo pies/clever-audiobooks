@@ -42,6 +42,13 @@ object SmbProxy {
     return "http://127.0.0.1:${socket.localPort}/$token/$id/$name"
   }
 
+  /** The smb:// address behind one of [url]'s; null for any other address. */
+  fun original(url: String): String? {
+    val parts = url.removePrefix("http://127.0.0.1:").takeIf { it != url }?.split('/') ?: return null
+    if (parts.size < 3 || parts[1] != token) return null
+    return runCatching { String(java.util.Base64.getUrlDecoder().decode(parts[2])) }.getOrNull()
+  }
+
   private fun serve(client: Socket): Unit = client.use { c -> serveOn(c) }
 
   private fun serveOn(c: Socket) {

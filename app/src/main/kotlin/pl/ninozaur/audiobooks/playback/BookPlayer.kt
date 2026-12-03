@@ -4,6 +4,7 @@ import androidx.media3.common.C
 import androidx.media3.common.FlagSet
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import pl.ninozaur.audiobooks.Settings
 import pl.ninozaur.audiobooks.data.Chapter
@@ -134,6 +135,32 @@ class BookPlayer(player: Player, private val settings: Settings) : ForwardingPla
     val m = super.getMediaMetadata()
     if (!byChapter) return m
     return m.buildUpon().setTitle(chapters[currentChapter()].title).setArtist(bookTitle).setSubtitle(bookTitle).build()
+  }
+
+  /** Why playback failed, in words for the listener; stands in for the player's own error until it's tried again. */
+  var explained: PlaybackException? = null
+    private set
+
+  override fun getPlayerError(): PlaybackException? = super.getPlayerError()?.let { explained ?: it }
+
+  /**
+   * Says why playback failed. (Not the session's setPlaybackException: that takes away every command
+   * with it, so no other book could be started either.)
+   */
+  fun explain(error: PlaybackException) {
+    if (super.getPlayerError() == null) return
+    explained = error
+    val events = Player.Events(FlagSet.Builder().add(Player.EVENT_PLAYER_ERROR).build())
+    listeners.toList().forEach {
+      it.onPlayerErrorChanged(error)
+      it.onPlayerError(error)
+      it.onEvents(this, events)
+    }
+  }
+
+  override fun prepare() {
+    explained = null
+    super.prepare()
   }
 
   override fun addListener(listener: Player.Listener) {

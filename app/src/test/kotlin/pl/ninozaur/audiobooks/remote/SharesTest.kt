@@ -42,4 +42,17 @@ class SharesTest {
     Shares.setReachable(mapOf(dav.baseUrl to false, dav.altUrl to false))
     assertTrue(Shares.isReachable("content://com.android.externalstorage.documents/tree/x"))
   }
+
+  @Test fun oneAddressAnswersTheOtherDoesnt() {
+    Shares.setReachable(mapOf(dav.baseUrl to false, dav.altUrl to true))
+    assertFalse(Shares.answers(book))
+    assertTrue(Shares.answers(Shares.addressFor(book)))
+    assertTrue(Shares.answers("content://com.android.externalstorage.documents/tree/x"))
+  }
+
+  @Test fun theProxysAddressLeadsBackToTheShares() {
+    val smb = "smb://192.168.1.20/books/Straż nocna/01 #1.mp3"
+    assertEquals(smb, SmbProxy.original(SmbProxy.url(smb)))
+    assertEquals(null, SmbProxy.original(book))
+  }
 }

@@ -12,11 +12,26 @@ import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.Track
 import pl.ninozaur.audiobooks.library.authorKey
 import pl.ninozaur.audiobooks.library.formatIndex
+import pl.ninozaur.audiobooks.library.searchBooks
 import pl.ninozaur.audiobooks.library.shelves
+import pl.ninozaur.audiobooks.remote.Shares
 
 /** What Android Auto shows to browse: its tabs, the books in them, and how far each was listened to. */
 class CarLibrary(private val context: Context) {
   private val db get() = context.app.db.books()
+
+  /**
+   * The books that can play now: on the phone (at least the file to go on from), or on a share that
+   * answers. The car offers only these.
+   */
+  suspend fun available(): Set<Long> {
+    Shares.checked()
+    val onPhone = db.fullyLocal().toSet() + db.nextLocal()
+    return db.books().filter { !it.isRemote || it.id in onPhone || Shares.isReachable(it.sourceKey) }.map { it.id }.toSet()
+  }
+
+  /** Books matching a search, of those that can play now. */
+  suspend fun search(query: String): List<Book> = available().let { now -> searchBooks(db.books().filter { it.id in now }, query) }
 
   /** The top of the car's browser. */
   fun root() = folder(ROOT, context.getString(R.string.car_root))
@@ -31,6 +46,9 @@ class CarLibrary(private val context: Context) {
       val played = db.library().associate { it.book.id to it.playedMs }
       return books.map { bookItem(it, played[it.id]) }
     }
+    val now = if (parentId == ROOT) emptySet() else available()
+    suspend fun books() = db.books().filter { it.id in now }
+    suspend fun shelves() = shelves(db.library().filter { it.book.id in now })
     return when {
       parentId == ROOT -> listOf(
         folder(BEDSIDE, context.getString(R.string.home_title), icon = R.drawable.ic_bedtime, playables = GRID),
@@ -38,23 +56,22 @@ class CarLibrary(private val context: Context) {
         folder(AUTHORS, context.getString(R.string.car_authors), icon = R.drawable.ic_tab_authors, folders = LIST),
         folder(ALL, context.getString(R.string.car_all), icon = R.drawable.ic_tab_all, playables = LIST),
       )
-      // Books that can play now first: ones on a share that's out of reach go last.
-      parentId == BEDSIDE -> withProgress(db.books().filter { it.starred }.sortedByDescending { it.lastPlayedAt }.sortedBy { !context.app.playableNow(it) })
-      parentId == RECENT -> withProgress(db.recent(10).sortedBy { !context.app.playableNow(it) })
-      parentId == ALL -> withProgress(db.books())
-      parentId == AUTHORS -> shelves(db.library()).map {
+      parentId == BEDSIDE -> withProgress(books().filter { it.starred }.sortedByDescending { it.lastPlayedAt })
+      parentId == RECENT -> withProgress(db.recent(Int.MAX_VALUE).filter { it.id in now }.take(10))
+      parentId == ALL -> withProgress(books())
+      parentId == AUTHORS -> shelves().map {
         folder("$AUTHOR${authorKey(it.author)}", it.author, "${it.count} books", folders = LIST, playables = LIST)
       }
       parentId.startsWith(AUTHOR) -> {
         val key = parentId.removePrefix(AUTHOR)
-        shelves(db.library()).firstOrNull { authorKey(it.author) == key }?.let { shelf ->
+        shelves().firstOrNull { authorKey(it.author) == key }?.let { shelf ->
           shelf.series.map { (name, books) -> folder("$SERIES$key|$name", name, "${books.size} books", playables = LIST) } +
             shelf.others.map { bookItem(it.book, it.playedMs) }
         }.orEmpty()
       }
       parentId.startsWith(SERIES) -> {
         val (key, name) = parentId.removePrefix(SERIES).split('|', limit = 2).let { it[0] to it.getOrElse(1) { "" } }
-        shelves(db.library()).firstOrNull { authorKey(it.author) == key }?.series?.firstOrNull { it.first == name }?.second
+        shelves().firstOrNull { authorKey(it.author) == key }?.series?.firstOrNull { it.first == name }?.second
           ?.map { bookItem(it.book, it.playedMs) }.orEmpty()
       }
       else -> emptyList()
@@ -81,17 +98,13 @@ class CarLibrary(private val context: Context) {
 
   /**
    * A book in the car's lists, with how far it's been listened to ([playedMs], when known: Android
-   * Auto draws it as a bar, and marks finished books); one on a share out of reach says it plays on
-   * the home WiFi only.
+   * Auto draws it as a bar, and marks finished books).
    */
   fun bookItem(book: Book, playedMs: Long? = null) = MediaItem.Builder()
     .setMediaId("book:${book.id}")
     .setMediaMetadata(
       MediaMetadata.Builder().setTitle(book.title).setArtist(book.author).setAlbumTitle(book.title)
-        .setSubtitle(
-          (if (context.app.playableNow(book)) "" else context.getString(R.string.home_wifi_only)) +
-            (book.series?.let { s -> s + (book.seriesIndex?.let { " #${formatIndex(it)}" } ?: "") } ?: book.author.orEmpty())
-        )
+        .setSubtitle(book.series?.let { s -> s + (book.seriesIndex?.let { " #${formatIndex(it)}" } ?: "") } ?: book.author.orEmpty())
         .setExtras(Bundle().apply {
           val fraction = if (book.durationMs > 0 && playedMs != null) (playedMs.toDouble() / book.durationMs).coerceIn(0.0, 1.0) else null
           putInt(MediaConstants.EXTRAS_KEY_COMPLETION_STATUS, when {

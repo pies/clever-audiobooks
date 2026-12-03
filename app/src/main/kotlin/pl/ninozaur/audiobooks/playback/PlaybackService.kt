@@ -13,6 +13,8 @@ import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.LibraryResult
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
@@ -30,10 +32,16 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.guava.future
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import pl.ninozaur.audiobooks.MainActivity
 import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.app
@@ -106,6 +114,10 @@ class PlaybackService : MediaLibraryService() {
   /** Listening time not yet counted in the statistics. */
   private var listenTick = 0L
   private var loadedBook: Book? = null
+  /** The folders the car has opened. */
+  private val carFolders = mutableSetOf<String>()
+  /** Whether anything has asked for a book since the service started. */
+  private var asked = false
   /** Android Auto's connections: while there are any, the car's sound and speed play. */
   private val carControllers = mutableSetOf<MediaSession.ControllerInfo>()
 
@@ -119,11 +131,14 @@ class PlaybackService : MediaLibraryService() {
       pl.ninozaur.audiobooks.remote.WebDav.client.newBuilder().addInterceptor { chain ->
         val req = chain.request()
         val auth = app.settings.authFor(req.url.toString())
+        // An address known not to answer fails at once, not after a minute of trying.
+        val uri = req.url.toString().let { pl.ninozaur.audiobooks.remote.SmbProxy.original(it) ?: it }
+        if (!pl.ninozaur.audiobooks.remote.Shares.answers(uri)) throw OutOfReach()
         chain.proceed(if (auth != null) req.newBuilder().header("Authorization", auth).build() else req)
       }.build()
     )
     exo = ExoPlayer.Builder(this)
-      .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)))
+      .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(this, http)).setLoadErrorHandlingPolicy(ShareErrors()))
       .setAudioAttributes(
         AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_SPEECH).build(),
         /* handleAudioFocus = */ true,
@@ -153,7 +168,9 @@ class PlaybackService : MediaLibraryService() {
         downloadAhead()
       }
 
-      override fun onPlayerError(error: androidx.media3.common.PlaybackException) = playbackFailed(error)
+      override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+        if (error !== player.explained) playbackFailed(error)
+      }
 
       // Seeks, including the sleep timer's step back, are saved right away.
       override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
@@ -166,12 +183,6 @@ class PlaybackService : MediaLibraryService() {
 
       override fun onPlaybackStateChanged(state: Int) {
         if (state == Player.STATE_ENDED) finished()
-        // Playing again: the "can't reach" message goes.
-        if (state == Player.STATE_READY && failure != null) {
-          failure = null
-          session.setPlaybackException(null)
-          carSession.setPlaybackException(null)
-        }
         // Some files have no length the scan can read ("Leviathan Falls"); the player knows it once loaded.
         if (state == Player.STATE_READY && exo.duration != C.TIME_UNSET) {
           val id = currentBookId() ?: return
@@ -220,6 +231,18 @@ class PlaybackService : MediaLibraryService() {
     // Added now, not when something asks for it: it holds the notification, which keeps playback
     // going while only the car is connected. (Last: the notification connects to it straight away.)
     addSession(session)
+    followAvailable()
+  }
+
+  /** Lists open in the car follow what can play: a share coming into reach or going, a download finishing. */
+  private fun followAvailable() {
+    scope.launch {
+      combine(
+        pl.ninozaur.audiobooks.remote.Shares.reachable, db.observeFullyLocal().distinctUntilChanged(), db.observeNextLocal().distinctUntilChanged(),
+      ) { _, _, _ -> }.conflate().map { if (inCar()) car.available() else null }.distinctUntilChanged().collect { now ->
+        if (now != null) carFolders.toList().forEach { carSession.notifyChildrenChanged(it, Int.MAX_VALUE, null) }
+      }
+    }
   }
 
   /**
@@ -287,8 +310,9 @@ class PlaybackService : MediaLibraryService() {
   private suspend fun savePositionNow(finished: Boolean = false) {
     val id = currentBookId() ?: return
     val idx = player.currentMediaItemIndex
-    app.settings.lastBookId = id
+    // Only once it has played or moved: the car may just have it ready.
     if (!moved && !finished) return
+    app.settings.lastBookId = id
     val pos = if (finished) 0L else player.currentPosition.coerceAtLeast(0)
     db.savePosition(id, if (finished) 0 else idx, pos, finished)
   }
@@ -323,7 +347,18 @@ class PlaybackService : MediaLibraryService() {
   }
 
   // ---------- books on shares ----------
-  private var failure: androidx.media3.common.PlaybackException? = null
+  /** An address that doesn't answer, as of the last check. */
+  private class OutOfReach : java.io.IOException("Out of reach")
+
+  /** Doesn't keep trying a share that's out of reach; other trouble has the shares checked while it tries again. */
+  private class ShareErrors : DefaultLoadErrorHandlingPolicy() {
+    override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
+      if (generateSequence<Throwable>(info.exception) { it.cause }.any { it is OutOfReach }) return C.TIME_UNSET
+      pl.ninozaur.audiobooks.remote.Shares.recheck()
+      return super.getRetryDelayMsFor(info)
+    }
+  }
+
   private var retriedTrack = -1
   private var retriedAt = 0L
 
@@ -346,22 +381,24 @@ class PlaybackService : MediaLibraryService() {
       pl.ninozaur.audiobooks.remote.Shares.check()
       val playedFrom = player.currentMediaItem?.localConfiguration?.uri?.toString()
       val now = SystemClock.elapsedRealtime()
-      val canTryAgain = pl.ninozaur.audiobooks.remote.streamUrl(track.playUri) != playedFrom
+      // Another book was started while the share was checked.
+      if (currentBookId() != id || exo.playerError == null) return@launch
+      val canTryAgain = pl.ninozaur.audiobooks.remote.streamUrl(track.playUri) != playedFrom ||
+        (track.localUri == null && pl.ninozaur.audiobooks.remote.Shares.isReachable(track.uri))
       if (canTryAgain && !(retriedTrack == idx && now - retriedAt < 60_000)) {
         retriedTrack = idx
         retriedAt = now
         val queue = queueFor(id) ?: return@launch
+        // (Goes on playing, unless it was paused.)
         player.setMediaItems(queue.mediaItems, idx, pos)
         player.prepare()
-        player.play()
         return@launch
       }
       val share = pl.ninozaur.audiobooks.remote.Shares.serverFor(track.uri)?.name ?: getString(R.string.the_shared_folder)
       val onPhone = tracks.count { it.localUri != null }
       val message = getString(if (onPhone == 0) R.string.cant_reach_share else R.string.cant_reach_share_rest, share)
-      failure = androidx.media3.common.PlaybackException(message, error, androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED)
-      session.setPlaybackException(failure)
-      carSession.setPlaybackException(failure)
+      player.pause()
+      player.explain(androidx.media3.common.PlaybackException(message, error, androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED))
     }
   }
 
@@ -437,11 +474,15 @@ class PlaybackService : MediaLibraryService() {
     }
   }
 
+  /** One book is made ready at a time. */
+  private val loading = Mutex()
+
   /** The queue for a book, starting where the listener left off (a little before, after time away). */
-  private suspend fun queueFor(bookId: Long): MediaItemsWithStartPosition? {
+  private suspend fun queueFor(bookId: Long): MediaItemsWithStartPosition? = loading.withLock {
     val book = db.book(bookId) ?: return null
     val tracks = db.tracks(bookId)
     if (tracks.isEmpty()) return null
+    tracks[book.trackIndex.coerceIn(0, tracks.size - 1)].let { if (it.localUri == null) pl.ninozaur.audiobooks.remote.Shares.confirm(it.uri) }
     val away = if (book.lastPlayedAt > 0) System.currentTimeMillis() - book.lastPlayedAt else 0
     val back = if (settings.smartRewind) smartRewindMs(away) else RESUME_REWIND_MS
     val idx = book.trackIndex.coerceIn(0, tracks.size - 1)
@@ -501,7 +542,28 @@ class PlaybackService : MediaLibraryService() {
     scope.launch {
       reloadAudio()
       loadedBook?.let { player.setPlaybackSpeed(speedFor(it)) }
+      if (inCar()) readyForCar()
     }
+  }
+
+  /**
+   * The car always finds a book ready to go on with, paused: the last one played, of those that can
+   * play now. (With nothing loaded, as after Android closed the app while the car was off, the car
+   * has only an empty player to show.)
+   */
+  private suspend fun readyForCar() {
+    if (player.mediaItemCount > 0) {
+      if (player.playbackState == Player.STATE_IDLE) { player.pause(); player.prepare() }
+      return
+    }
+    val now = car.available()
+    val id = (listOf(settings.lastBookId) + db.recent(Int.MAX_VALUE).map { it.id }).firstOrNull { it in now } ?: return
+    if (asked || player.mediaItemCount > 0) return
+    val queue = queueFor(id) ?: return
+    // The car or the phone asked for a book meanwhile: that one.
+    if (asked || player.mediaItemCount > 0) return
+    player.setMediaItems(queue.mediaItems, queue.startIndex, queue.startPositionMs)
+    player.prepare()
   }
 
   private suspend fun reloadAudio() {
@@ -627,8 +689,14 @@ class PlaybackService : MediaLibraryService() {
       session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String,
       page: Int, pageSize: Int, params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
+      carFolders += parentId
       LibraryResult.ofItemList(ImmutableList.copyOf(car.children(parentId)), params)
     }
+
+    // Any folder can be followed (Media3 would ask onGetItem, which knows only books).
+    override fun onSubscribe(
+      session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, params: LibraryParams?,
+    ): ListenableFuture<LibraryResult<Void>> = Futures.immediateFuture(LibraryResult.ofVoid())
 
     override fun onGetItem(
       session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String,
@@ -641,14 +709,14 @@ class PlaybackService : MediaLibraryService() {
     override fun onSearch(
       session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?,
     ): ListenableFuture<LibraryResult<Void>> = scope.future {
-      session.notifySearchResultChanged(browser, query, searchBooks(db.books(), query).size, params)
+      session.notifySearchResultChanged(browser, query, car.search(query).size, params)
       LibraryResult.ofVoid()
     }
 
     override fun onGetSearchResult(
       session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?,
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
-      LibraryResult.ofItemList(ImmutableList.copyOf(searchBooks(db.books(), query).map { car.bookItem(it) }), params)
+      LibraryResult.ofItemList(ImmutableList.copyOf(car.search(query).map { car.bookItem(it) }), params)
     }
 
     /**
@@ -659,11 +727,12 @@ class PlaybackService : MediaLibraryService() {
       mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>,
       startIndex: Int, startPositionMs: Long,
     ): ListenableFuture<MediaItemsWithStartPosition> = scope.future {
+      asked = true
       savePositionNow()
       val first = mediaItems.firstOrNull()
       val query = first?.requestMetadata?.searchQuery
       val id = first?.mediaId?.let { parseBookId(it) }
-        ?: query?.let { q -> if (q.isBlank()) app.settings.lastBookId.takeIf { it > 0 } else searchBooks(db.books(), q).firstOrNull()?.id }
+        ?: query?.let { q -> if (q.isBlank()) app.settings.lastBookId.takeIf { it > 0 } else (car.search(q).firstOrNull() ?: searchBooks(db.books(), q).firstOrNull())?.id }
       // A book you start goes on the bedside table (until you take it off).
       id?.let { db.setStarred(it, true); AutoDownloadWorker.start(this@PlaybackService) }
       id?.let { queueFor(it) } ?: MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs)
@@ -673,6 +742,7 @@ class PlaybackService : MediaLibraryService() {
     override fun onPlaybackResumption(
       mediaSession: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean,
     ): ListenableFuture<MediaItemsWithStartPosition> = scope.future {
+      if (isForPlayback) asked = true
       val id = app.settings.lastBookId.takeIf { it > 0 } ?: db.recent(1).firstOrNull()?.id
       id?.let { queueFor(it) } ?: throw UnsupportedOperationException("Nothing to resume")
     }

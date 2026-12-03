@@ -61,6 +61,13 @@ interface BookDao {
   @Query("SELECT * FROM books WHERE sourceKey = :key")
   suspend fun bookBySource(key: String): Book?
 
+  /** Books the next file of which is on the phone, so they go on without the network (for a while at least). */
+  @Query("SELECT b.id FROM books b JOIN tracks t ON t.bookId = b.id AND t.idx = b.trackIndex WHERE t.localUri IS NOT NULL")
+  fun observeNextLocal(): Flow<List<Long>>
+
+  @Query("SELECT b.id FROM books b JOIN tracks t ON t.bookId = b.id AND t.idx = b.trackIndex WHERE t.localUri IS NOT NULL")
+  suspend fun nextLocal(): List<Long>
+
   @Query("SELECT * FROM books WHERE sourceId = :sourceId")
   suspend fun booksInSource(sourceId: String): List<Book>
 

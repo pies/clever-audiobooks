@@ -136,7 +136,6 @@
     <string name="home_shop">Znajdź książkę do kupienia</string>
     <string name="home_table_empty">Tu trafiają książki, które zaczynasz słuchać, i te oznaczone gwiazdką w bibliotece.</string>
     <string name="home_title">Nocny stolik</string>
-    <string name="home_wifi_only">Tylko domowe WiFi · </string>
     <string name="hours_minutes">%1$d godz. %2$d min</string>
     <string name="import_backup">Importuj kopię zapasową</string>
     <string name="import_backup_sub">Z innego telefonu albo z drugiej wersji aplikacji</string>

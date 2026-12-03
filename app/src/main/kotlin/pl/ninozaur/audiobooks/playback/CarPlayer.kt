@@ -32,6 +32,9 @@ class CarPlayer(private val context: Context, private val book: BookPlayer) : Fo
   /** The car's bar: a place in the chapter. */
   override fun seekTo(positionMs: Long) = book.seekTo(start() + positionMs)
 
+  /** The car stopping (when it's turned off, say) is a pause: a stopped player has nothing to show or go on with. */
+  override fun stop() = book.pause()
+
   override fun getMediaMetadata(): MediaMetadata {
     val m = book.mediaMetadata
     val where = when {
