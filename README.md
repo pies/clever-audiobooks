@@ -73,7 +73,7 @@ in Android Auto's developer settings.
 
 ## Licence
 
-MIT, see `LICENSE`. whisper.cpp is MIT-licensed; the Whisper model is MIT-licensed by OpenAI.
+MIT, see `LICENSE`. The sleep timer's chime is played on the FluidR3 GM soundfont (© 2000–2002, 2008 Frank Wen, MIT). whisper.cpp is MIT-licensed; the Whisper model is MIT-licensed by OpenAI.
 
 ## Privacy
 

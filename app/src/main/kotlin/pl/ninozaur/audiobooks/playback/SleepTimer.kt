@@ -103,13 +103,13 @@ class SleepTimer(
   fun extend() {
     if (durationMs == 0L) return
     buzz()
-    // A beep too, when it gives at least 10 s more: not for every shake in a row.
+    // A sound too, when it gives at least 10 s more: not for every shake in a row.
     val gained = when {
       !isRunning -> Long.MAX_VALUE
       durationMs == END_OF_CHAPTER -> 0L
       else -> durationMs - (remainingMs ?: 0)
     }
-    if (gained >= BEEP_MIN_GAIN_MS) beep()
+    if (gained >= SOUND_MIN_GAIN_MS) chime()
     if (!isRunning && !player.isPlaying) player.play()
     start(durationMs)
   }
@@ -210,11 +210,16 @@ class SleepTimer(
 
   override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
-  /** A short, soft beep where the book is heard (earphones, the car), saying the timer starts over. */
-  private fun beep() {
-    val tone = runCatching { android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 35) }.getOrNull() ?: return
-    tone.startTone(android.media.ToneGenerator.TONE_PROP_ACK, 200)
-    scope.launch { delay(1_000); tone.release() }
+  // A soft piano chord (C and E, high), played where the book is heard: earphones, the car.
+  private val sounds = android.media.SoundPool.Builder().setMaxStreams(1).setAudioAttributes(
+    android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+      .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+  ).build()
+  private val extendedSound = sounds.load(context, pl.ninozaur.audiobooks.R.raw.sleep_extended, 1)
+
+  /** Says the timer starts over. */
+  private fun chime() {
+    sounds.play(extendedSound, 1f, 1f, 1, 0, 1f)
   }
 
   private fun buzz() {
@@ -226,6 +231,7 @@ class SleepTimer(
   fun release() {
     job?.cancel()
     listen(false)
+    sounds.release()
   }
 
   companion object {
@@ -233,6 +239,6 @@ class SleepTimer(
     private const val SHAKE_G = 2.3f
     /** How long after stopping a shake still plays on. */
     const val GRACE_MS = 20_000L
-    private const val BEEP_MIN_GAIN_MS = 10_000L
+    private const val SOUND_MIN_GAIN_MS = 10_000L
   }
 }
