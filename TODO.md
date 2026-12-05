@@ -1,4 +1,4 @@
 # To do
 
-- [ ] "Fell asleep" roll-back card didn't show after the sleep timer stopped playback (reported 2026-12-05).
-- [ ] Sometimes a different book starts playing than the one picked on the home screen (reported 2026-12-05).
+- [ ] Check on the phone: "Fell asleep?" card stays after pressing play on the home screen, and goes after 15 min of listening (fixed 2026-12-05).
+- [ ] Check: a different book no longer starts than the one tapped on the home screen (list order now fixed while it's shown; fixed 2026-12-05).

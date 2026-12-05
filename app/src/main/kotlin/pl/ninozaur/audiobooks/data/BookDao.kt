@@ -186,7 +186,7 @@ interface BookDao {
   @Query("UPDATE books SET asleepTrack = :track, asleepMs = :ms WHERE id = :id")
   suspend fun setAsleep(id: Long, track: Int?, ms: Long?)
 
-  /** Playing again: the "go back" offer goes (written only if there is one, so nothing redraws). */
+  /** The "go back" offer goes (written only if there is one, so nothing redraws). */
   @Query("UPDATE books SET asleepTrack = NULL, asleepMs = NULL WHERE id = :id AND asleepTrack IS NOT NULL")
   suspend fun clearAsleep(id: Long)
 

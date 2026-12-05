@@ -188,11 +188,11 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
         controller?.seekTo(i, (to - offsets.getOrElse(i) { 0L }).coerceAtLeast(0))
       }
       // The sleep timer paused the book: offer to go back, by steps, up to where the listener last
-      // did something (started the timer, moved in the book). Playing again takes the offer away.
+      // did something (started the timer, moved in the book). It stays while the listener finds their place (playing too), until used, closed, or 15 minutes listened.
       book?.let { b ->
         val track = b.asleepTrack
         val at = b.asleepMs
-        if (track != null && at != null && !ui.isPlaying) {
+        if (track != null && at != null) {
           val stoppedAt = abs(ui.trackIndex, ui.positionMs)
           val span = stoppedAt - abs(track, at)
           if (span > 0) {

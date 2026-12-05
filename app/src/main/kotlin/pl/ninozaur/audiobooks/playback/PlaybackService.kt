@@ -282,6 +282,9 @@ class PlaybackService : MediaLibraryService() {
 
   private fun currentBookId(): Long? = player.currentMediaItem?.mediaId?.let { parseBookId(it) }
 
+  /** Listening since playback last started (counted by the saver, a second at a time). */
+  private var heardSinceResume = 0L
+
   private fun startSaver() {
     saver?.cancel()
     saver = scope.launch {
@@ -290,6 +293,9 @@ class PlaybackService : MediaLibraryService() {
         player.refreshTitle()
         if (SystemClock.elapsedRealtime() - listenTick >= 30_000) countListening()
         if ((SystemClock.elapsedRealtime() / 1000) % 5 == 0L) savePositionNow()
+        // "Fell asleep?" stays while the listener finds their place, and goes after a while of listening on.
+        heardSinceResume += 1_000
+        if (heardSinceResume == ASLEEP_OFFER_MS) currentBookId()?.let { db.clearAsleep(it) }
       }
     }
   }
@@ -324,6 +330,7 @@ class PlaybackService : MediaLibraryService() {
   private fun resumed() {
     val away = if (pausedAt > 0) System.currentTimeMillis() - pausedAt else 0
     pausedAt = 0
+    heardSinceResume = 0
     if (settings.smartRewind && away > 0) {
       val back = smartRewindMs(away)
       if (back > 0) {
@@ -339,7 +346,6 @@ class PlaybackService : MediaLibraryService() {
     }
     val id = currentBookId() ?: return
     scope.launch {
-      db.clearAsleep(id)
       val chapters = db.chapters(id)
       if (chapters != player.chapters) player.chapters = chapters
     }
@@ -750,6 +756,8 @@ class PlaybackService : MediaLibraryService() {
 
 
   companion object {
+    /** How long the "Fell asleep?" offer stays once listening goes on. */
+    private const val ASLEEP_OFFER_MS = 15 * 60_000L
     const val CMD_SLEEP_TOGGLE = "sleep.toggle"
     const val CMD_SLEEP_SET = "sleep.set"
     const val CMD_SLEEP_OFF = "sleep.off"
