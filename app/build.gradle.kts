@@ -23,7 +23,7 @@ android {
     versionName = "1.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     // The lookup service: address and key from local.properties (not in git). Without them the
-    // app looks books up itself.
+    // app plays everything, but finds no series or covers online.
     buildConfigField("String", "LOOKUP_API_URL", "\"${local.getProperty("LOOKUP_API_URL", "")}\"")
     buildConfigField("String", "LOOKUP_API_KEY", "\"${local.getProperty("LOOKUP_API_KEY", "")}\"")
     // Whisper (spoken-language detection) is built for 64-bit ARM phones only.
@@ -37,14 +37,14 @@ android {
     }
   }
 
-  // Two editions: "full" (sideloaded) also asks Audible and lubimyczytac.pl, whose terms don't
-  // allow it in a published app; "store" (Google Play) asks only open sources.
+  // Two editions: "full", to install yourself, with "Find to buy" links to shops; "store", for
+  // Google Play.
   flavorDimensions += "sources"
   productFlavors {
     create("full") {
       dimension = "sources"
       buildConfigField("boolean", "SHOPS", "true")
-      // The owner's own build: its key also gets Audible from the lookup service.
+      // Optional: a key for which the lookup service also asks Audible (for builds you install yourself).
       local.getProperty("LOOKUP_API_FULL_KEY")?.let { buildConfigField("String", "LOOKUP_API_KEY", "\"$it\"") }
     }
     create("store") {

@@ -1,6 +1,7 @@
 # Clever Audiobooks
 
-An Android audiobook player for books on your phone and on your computer.
+An Android audiobook player for books on your phone and on your computer. It is made for books in
+Polish and English: language detection, sorting and the shop links know only these two.
 
 ## Features
 
@@ -33,7 +34,9 @@ An Android audiobook player for books on your phone and on your computer.
 
 ## Build
 
-You need JDK 21, the Android SDK with NDK 30 and CMake, and the whisper.cpp submodule:
+You need JDK 21, the Android SDK 37 with NDK 30.0.16248370 and CMake 4.1.2 (from the SDK Manager),
+and the whisper.cpp submodule (`third_party/`; if you cloned without `--recurse-submodules`, run
+`git submodule update --init`):
 
 ```sh
 git clone --recurse-submodules https://github.com/pies/clever-audiobooks
@@ -42,11 +45,13 @@ cd clever-audiobooks
 ```
 
 There are two editions: **full**, to install yourself, and **store** (`./gradlew bundleStoreRelease`)
-for Google Play. They look books up the same way. Books are looked up through the lookup service
-(a separate server); without its address and key in `local.properties` (`LOOKUP_API_URL`,
-`LOOKUP_API_KEY`) the app plays everything but finds no series or covers online. The full edition
-can use a second key, `LOOKUP_API_FULL_KEY`, with which the service also asks Audible. Only the
-full edition has "Find to buy" links to shops.
+for Google Play. Only the full edition has "Find to buy" links to shops.
+
+Series, numbers and covers from the internet come from a lookup service. It is a separate, private
+server, and there are no public keys for it. Without its address and key in `local.properties`
+(`LOOKUP_API_URL`, `LOOKUP_API_KEY`) your build plays everything and reads series and covers from
+the books' tags and folders, but finds nothing online, and the cover chooser offers only your
+photos. (`LOOKUP_API_FULL_KEY` is an optional second key for the full edition.)
 
 The build downloads the Whisper model (`ggml-tiny-q5_1.bin`, 32 MB) and checks its SHA-256. The
 native library is built for arm64-v8a phones only.
@@ -54,6 +59,14 @@ native library is built for arm64-v8a phones only.
 Sync between devices signs in with Google. Your own build needs an OAuth client of type Android
 in a Google Cloud project (with the Drive API turned on), for its app id and the SHA-1 of the key
 it's signed with; nothing goes in the code.
+
+Some defaults use the battery or storage, and you can turn each off in Settings:
+
+- A book played from a share is downloaded whole, so it keeps playing away from the WiFi.
+- Books on the bedside table are downloaded on WiFi while the phone charges.
+- Whisper listens for spoken chapter titles in long books, only while the phone charges.
+
+The app allows plain HTTP, because WebDAV shares on a home network usually have no HTTPS.
 
 To use Android Auto with a build that doesn't come from the Play Store, turn on **Unknown sources**
 in Android Auto's developer settings.

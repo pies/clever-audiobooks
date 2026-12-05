@@ -6,9 +6,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SharesTest {
-  private val dav = Server("pies-desktop", "http://192.168.1.138:8765/", "", "", altUrl = "http://100.88.1.2:8765/")
+  private val dav = Server("desktop", "http://192.168.1.10:8765/", "", "", altUrl = "http://100.64.0.10:8765/")
   private val nas = Server("nas", "smb://192.168.1.20/", "me", "pw")
-  private val book = "http://192.168.1.138:8765/Audiobooks/EN/Jingo/01.mp3"
+  private val book = "http://192.168.1.10:8765/Audiobooks/EN/Jingo/01.mp3"
 
   init { Shares.servers = { listOf(dav, nas) } }
 
@@ -19,10 +19,10 @@ class SharesTest {
 
   @Test fun awayTheAwayAddress() {
     Shares.setReachable(mapOf(dav.baseUrl to false, dav.altUrl to true))
-    assertEquals("http://100.88.1.2:8765/Audiobooks/EN/Jingo/01.mp3", Shares.addressFor(book))
+    assertEquals("http://100.64.0.10:8765/Audiobooks/EN/Jingo/01.mp3", Shares.addressFor(book))
     assertTrue(Shares.isReachable(book))
     // Addresses on the away side still belong to the same share (its login, its proxy entry).
-    assertEquals(dav, Shares.serverFor("http://100.88.1.2:8765/Audiobooks/EN/Jingo/01.mp3"))
+    assertEquals(dav, Shares.serverFor("http://100.64.0.10:8765/Audiobooks/EN/Jingo/01.mp3"))
   }
 
   @Test fun neitherAnswers() {

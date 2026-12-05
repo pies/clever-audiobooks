@@ -100,7 +100,7 @@ fun CoverChooser(book: Book, onDismiss: () -> Unit) {
         }
         when {
           choices == null -> Row { CircularProgressIndicator(Modifier.padding(top = 12.dp).size(24.dp)) }
-          choices!!.isEmpty() -> Text(stringResource(R.string.no_covers), modifier = Modifier.padding(top = 12.dp))
+          choices!!.isEmpty() && LookupApi.enabled -> Text(stringResource(R.string.no_covers), modifier = Modifier.padding(top = 12.dp))
         }
       }
     },

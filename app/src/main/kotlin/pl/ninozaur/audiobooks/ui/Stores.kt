@@ -34,13 +34,17 @@ import androidx.compose.ui.unit.dp
  */
 data class Store(val name: String, @androidx.annotation.StringRes val note: Int, val searchUrl: (String) -> String)
 
-val STORES = listOf(
+private val ALL_STORES = listOf(
   Store("upolujebooka.pl", R.string.store_upoluj) { q ->
     // Its search pages are /szukaj,<phrase>.html.
     "https://upolujebooka.pl/szukaj," + Uri.encode(q.trim()) + ".html"
   },
   Store("Libro.fm", R.string.store_librofm) { q -> "https://libro.fm/search?q=" + Uri.encode(q.trim()) },
 )
+
+/** The stores, the Polish one first on a phone in Polish, else last. */
+val STORES: List<Store>
+  get() = if (java.util.Locale.getDefault().language == "pl") ALL_STORES else ALL_STORES.reversed()
 
 fun openStore(context: Context, store: Store, query: String) {
   CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, Uri.parse(store.searchUrl(query)))

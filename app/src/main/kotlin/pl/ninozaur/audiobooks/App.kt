@@ -208,10 +208,10 @@ class Settings(private val prefs: SharedPreferences) {
 
   var skipForwardMs by long("skipForwardMs", 30_000L)
 
-  /** Step back more the longer playback was paused (else a fixed 3 seconds). */
   /** The first-run guide has been seen (or skipped by an install that already had folders). */
   var welcomed by bool("welcomed", false)
 
+  /** Step back more the longer playback was paused (else a fixed 3 seconds). */
   var smartRewind by bool("smartRewind", true)
 
   /**

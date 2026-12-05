@@ -17,7 +17,7 @@ fun isPolish(book: Book): Boolean = when (book.language) {
 
 val POLISH_LETTERS = Regex("[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]")
 
-/** "eng", "English", "en-GB" → "en"; "pol", "polski" → "pl"; others as their first two letters, or null. */
+/** "eng", "English", "en-GB" → "en"; "pol", "polski" → "pl"; anything else null (the app knows only these two). */
 fun normalizeLanguage(tag: String?): String? {
   val t = tag?.trim()?.lowercase()?.takeIf { it.isNotEmpty() && it != "und" && it != "xxx" } ?: return null
   return when {
