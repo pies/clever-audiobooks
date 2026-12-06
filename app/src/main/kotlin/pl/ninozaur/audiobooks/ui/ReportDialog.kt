@@ -45,8 +45,8 @@ import org.json.JSONObject
 
 /**
  * A bug report: what happened, in the listener's words, and a list of everything else that goes
- * with it. The choices are about what's personal: names (books, authors, files, folders, shares)
- * go unless left out, when they become codes; the library goes only if put in. "Show what's sent"
+ * with it. The choices are about what's personal: the library goes only if put in, and private
+ * names (books, authors, files, folders, shares) become codes if the listener asks. "Show what's sent"
  * shows the report as it will go. [crash]: the last crash's report, sent along (and done with once sent).
  */
 @Composable
@@ -54,7 +54,7 @@ fun ReportDialog(crash: String?, onDone: (sent: Boolean) -> Unit) {
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   var text by remember { mutableStateOf("") }
-  var withNames by remember { mutableStateOf(true) }
+  var anonymise by remember { mutableStateOf(false) }
   var withLibrary by remember { mutableStateOf(false) }
   var sending by remember { mutableStateOf(false) }
   var failed by remember { mutableStateOf(false) }
@@ -81,8 +81,8 @@ fun ReportDialog(crash: String?, onDone: (sent: Boolean) -> Unit) {
         if (toService) {
           Text("• " + stringResource(R.string.report_item_diagnostics), style = small)
           if (!Trail.enabled) Text(stringResource(R.string.report_log_off), style = small, color = dim)
-          Choice(withNames, { withNames = it }, R.string.report_with_names, R.string.report_names_holds)
           Choice(withLibrary, { withLibrary = it }, R.string.report_with_library, R.string.report_library_holds)
+          Choice(anonymise, { anonymise = it }, R.string.report_anonymise, R.string.report_anonymise_holds)
           TextButton(onClick = { showing = true }) { Text(stringResource(R.string.report_show)) }
           Text(stringResource(R.string.report_kept), style = small, color = dim)
         }
@@ -102,7 +102,7 @@ fun ReportDialog(crash: String?, onDone: (sent: Boolean) -> Unit) {
           sending = true
           failed = false
           scope.launch {
-            val ok = BugReports.send(BugReports.build(context, text, crash, withNames, withLibrary))
+            val ok = BugReports.send(BugReports.build(context, text, crash, withNames = !anonymise, withLibrary = withLibrary))
             sending = false
             if (ok) {
               if (crash != null) CrashReports.dismiss(context)
@@ -115,7 +115,7 @@ fun ReportDialog(crash: String?, onDone: (sent: Boolean) -> Unit) {
     dismissButton = { TextButton(enabled = !sending, onClick = { onDone(false) }) { Text(stringResource(android.R.string.cancel)) } },
   )
 
-  if (showing) SentDialog({ BugReports.build(context, text, crash, withNames, withLibrary) }) { showing = false }
+  if (showing) SentDialog({ BugReports.build(context, text, crash, withNames = !anonymise, withLibrary = withLibrary) }) { showing = false }
 }
 
 @Composable

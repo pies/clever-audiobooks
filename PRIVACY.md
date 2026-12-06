@@ -50,10 +50,10 @@ Nothing is sent unless you send a report yourself: from the crash notice, or Set
 - your settings (not logins, passwords or your Google account) and whether the app can still reach each folder;
 - diagnostics: the activity log, and the app as it is when you send: what's playing, the network type (Wi-Fi, mobile or VPN; never the network's name), which shared folders answer, background tasks, Android's battery limits on the app, sync status and storage space;
 - the crash report, if there is one;
-- with names: Android's own log of the app (what Android and the app's parts noted recently about this app; an app can only read its own);
+- Android's own log of the app (what Android and the app's parts noted recently about this app; an app can only read its own), unless you anonymize the report;
 - your library, only if you tick "Include my library": every book, hidden ones too, with where you are in it, whether it's on the bedside table, finished or hidden, and its files and chapters.
 
-**Names.** Untick "Include names" and every book title, author, series, chapter, file and folder name, and every shared folder's name and address in the report becomes a code such as `book-3fa9c1`, and Android's log is left out. A code is a keyed hash of the name with a secret that only your phone has: the same book has the same code in every report from your phone, so a problem can still be followed, but the code can't be turned back into the name, not even by trying likely titles. What you write yourself isn't changed.
+**Anonymizing.** Tick "Anonymize private information" and every book title, author, series, chapter, file and folder name, and every shared folder's name and address in the report becomes a code such as `book-3fa9c1`, and Android's log is left out. A code is a keyed hash of the name with a secret that only your phone has: the same book has the same code in every report from your phone, so a problem can still be followed, but the code can't be turned back into the name, not even by trying likely titles. What you write yourself isn't changed.
 
 Reports go to the Clever Audiobooks lookup service, where only the developer can read them. They are used only to fix problems, and deleted after 6 months at most. Nothing about the sender is added to them: no network address, no device ID.
 
