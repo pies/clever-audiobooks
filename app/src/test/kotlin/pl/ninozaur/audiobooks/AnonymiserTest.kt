@@ -64,4 +64,10 @@ class AnonymiserAddressesTest {
     val out = a.text("content://x/document/primary%3AB%2F13%20Rincewind's%20Adventures%20in%20Roundworld.mp3 and Guards!%20Guards!")
     assertFalse(out, out.contains("Rincewind") || out.contains("Guards"))
   }
+
+  @Test fun namesAsWebAddressesWriteThem() {
+    val a = Anonymiser(ByteArray(32), listOf("book" to "Bogowie, honor, Ankh-Morpork"))
+    val out = a.text("http://nas/pl/x%20-%2021%20-%20Bogowie,%20honor,%20Ankh-Morpork.mp3")
+    assertFalse(out, out.contains("Bogowie") || out.contains("Morpork"))
+  }
 }

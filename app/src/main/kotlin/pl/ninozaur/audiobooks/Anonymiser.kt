@@ -64,14 +64,18 @@ class Anonymiser(secret: ByteArray, names: List<Pair<String, String>>) {
     URLEncoder.encode(name, "UTF-8"),
     URLEncoder.encode(name, "UTF-8").replace("+", "%20"),
     uriEncode(name),
+    uriEncode(name, PATH_CHARS),
     runCatching { URLDecoder.decode(name, "UTF-8") }.getOrDefault(name),
   ).filter { it.length >= MIN_LENGTH }.distinct()
 
-  /** As Android writes a name in an address: letters, digits and -_.!~*'() as they are, the rest %-escaped. */
-  private fun uriEncode(name: String): String = buildString {
+  /**
+   * As a name is written in an address: letters, digits and [kept] as they are, the rest %-escaped.
+   * Android keeps -_.!~*'() ; a web address's path (OkHttp) keeps , ; = : @ & + $ too.
+   */
+  private fun uriEncode(name: String, kept: String = "-_.!~*'()"): String = buildString {
     for (b in name.toByteArray()) {
       val c = b.toInt() and 0xff
-      if (c < 0x80 && (c.toChar().isLetterOrDigit() || c.toChar() in "-_.!~*'()")) append(c.toChar()) else append("%%%02X".format(c))
+      if (c < 0x80 && (c.toChar().isLetterOrDigit() || c.toChar() in kept)) append(c.toChar()) else append("%%%02X".format(c))
     }
   }
 
@@ -111,6 +115,7 @@ class Anonymiser(secret: ByteArray, names: List<Pair<String, String>>) {
 
   companion object {
     private const val MIN_LENGTH = 3
+    private const val PATH_CHARS = "-_.!~*'(),;=:@&+$"
     /** Parts of addresses and words that say nothing about anyone. */
     private val COMMON = setOf(
       "tree", "document", "primary", "storage", "emulated", "android", "data", "files", "books", "cache", "sdcard",
