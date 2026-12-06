@@ -18,7 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -95,9 +95,9 @@ class MainActivity : ComponentActivity() {
     // Debug builds: "--es screen work" (or any screen's name) opens that screen.
     val debugScreen = if (BuildConfig.DEBUG) intent.getStringExtra("screen") else null
     var screen by rememberSaveable { mutableStateOf(debugScreen ?: if (settings.welcomed && !showWelcome) "home" else "welcome") }
-    var browsedAt by remember { mutableLongStateOf(settings.libraryBrowsedAt) }
-    // Books added after this show as "New" in the library; set when the library is opened.
-    var newSince by rememberSaveable { mutableLongStateOf(browsedAt) }
+    // Books added after this show as "New", until the next full scan (read again as the library changes).
+    val library by app.library.collectAsState()
+    val newSince = remember(library) { settings.newSince }
     val (controller, ui) = rememberPlayer()
 
     // Zip import: unpacked into the library folder, which must be a phone folder the app may write to.
@@ -216,15 +216,10 @@ class MainActivity : ComponentActivity() {
       else -> HomeScreen(
         ui = ui,
         controller = controller,
-        newSince = browsedAt,
+        newSince = newSince,
         onPlay = ::play,
         onOpenPlayer = { screen = "player" },
-        onLibrary = {
-          newSince = browsedAt
-          browsedAt = System.currentTimeMillis()
-          settings.libraryBrowsedAt = browsedAt
-          screen = "library"
-        },
+        onLibrary = { screen = "library" },
         onSources = { screen = "sources" },
         onSettings = { settingsSection = null; settingsBack = "home"; screen = "settings" },
         onWork = { workBack = "home"; screen = "work" },

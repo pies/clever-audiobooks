@@ -60,6 +60,8 @@ class App : Application() {
     pl.ninozaur.audiobooks.remote.Shares.start(this, scope)
     // Nothing counts as new before the library has ever been opened.
     if (settings.libraryBrowsedAt == 0L) settings.libraryBrowsedAt = System.currentTimeMillis()
+    // Until the first scan with this rule: what was new when the library was last opened.
+    if (settings.newSince == 0L) settings.newSince = settings.libraryBrowsedAt
     files = AudioFiles(this, settings)
     downloads = Downloads(this, db, settings)
     importer = BookImporter(this, db, settings, files)
@@ -171,6 +173,8 @@ class Settings(private val prefs: SharedPreferences) {
 
   /** When the whole library was last opened; books added after it count as new. */
   var libraryBrowsedAt by long("libraryBrowsedAt", 0)
+  /** Books added after this show as "New": set as each full scan starts, so they stay new until the next one. */
+  var newSince by long("newSince", 0)
 
   /** Last sleep timer chosen, in ms (-1: end of chapter). */
   var sleepDurationMs by long("sleepDurationMs", 30 * 60_000L)

@@ -58,6 +58,7 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
     val only = inputData.getString(KEY_SOURCE)
     val fresh = inputData.getBoolean(KEY_FRESH, false)
     val sources = app.settings.sources.filter { only == null || it.uri == only }
+    val scanStart = System.currentTimeMillis()
     // Android may refuse a foreground notification for a scan started in the background (the
     // periodic one); it then runs as ordinary background work.
     // Not for the first second: a quick scan doesn't flash a notification.
@@ -103,7 +104,13 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
       }
     }
     if (reread && !failed && only == null) app.settings.namingVersion = NAMING_VERSION
-    if (!failed && only == null) app.settings.scannedAt = System.currentTimeMillis()
+    if (!failed && only == null) {
+      app.settings.scannedAt = System.currentTimeMillis()
+      // What this scan found is new now; what the one before found isn't any more.
+      app.settings.newSince = scanStart
+      // A full scan started by hand (or on opening the app): the next automatic one is 4 hours from now.
+      if (inputData.getBoolean(KEY_ONE_OFF, false)) schedule(applicationContext, restart = true)
+    }
     mergeCopies(app.db)
     // An imported backup's books that weren't in the library yet: placed now if they've appeared.
     runCatching { Backup.applyPending(applicationContext) }.onFailure { Log.w("LibraryScan", "Backup entries", it) }
@@ -126,15 +133,18 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
     private val scanLock = Mutex()
     private const val KEY_SOURCE = "source"
     private const val KEY_FRESH = "fresh"
+    /** A scan asked for once (not the automatic one every 4 hours). */
+    private const val KEY_ONE_OFF = "oneOff"
     private const val NOTIFICATION = 1001
 
     /** Rescans everything every few hours, so new books on the phone or the shares show up. */
-    fun schedule(context: Context) {
+    /** The automatic full scan every 4 hours; [restart]: counted from now. */
+    fun schedule(context: Context, restart: Boolean = false) {
       val req = PeriodicWorkRequestBuilder<LibraryScanWorker>(4, TimeUnit.HOURS)
         .setConstraints(Constraints.Builder().setRequiresBatteryNotLow(true).build())
         .addTag(TAG)
         .build()
-      WorkManager.getInstance(context).enqueueUniquePeriodicWork("scan-periodic", ExistingPeriodicWorkPolicy.KEEP, req)
+      WorkManager.getInstance(context).enqueueUniquePeriodicWork("scan-periodic", if (restart) ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE else ExistingPeriodicWorkPolicy.KEEP, req)
     }
 
     /** A full scan, unless one finished less than 3 hours ago (and the naming rules are the same). */
@@ -148,7 +158,7 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
     /** [fresh]: every phone folder listed again, not only the changed ones (the refresh button). */
     fun start(context: Context, sourceUri: String? = null, fresh: Boolean = false) {
       val req = OneTimeWorkRequestBuilder<LibraryScanWorker>()
-        .setInputData(workDataOf(KEY_SOURCE to sourceUri, KEY_FRESH to fresh))
+        .setInputData(workDataOf(KEY_SOURCE to sourceUri, KEY_FRESH to fresh, KEY_ONE_OFF to true))
         .addTag(TAG)
         .build()
       // A full scan already queued covers everything; a single folder queues behind it.
