@@ -17,11 +17,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.SwapVert
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.FilterList
+import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Badge
@@ -170,7 +170,7 @@ fun LibraryScreen(
           Box {
             IconButton(onClick = { filterMenu = true }) {
               BadgedBox(badge = { if (filtered) Badge() }) {
-                Icon(Icons.Default.FilterList, if (filtered) stringResource(R.string.filter_on) else stringResource(R.string.filter), tint = if (filtered) MaterialTheme.colorScheme.primary else LocalContentColor.current)
+                Icon(Icons.Default.FilterAlt, if (filtered) stringResource(R.string.filter_on) else stringResource(R.string.filter), tint = if (filtered) MaterialTheme.colorScheme.primary else LocalContentColor.current)
               }
             }
             // Ticking keeps the menu open, so several choices can be changed at once.
@@ -193,7 +193,7 @@ fun LibraryScreen(
             }
           }
           Box {
-            IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.sort_by)) }
+            IconButton(onClick = { sortMenu = true }) { Icon(Icons.Default.SwapVert, stringResource(R.string.sort_by)) }
             DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
               LibrarySort.entries.forEach { s ->
                 DropdownMenuItem(
