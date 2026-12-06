@@ -39,7 +39,24 @@ object BugReports {
    * The settings as they are now. Shared folders keep their names and addresses but not their
    * logins; the Google account used for sync is only said to be there.
    */
-  fun settings(context: Context): JSONObject = settings(context.getSharedPreferences("settings", Context.MODE_PRIVATE).all)
+  fun settings(context: Context): JSONObject =
+    settings(context.getSharedPreferences("settings", Context.MODE_PRIVATE).all).put("inEffect", inEffect(context, context.app.settings))
+
+  /** Every setting's value in use, defaults included (stored settings hold only what was changed). */
+  private fun inEffect(context: Context, s: Settings): JSONObject = JSONObject()
+    .put("language", AppLanguage.current(context))
+    .put("skipBackMs", s.skipBackMs).put("skipForwardMs", s.skipForwardMs).put("smartRewind", s.smartRewind)
+    .put("sound", JSONObject().apply {
+      pl.ninozaur.audiobooks.playback.SoundOption.entries.forEach { o -> put(o.key, JSONObject().put("on", s.soundOn(o)).put("level", s.soundLevel(o))) }
+    })
+    .put("sleepDurationMs", s.sleepDurationMs).put("sleepFadeMs", s.sleepFadeMs).put("sleepRewindMs", s.sleepRewindMs)
+    .put("shakeToExtend", s.shakeToExtend).put("nightTimer", s.nightTimer).put("nightFrom", s.nightFrom).put("nightTo", s.nightTo)
+    .put("fromShare", s.fromShare).put("autoDownload", s.autoDownload).put("removeFinishedDownloads", s.removeFinishedDownloads)
+    .put("languageDetection", s.languageDetection).put("whisperChapters", s.whisperChapters)
+    .put("librarySort", s.librarySort.name).put("libraryFilter", JSONArray(s.libraryFilter.map { it.name }.sorted()))
+    .put("libraryFolder", s.libraryFolder).put("sources", JSONArray(s.sources.map { JSONObject().put("name", it.name).put("uri", it.uri) }))
+    .put("lastBookId", s.lastBookId).put("newSince", s.newSince).put("scannedAt", s.scannedAt)
+    .put("activityLog", s.activityLog).put("welcomed", s.welcomed)
 
   internal fun settings(prefs: Map<String, Any?>): JSONObject {
     val out = JSONObject()
