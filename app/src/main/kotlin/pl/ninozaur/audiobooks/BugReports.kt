@@ -33,14 +33,17 @@ object BugReports {
     appendLine("App: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}, ${BuildConfig.FLAVOR}${BuildConfig.BUILD_TYPE.takeIf { it != "release" }?.let { " $it" } ?: ""}${BuildConfig.GIT_COMMIT.takeIf { it.isNotEmpty() }?.let { ", $it" } ?: ""})")
     appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
     appendLine("Phone: ${Build.MANUFACTURER} ${Build.MODEL}")
+    appendLine("Time zone: ${java.time.ZonedDateTime.now().let { "${it.zone.id} (${it.offset.id})" }}")
   }
 
   /**
-   * The settings as they are now. Shared folders keep their names and addresses but not their
-   * logins; the Google account used for sync is only said to be there.
+   * The settings as they are now, and whether each library folder can still be read or reached.
+   * Shared folders keep their names and addresses but not their logins; the Google account used
+   * for sync is only said to be there.
    */
   fun settings(context: Context): JSONObject =
     settings(context.getSharedPreferences("settings", Context.MODE_PRIVATE).all).put("inEffect", inEffect(context, context.app.settings))
+      .put("folderAccess", runCatching { Diagnostics.folders(context) }.getOrElse { "can't read: $it" })
 
   /** Every setting's value in use, defaults included (stored settings hold only what was changed). */
   private fun inEffect(context: Context, s: Settings): JSONObject = JSONObject()
@@ -113,8 +116,13 @@ object BugReports {
   }
 
   /** Sends a report; false when it couldn't be (no network, or the service didn't take it). */
-  suspend fun send(context: Context, text: String, crash: String?, includeLog: Boolean, includeLibrary: Boolean): Boolean = withContext(Dispatchers.IO) {
+  suspend fun send(
+    context: Context, text: String, crash: String?,
+    includeLog: Boolean, includeAndroidLog: Boolean, includeState: Boolean, includeLibrary: Boolean,
+  ): Boolean = withContext(Dispatchers.IO) {
     val log = if (includeLog && Trail.enabled) Trail.read().takeLast(MAX_LOG_CHARS) else null
+    val androidLog = if (includeAndroidLog) Diagnostics.logcat() else null
+    val state = if (includeState) Diagnostics.state(context) else null
     val library = if (includeLibrary) runCatching { library(context) }.onFailure { Trail.w("BugReport", "Can't read the library", it) }.getOrNull() else null
     val json = JSONObject()
       .put("text", text.trim())
@@ -122,8 +130,10 @@ object BugReports {
       .put("sentAt", java.time.OffsetDateTime.now().toString())
       .apply { crash?.let { put("crash", it) } }
       .put("settings", settings(context))
+      .apply { state?.let { put("state", it) } }
       .apply { library?.let { put("library", it) } }
       .apply { log?.let { put("log", it) } }
+      .apply { androidLog?.let { put("androidLog", it) } }
       .toString()
     val zipped = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(json.toByteArray()) } }.toByteArray()
     val request = Request.Builder()
@@ -136,6 +146,6 @@ object BugReports {
     runCatching { client.newCall(request).execute().use { it.isSuccessful.also { ok -> if (!ok) Trail.w("BugReport", "HTTP ${it.code}") } } }
       .onFailure { Trail.w("BugReport", "Can't send: ${it.message}") }
       .getOrDefault(false)
-      .also { if (it) Trail.i("BugReport", "Sent (${zipped.size / 1024} KB${if (log != null) ", with the log" else ""}${if (library != null) ", with the library" else ""})") }
+      .also { if (it) Trail.i("BugReport", "Sent (${zipped.size / 1024} KB${if (log != null) ", with the log" else ""}${if (androidLog != null) ", Android's log" else ""}${if (state != null) ", the state" else ""}${if (library != null) ", with the library" else ""})") }
   }
 }

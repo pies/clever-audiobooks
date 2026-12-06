@@ -242,6 +242,7 @@ class PlaybackService : MediaLibraryService() {
     // going while only the car is connected. (Last: the notification connects to it straight away.)
     addSession(session)
     followAvailable()
+    snapshot = ::describe
   }
 
   /** Lists open in the car follow what can play: a share coming into reach or going, a download finishing. */
@@ -279,6 +280,7 @@ class PlaybackService : MediaLibraryService() {
 
   override fun onDestroy() {
     Trail.i(TAG, "Service stopping: ${where()}")
+    snapshot = null
     sleep.release()
     countListening()
     runBlocking { savePositionNow() }
@@ -294,6 +296,27 @@ class PlaybackService : MediaLibraryService() {
   private fun currentBookId(): Long? = player.currentMediaItem?.mediaId?.let { parseBookId(it) }
 
   // ---------- activity log ----------
+  /** The player as it is now, for a bug report (on the main thread). */
+  private fun describe(): org.json.JSONObject = org.json.JSONObject()
+    .put("now", where())
+    .put("bookId", currentBookId()).put("loadedBook", loadedBook?.id)
+    .put("file", player.currentMediaItemIndex).put("files", player.mediaItemCount)
+    .put("positionMs", player.currentPosition).put("durationMs", player.duration)
+    .put("playing", player.isPlaying).put("playWhenReady", player.playWhenReady)
+    .put("state", stateName(player.playbackState)).put("suppression", player.playbackSuppressionReason)
+    .put("error", exo.playerError?.let { "${it.errorCodeName}: ${it.message}" })
+    .put("explained", player.explained?.message)
+    .put("playingFrom", player.currentMediaItem?.localConfiguration?.uri?.toString()?.let { Trail.scrub(it) })
+    .put("speed", player.playbackParameters.speed.toDouble()).put("volume", player.volume.toDouble())
+    .put("chapters", player.chapterCount)
+    .put("sleep", org.json.JSONObject().put("running", sleep.isRunning).put("durationMs", sleep.durationMs)
+      .put("leftMs", sleep.remainingMs).put("inGrace", sleep.inGrace))
+    .put("inCar", inCar())
+    .put("connected", org.json.JSONArray(
+      session.connectedControllers.map { who(session, it) } + carSession.connectedControllers.map { who(carSession, it) }
+    ))
+    .put("picks", picks).put("asked", asked).put("moved", moved)
+
   /** The book, file and place in it, for the activity log. */
   private fun where(): String {
     val id = currentBookId() ?: return "nothing loaded"
@@ -864,6 +887,8 @@ class PlaybackService : MediaLibraryService() {
 
   companion object {
     private const val TAG = "Player"
+    /** While the service runs: the player as it is now (call on the main thread), for bug reports. */
+    @Volatile var snapshot: (() -> org.json.JSONObject)? = null
     /** How long the "Fell asleep?" offer stays once listening goes on. */
     private const val ASLEEP_OFFER_MS = 15 * 60_000L
     const val CMD_SLEEP_TOGGLE = "sleep.toggle"

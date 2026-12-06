@@ -55,6 +55,14 @@ object Sync {
     _status.value = s
   }
 
+  /** Sync as it is now, for a bug report (not the account). */
+  fun describe(context: Context): JSONObject {
+    val s = load(context)
+    return JSONObject().put("on", s.on).put("account", if (s.account.isNullOrEmpty()) "" else "(set)")
+      .put("syncedAt", s.syncedAt).put("signInNeeded", s.signInNeeded).put("problem", s.problem)
+      .put("otherDevices", cacheDir(context).listFiles()?.size ?: 0)
+  }
+
   /** At start: the saved status, and syncing scheduled if it's on. */
   fun init(context: Context) {
     _status.value = load(context)

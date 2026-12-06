@@ -32,6 +32,10 @@ object Shares {
 
   @Volatile var servers: () -> List<Server> = { emptyList() }
 
+  /** When the shares were last checked (0: not yet). */
+  @Volatile var checkedAt = 0L
+    private set
+
   /** For tests: what answers. */
   internal fun setReachable(map: Map<String, Boolean>) { _reachable.value = map }
 
@@ -61,6 +65,7 @@ object Shares {
     val addresses = servers().flatMap { it.addresses }.distinct()
     val results = addresses.map { a -> async { a to probe(a) } }.awaitAll().toMap()
     _reachable.value = results
+    checkedAt = System.currentTimeMillis()
     Trail.i(TAG, results.entries.joinToString { "${it.key.substringAfter("://").substringBefore('/')}: ${if (it.value) "up" else "down"}" })
   }
 
