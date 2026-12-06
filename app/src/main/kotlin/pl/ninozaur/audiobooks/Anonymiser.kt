@@ -29,7 +29,7 @@ class Anonymiser(secret: ByteArray, names: List<Pair<String, String>>) {
       val name = raw.trim()
       if (name.length < MIN_LENGTH || name.lowercase() in COMMON) continue
       val code = "$kind-" + mac.doFinal("$kind\u0000${name.lowercase()}".toByteArray()).take(3).joinToString("") { "%02x".format(it) }
-      for (form in forms(name)) {
+      for (form in forms(kind, name)) {
         var n = root
         for (c in form.lowercase()) n = n.next.getOrPut(c) { Node() }
         if (n.code == null) n.code = code
@@ -48,9 +48,14 @@ class Anonymiser(secret: ByteArray, names: List<Pair<String, String>>) {
 
   private fun Char.isHex() = this in '0'..'9' || this in 'a'..'f' || this in 'A'..'F'
 
-  /** The ways a name is written: as it is, and as in an address. */
-  private fun forms(name: String): List<String> = listOf(
+  /**
+   * The ways a name is written: as it is, as in an address, and as the app keeps it for matching
+   * and folding ("Stanisław Lem" → "stanislaw lem", "A. A. Milne" → "a a milne").
+   */
+  private fun forms(kind: String, name: String): List<String> = listOfNotNull(
     name,
+    pl.ninozaur.audiobooks.library.normalizeTitle(name),
+    if (kind == "author") pl.ninozaur.audiobooks.library.authorKey(name) else null,
     URLEncoder.encode(name, "UTF-8"),
     URLEncoder.encode(name, "UTF-8").replace("+", "%20"),
     runCatching { URLDecoder.decode(name, "UTF-8") }.getOrDefault(name),

@@ -48,3 +48,12 @@ class AnonymiserTest {
     assertTrue(j.getJSONArray("files").getString(0).startsWith("series-"))
   }
 }
+
+class AnonymiserKeysTest {
+  @Test fun theAppsOwnKeysForNamesToo() {
+    val a = Anonymiser(ByteArray(32), listOf("author" to "Stanisław Lem", "author" to "A. A. Milne", "series" to "Świat Dysku"))
+    val out = a.text("a:stanislaw lem, a:a a milne, s:x/swiat dysku")
+    assertFalse(out, out.contains("lem") || out.contains("milne") || out.contains("dysku"))
+    assertEquals(a.text("Stanisław Lem"), a.text("stanislaw lem"))
+  }
+}

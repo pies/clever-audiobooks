@@ -126,7 +126,7 @@ object BugReports {
     fun paths(uri: String?) { uri?.let { Anonymiser.pathParts(it).forEach { p -> out += "path" to p } } }
     for (b in (dao.allCopies() + dao.hiddenBooks()).distinctBy { it.id }) {
       out += "book" to b.title
-      b.author?.let { a -> out += "author" to a; a.split(',', ';', '&').forEach { out += "author" to it } }
+      b.author?.let { a -> out += "author" to a; (a.split(',', ';', '&') + pl.ninozaur.audiobooks.library.authors(a)).forEach { out += "author" to it } }
       b.series?.let { out += "series" to it }
       paths(b.sourceKey); paths(b.localDir); paths(b.coverUri)
       for (t in dao.tracks(b.id)) { out += "file" to t.title; paths(t.uri); paths(t.localUri) }
