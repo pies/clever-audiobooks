@@ -70,7 +70,7 @@ object CrashReports {
     settings.exitsSeenAt = exits.maxOf { it.timestamp }
     for (x in exits) {
       val what = reason(x.reason)
-      Trail.i("Exit", "${java.time.Instant.ofEpochMilli(x.timestamp)}: $what (${x.description ?: "no details"}; importance ${x.importance}, ${x.pss / 1024} MB)")
+      Trail.i("Exit", "${at(x.timestamp)}: $what (${x.description ?: "no details"}; importance ${x.importance}, ${x.pss / 1024} MB)")
       val serious = x.reason == ApplicationExitInfo.REASON_ANR || x.reason == ApplicationExitInfo.REASON_CRASH_NATIVE
       if (!serious || x.timestamp < updated || seen == 0L) continue
       val f = file(context)
@@ -78,7 +78,7 @@ object CrashReports {
       val trace = if (x.reason == ApplicationExitInfo.REASON_ANR) runCatching { x.traceInputStream?.bufferedReader()?.use { mainThread(it.readText()) } }.getOrNull() else null
       val report = buildString {
         append(BugReports.about())
-        appendLine("Ended: $what at ${java.time.Instant.ofEpochMilli(x.timestamp)}")
+        appendLine("Ended: $what at ${at(x.timestamp)}")
         x.description?.let { appendLine("Details: $it") }
         trace?.let { appendLine(); append(it) }
       }
@@ -86,6 +86,8 @@ object CrashReports {
       f.writeText(report)
     }
   }
+
+  private fun at(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime().withNano(0).toString().replace('T', ' ')
 
   /** The main thread's stack from a "not responding" trace: where the app was stuck. */
   internal fun mainThread(trace: String): String {

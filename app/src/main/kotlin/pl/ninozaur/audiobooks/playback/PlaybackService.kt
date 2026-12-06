@@ -587,7 +587,7 @@ class PlaybackService : MediaLibraryService() {
     player.setPlaybackSpeed(speedFor(book))
     applyAudio(book)
     val names = partTitles(tracks.map { it.title })
-    Trail.i(TAG, "Loading book $bookId \"${book.title}\" (${if (book.isRemote) "share" else "phone"}, ${tracks.count { it.localUri != null }}/${tracks.size} files on the phone) at file ${idx + 1} ${time(start)} (saved ${time(book.positionMs)})")
+    Trail.i(TAG, "Loading book $bookId \"${book.title}\" (${if (book.isRemote) "share, ${tracks.count { it.localUri != null }}/${tracks.size} files downloaded" else "phone, ${tracks.size} files"}) at file ${idx + 1} ${time(start)} (saved ${time(book.positionMs)})")
     return MediaItemsWithStartPosition(tracks.mapIndexed { i, t -> trackItem(this, book, t, names[i]) }, idx, start)
   }
 
