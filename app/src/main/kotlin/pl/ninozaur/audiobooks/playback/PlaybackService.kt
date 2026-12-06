@@ -118,6 +118,8 @@ class PlaybackService : MediaLibraryService() {
   private val carFolders = mutableSetOf<String>()
   /** Whether anything has asked for a book since the service started. */
   private var asked = false
+  /** Counts books asked for: a load started earlier gives way to a book picked since. */
+  private var picks = 0
   /** Android Auto's connections: while there are any, the car's sound and speed play. */
   private val carControllers = mutableSetOf<MediaSession.ControllerInfo>()
 
@@ -377,6 +379,8 @@ class PlaybackService : MediaLibraryService() {
     val id = currentBookId() ?: return
     val idx = player.currentMediaItemIndex
     val pos = player.currentPosition.coerceAtLeast(0)
+    val pick = picks
+    val otherPicked = { picks != pick || currentBookId() != id }
     scope.launch {
       savePositionNow()
       val book = db.book(id) ?: return@launch
@@ -388,13 +392,14 @@ class PlaybackService : MediaLibraryService() {
       val playedFrom = player.currentMediaItem?.localConfiguration?.uri?.toString()
       val now = SystemClock.elapsedRealtime()
       // Another book was started while the share was checked.
-      if (currentBookId() != id || exo.playerError == null) return@launch
+      if (otherPicked() || exo.playerError == null) return@launch
       val canTryAgain = pl.ninozaur.audiobooks.remote.streamUrl(track.playUri) != playedFrom ||
         (track.localUri == null && pl.ninozaur.audiobooks.remote.Shares.isReachable(track.uri))
       if (canTryAgain && !(retriedTrack == idx && now - retriedAt < 60_000)) {
         retriedTrack = idx
         retriedAt = now
-        val queue = queueFor(id) ?: return@launch
+        // (Waits for a book being loaded; if that was another one, it stays.)
+        val queue = queueFor(id, unless = otherPicked) ?: return@launch
         // (Goes on playing, unless it was paused.)
         player.setMediaItems(queue.mediaItems, idx, pos)
         player.prepare()
@@ -483,12 +488,19 @@ class PlaybackService : MediaLibraryService() {
   /** One book is made ready at a time. */
   private val loading = Mutex()
 
-  /** The queue for a book, starting where the listener left off (a little before, after time away). */
-  private suspend fun queueFor(bookId: Long): MediaItemsWithStartPosition? = loading.withLock {
+  /**
+   * The queue for a book, starting where the listener left off (a little before, after time away),
+   * with its speed and sound set. Null if it has no tracks, or if [unless] says so once it's this
+   * one's turn (nothing is changed then).
+   */
+  private suspend fun queueFor(bookId: Long, unless: () -> Boolean = { false }): MediaItemsWithStartPosition? = loading.withLock {
     val book = db.book(bookId) ?: return null
     val tracks = db.tracks(bookId)
     if (tracks.isEmpty()) return null
     tracks[book.trackIndex.coerceIn(0, tracks.size - 1)].let { if (it.localUri == null) pl.ninozaur.audiobooks.remote.Shares.confirm(it.uri) }
+    val chapters = db.chapters(bookId)
+    // The last wait is over: from here on nothing else runs before the player has the book.
+    if (unless()) return null
     val away = if (book.lastPlayedAt > 0) System.currentTimeMillis() - book.lastPlayedAt else 0
     val back = if (settings.smartRewind) smartRewindMs(away) else RESUME_REWIND_MS
     val idx = book.trackIndex.coerceIn(0, tracks.size - 1)
@@ -501,7 +513,7 @@ class PlaybackService : MediaLibraryService() {
     loadedBook = book
     player.bookTitle = book.title
     player.fileLengths = tracks.map { it.durationMs }
-    player.chapters = db.chapters(bookId)
+    player.chapters = chapters
     player.setPlaybackSpeed(speedFor(book))
     applyAudio(book)
     val names = partTitles(tracks.map { it.title })
@@ -564,10 +576,8 @@ class PlaybackService : MediaLibraryService() {
     }
     val now = car.available()
     val id = (listOf(settings.lastBookId) + db.recent(Int.MAX_VALUE).map { it.id }).firstOrNull { it in now } ?: return
-    if (asked || player.mediaItemCount > 0) return
-    val queue = queueFor(id) ?: return
     // The car or the phone asked for a book meanwhile: that one.
-    if (asked || player.mediaItemCount > 0) return
+    val queue = queueFor(id, unless = { asked || player.mediaItemCount > 0 }) ?: return
     player.setMediaItems(queue.mediaItems, queue.startIndex, queue.startPositionMs)
     player.prepare()
   }
@@ -734,6 +744,7 @@ class PlaybackService : MediaLibraryService() {
       startIndex: Int, startPositionMs: Long,
     ): ListenableFuture<MediaItemsWithStartPosition> = scope.future {
       asked = true
+      picks++
       savePositionNow()
       val first = mediaItems.firstOrNull()
       val query = first?.requestMetadata?.searchQuery
@@ -741,7 +752,16 @@ class PlaybackService : MediaLibraryService() {
         ?: query?.let { q -> if (q.isBlank()) app.settings.lastBookId.takeIf { it > 0 } else (car.search(q).firstOrNull() ?: searchBooks(db.books(), q).firstOrNull())?.id }
       // A book you start goes on the bedside table (until you take it off).
       id?.let { db.setStarred(it, true); AutoDownloadWorker.start(this@PlaybackService) }
-      id?.let { queueFor(it) } ?: MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs)
+      // Should loading fail, the book asked for is still set (and the player says it can't play
+      // it): a failed request would leave the one before in the player, for the play that follows.
+      try {
+        id?.let { queueFor(it) }
+      } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        android.util.Log.w("PlaybackService", "Loading book $id failed", e)
+        null
+      } ?: MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs)
     }
 
     /** Bluetooth "play" or the system's resume card, with nothing loaded: continue the last book. */
@@ -749,6 +769,7 @@ class PlaybackService : MediaLibraryService() {
       mediaSession: MediaSession, controller: MediaSession.ControllerInfo, isForPlayback: Boolean,
     ): ListenableFuture<MediaItemsWithStartPosition> = scope.future {
       if (isForPlayback) asked = true
+      picks++
       val id = app.settings.lastBookId.takeIf { it > 0 } ?: db.recent(1).firstOrNull()?.id
       id?.let { queueFor(it) } ?: throw UnsupportedOperationException("Nothing to resume")
     }
