@@ -103,13 +103,16 @@ class SleepTimer(
   fun extend() {
     if (durationMs == 0L) return
     buzz()
-    // A sound too, when it gives at least 10 s more: not for every shake in a row.
-    val gained = when {
-      !isRunning -> Long.MAX_VALUE
-      durationMs == END_OF_CHAPTER -> 0L
-      else -> durationMs - (remainingMs ?: 0)
+    // A sound too, when time was running out: it had stopped, was fading out, or was in its last
+    // tenth. Not for a shake early on, when nothing was about to happen.
+    val left = remainingMs
+    val runningOut = when {
+      !isRunning || left == null -> true
+      left < fadeMs -> true
+      durationMs == END_OF_CHAPTER -> false
+      else -> left <= durationMs / 10
     }
-    if (gained >= SOUND_MIN_GAIN_MS) chime()
+    if (runningOut) chime()
     if (!isRunning && !player.isPlaying) player.play()
     start(durationMs)
   }
@@ -239,6 +242,5 @@ class SleepTimer(
     private const val SHAKE_G = 2.3f
     /** How long after stopping a shake still plays on. */
     const val GRACE_MS = 20_000L
-    private const val SOUND_MIN_GAIN_MS = 10_000L
   }
 }
