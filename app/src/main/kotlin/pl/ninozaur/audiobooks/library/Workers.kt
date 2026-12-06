@@ -1,9 +1,9 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.Trail
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
-import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -59,6 +59,7 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
     val fresh = inputData.getBoolean(KEY_FRESH, false)
     val sources = app.settings.sources.filter { only == null || it.uri == only }
     val scanStart = System.currentTimeMillis()
+    Trail.i("LibraryScan", "Scan of ${if (only == null) "all ${sources.size} folders" else "one folder"}${if (fresh) ", fresh" else ""}${if (inputData.getBoolean(KEY_ONE_OFF, false)) ", asked for" else ""} (attempt ${runAttemptCount + 1})")
     // Android may refuse a foreground notification for a scan started in the background (the
     // periodic one); it then runs as ordinary background work.
     // Not for the first second: a quick scan doesn't flash a notification.
@@ -97,7 +98,7 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
           } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             // A share that's off, or a folder that was removed: keep its books and try next time.
-            Log.w("LibraryScan", "Can't scan ${s.uri}", e)
+            Trail.w("LibraryScan", "Can't scan ${s.uri}", e)
             failed = true
           }
         }
@@ -111,9 +112,11 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
       // A full scan started by hand (or on opening the app): the next automatic one is 4 hours from now.
       if (inputData.getBoolean(KEY_ONE_OFF, false)) schedule(applicationContext, restart = true)
     }
+    val books = app.db.books().books().size
+    Trail.i("LibraryScan", "Scan ${if (failed) "partly failed" else "done"} in ${(System.currentTimeMillis() - scanStart) / 1000} s: $books books")
     mergeCopies(app.db)
     // An imported backup's books that weren't in the library yet: placed now if they've appeared.
-    runCatching { Backup.applyPending(applicationContext) }.onFailure { Log.w("LibraryScan", "Backup entries", it) }
+    runCatching { Backup.applyPending(applicationContext) }.onFailure { Trail.w("LibraryScan", "Backup entries", it) }
     LookupWorker.start(applicationContext)
     // Books already looked up without a language found can be listened to meanwhile.
     LanguageWorker.start(applicationContext)
@@ -183,15 +186,15 @@ class ChapterWorker(context: Context, params: WorkerParameters) : CoroutineWorke
       setProgress(workDataOf(KEY_STATUS to applicationContext.getString(R.string.reading_chapters, done)))
       try {
         val n = app.importer.readChapters(book)
-        if (n > 0) Log.i("Chapters", "${book.title}: $n chapters")
+        if (n > 0) Trail.i("Chapters", "${book.title}: $n chapters")
       } catch (e: IOException) {
         if (book.isRemote) {
-          Log.w("Chapters", "${book.title}: ${e.message}")
+          Trail.w("Chapters", "${book.title}: ${e.message}")
           return Result.retry()
         }
         dao.setChaptersChecked(book.id)
       } catch (e: Exception) {
-        Log.w("Chapters", "Can't read chapters of ${book.title}", e)
+        Trail.w("Chapters", "Can't read chapters of ${book.title}", e)
         dao.setChaptersChecked(book.id)
       }
     }

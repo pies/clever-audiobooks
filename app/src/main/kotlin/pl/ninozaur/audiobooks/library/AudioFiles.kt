@@ -1,11 +1,11 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import android.util.Log
 import java.io.File
 import java.io.IOException
 import okhttp3.Request
@@ -21,7 +21,7 @@ class AudioFiles(private val context: Context, private val settings: Settings) {
   fun tagLanguage(uri: String): String? {
     if (uri.extension() == "mp3") {
       return runCatching { openStream(uri)?.use { id3Language(it.buffered()) } }
-        .onFailure { Log.w(TAG, "Can't read tags of $uri", it) }.getOrNull()
+        .onFailure { Trail.w(TAG, "Can't read tags of $uri", it) }.getOrNull()
     }
     val ex = MediaExtractor()
     return try {
@@ -101,7 +101,7 @@ class AudioFiles(private val context: Context, private val settings: Settings) {
       ex.setDataSource(context, Uri.parse(uri), settings.authFor(uri)?.let { mapOf("Authorization" to it) })
       (0 until ex.trackCount).maxOfOrNull { ex.getTrackFormat(it).let { f -> if (f.containsKey(MediaFormat.KEY_DURATION)) f.getLong(MediaFormat.KEY_DURATION) / 1000 else 0L } } ?: 0L
     } catch (e: Exception) {
-      Log.w(TAG, "Can't get the length of $uri", e)
+      Trail.w(TAG, "Can't get the length of $uri", e)
       0L
     } finally {
       ex.release()

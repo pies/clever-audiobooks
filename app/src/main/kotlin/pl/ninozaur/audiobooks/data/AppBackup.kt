@@ -1,11 +1,11 @@
 package pl.ninozaur.audiobooks.data
 
+import pl.ninozaur.audiobooks.Trail
 import android.app.backup.BackupAgent
 import android.app.backup.BackupDataInput
 import android.app.backup.BackupDataOutput
 import android.app.backup.FullBackupDataOutput
 import android.os.ParcelFileDescriptor
-import android.util.Log
 import pl.ninozaur.audiobooks.app
 
 /**
@@ -17,7 +17,7 @@ class AppBackup : BackupAgent() {
   override fun onFullBackup(data: FullBackupDataOutput) {
     runCatching {
       applicationContext.app.db.openHelper.writableDatabase.query("PRAGMA wal_checkpoint(TRUNCATE)").use { it.moveToFirst() }
-    }.onFailure { Log.w("AppBackup", "Can't checkpoint the database", it) }
+    }.onFailure { Trail.w("AppBackup", "Can't checkpoint the database", it) }
     super.onFullBackup(data)
   }
 

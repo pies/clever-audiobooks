@@ -1,9 +1,9 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.util.Log
 import android.webkit.MimeTypeMap
 import androidx.documentfile.provider.DocumentFile
 import androidx.work.Constraints
@@ -187,7 +187,7 @@ class ZipImportWorker(context: Context, params: WorkerParameters) : CoroutineWor
       applicationContext.notifyDone(nid, applicationContext.getString(R.string.added_files, name, count))
       Result.success()
     } catch (e: Exception) {
-      Log.w("ZipImport", "Can't import $name", e)
+      Trail.w("ZipImport", "Can't import $name", e)
       zip.delete()
       applicationContext.notifyDone(nid, applicationContext.getString(R.string.could_not_add, name, e.message ?: ""))
       Result.failure()
@@ -253,7 +253,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
       applicationContext.notifyDone(nid, applicationContext.getString(if (until == Int.MAX_VALUE) R.string.downloaded_named else R.string.downloaded_next_part, book.title))
       Result.success()
     } catch (e: IOException) {
-      Log.w("Download", "Download of ${book.title} failed", e)
+      Trail.w("Download", "Download of ${book.title} failed", e)
       if (runAttemptCount < 5) Result.retry()
       else Result.failure().also { applicationContext.notifyDone(nid, applicationContext.getString(R.string.could_not_download, book.title, e.message ?: "")) }
     }

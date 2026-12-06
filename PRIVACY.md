@@ -1,8 +1,8 @@
 # Privacy policy
 
-Clever Audiobooks is an audiobook player for books you already have. It has no account, no ads and no analytics, and it doesn't collect anything about you.
+Clever Audiobooks is an audiobook player for books you already have. It has no account, no ads and no analytics, and it doesn't collect anything about you. The only thing about your use of the app that can leave the phone is a bug report you choose to send.
 
-Last updated: 30 November 2026 (lookups only through the lookup service).
+Last updated: 6 December 2026 (bug reports and the activity log).
 
 ## What stays on your phone
 
@@ -38,14 +38,23 @@ The service asks public catalogues and bookshops about the book: Wikidata, Open 
 
 **Shops.** In the edition installed outside Google Play, "Find to buy" opens a shop's search page in your browser, with the title or series you searched for. What happens there is up to the shop.
 
-## Crash reports
+## Bug reports and the activity log
 
-If the app crashes, it saves a short report on the phone. The report holds:
-- the app and Android versions;
-- the phone model;
-- where in the app's code it failed.
+The app keeps an **activity log** on the phone: what it did over the last 7 days, to find out afterwards why something went wrong. It holds which books were loaded and played and when, the places in them, the player's state and errors, the sleep timer, sync, library scans, and the names and addresses of your shared folders (never their passwords). Each day older than a week is deleted. You can turn the log off in Settings → About, which deletes it.
 
-Next time the app opens, it asks whether to send the report. "Send report" opens a new GitHub issue with the report filled in, for you to read, edit and post yourself. Nothing is sent without that. For the Play Store edition, Google Play also gathers crash reports, if you allowed Android to share usage and diagnostics data.
+If the app crashes or freezes, it saves a short crash report on the phone: the app and Android versions, the phone model, and where in the app's code it failed. Next time the app opens, it offers to send it.
+
+Nothing is sent unless you send a report yourself: from the crash notice, or Settings → Report a problem. The report form lists what goes with it before you send it:
+- what you write;
+- the app and Android versions and the phone model;
+- the crash report, if there is one;
+- the activity log, unless you untick it. You can read it first ("Show the log").
+
+Reports go to the Clever Audiobooks lookup service, where only the developer can read them. They are used only to fix problems, and deleted after 6 months at most. Nothing about the sender is added to them: no network address, no device ID.
+
+A build of the app without the lookup service (for example, one you build yourself) opens a new GitHub issue instead, with what you wrote and the crash report (but not the activity log), for you to read, edit and post yourself.
+
+For the Play Store edition, Google Play also gathers crash reports, if you allowed Android to share usage and diagnostics data.
 
 ## Exporting and importing
 

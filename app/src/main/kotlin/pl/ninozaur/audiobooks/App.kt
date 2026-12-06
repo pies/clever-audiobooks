@@ -53,6 +53,9 @@ class App : Application() {
     db = AppDatabase.create(this)
     library = db.books().observeLibrary().stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
     settings = Settings(getSharedPreferences("settings", MODE_PRIVATE))
+    Trail.init(filesDir, settings.activityLog)
+    Trail.i("App", "Started: " + BugReports.about().lines().filter { it.isNotBlank() }.joinToString("; "))
+    scope.launch(kotlinx.coroutines.Dispatchers.IO) { CrashReports.check(this@App, settings) }
     // SMB files are played and read through a local proxy, which needs each share's login.
     pl.ninozaur.audiobooks.remote.SmbProxy.serverFor = { settings.serverFor(it) }
     // Which shares answer now, and by which address; checked again whenever the network changes.
@@ -75,7 +78,7 @@ class App : Application() {
         b.coverUri?.startsWith("file:") == true && !java.io.File(android.net.Uri.parse(b.coverUri).path!!).exists()
       }.forEach { db.books().forgetCover(it.id) }
       // Copies of one book shown as one now, not at the next scan (after an update that matches them better).
-      runCatching { pl.ninozaur.audiobooks.library.mergeCopies(db) }.onFailure { android.util.Log.w("App", "Merging copies", it) }
+      runCatching { pl.ninozaur.audiobooks.library.mergeCopies(db) }.onFailure { Trail.w("App", "Merging copies", it) }
     }
     // Rescan on start unless a scan finished in the last 3 hours, and every few hours in the
     // background. (The library's refresh button, and new folders, scan straight away.)
@@ -255,6 +258,13 @@ class Settings(private val prefs: SharedPreferences) {
 
   /** Listen for spoken chapter announcements in long books without chapters (Whisper, while charging). */
   var whisperChapters by bool("whisperChapters", true)
+
+  // ---------- bug reports ----------
+  /** Keep the activity log (a week of what the app did, for bug reports). */
+  var activityLog by bool("activityLog", true)
+
+  /** The newest of Android's records of how the app ended that's been read. */
+  var exitsSeenAt by long("exitsSeenAt", 0)
 
   /** "Next in series" suggestions the user dismissed. */
   var dismissedNext: Set<String>

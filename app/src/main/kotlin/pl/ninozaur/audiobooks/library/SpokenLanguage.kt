@@ -1,11 +1,11 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
-import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -138,7 +138,7 @@ class SpokenLanguage(private val context: Context) {
         mono.data[i] * (1 - t) + mono.data[i + 1] * t
       }
     } catch (e: Exception) {
-      Log.w("SpokenLanguage", "Can't decode $uri", e)
+      Trail.w("SpokenLanguage", "Can't decode $uri", e)
       return null
     } finally {
       runCatching { codec?.stop() }
@@ -184,10 +184,10 @@ class LanguageWorker(context: Context, params: WorkerParameters) : CoroutineWork
       val result = try {
         track?.let { t -> pl.ninozaur.audiobooks.remote.streamUrl(t.playUri).let { u -> spoken.detect(u, t.durationMs, app.settings.authFor(u)?.let { mapOf("Authorization" to it) }) } }
       } catch (e: IOException) {
-        Log.w("LanguageWorker", "${book.title}: ${e.message}")
+        Trail.w("LanguageWorker", "${book.title}: ${e.message}")
         return Result.retry()
       }
-      Log.i("LanguageWorker", "${book.title}: $result")
+      Trail.i("LanguageWorker", "${book.title}: $result")
       // Sure enough: that language. Otherwise "und", so it isn't asked again.
       val lang = result?.takeIf { it.second >= 0.5f }?.first ?: "und"
       val known = lang == "pl" || lang == "en"

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="activity_log">Keep an activity log</string>
+    <string name="activity_log_sub">A week of what the app did, kept on the phone to help find bugs. It goes out only with a bug report, if you leave it in.</string>
     <string name="app_name">Clever Audiobooks</string>
     <string name="add_away_hint"> · tap to add an address for away from home</string>
     <string name="add_phone_folder">Add a phone folder</string>
@@ -58,7 +60,7 @@
     <string name="cover_for">Cover for %1$s</string>
     <string name="crash_dismiss">Not now</string>
     <string name="crash_send">Send report</string>
-    <string name="crash_text">Sending the report helps fix it. It opens on GitHub for you to read first; it holds the app and Android versions, the phone model and where the app failed.</string>
+    <string name="crash_text">Sending a report helps fix it. You\'ll see what goes with it before anything is sent.</string>
     <string name="crash_title">The app stopped unexpectedly last time</string>
     <string name="db_12">+12 dB</string>
     <string name="db_3">+3 dB</string>
@@ -203,6 +205,26 @@
     <string name="remove_finished">Remove finished downloads</string>
     <string name="remove_finished_sub">A week after a book is finished</string>
     <string name="remove_named">Remove %1$s</string>
+    <string name="report_crash_title">Report the crash</string>
+    <string name="report_failed">Couldn\'t send it. Check the connection and try again.</string>
+    <string name="report_item_about">the app and Android versions and the phone model;</string>
+    <string name="report_item_crash">the crash report: where in the app\'s code it failed.</string>
+    <string name="report_item_text">what you write above;</string>
+    <string name="report_kept">Reports are kept only to fix problems, and deleted after 6 months at most.</string>
+    <string name="report_log_empty">Nothing in it yet.</string>
+    <string name="report_log_holds">What the app did in the last 7 days: which books played and when, the places in them, the player\'s state, the sleep timer, sync, scans and errors, and the names and addresses of your shared folders. Never passwords.</string>
+    <string name="report_log_off">The activity log is off in Settings.</string>
+    <string name="report_log_title">Activity log</string>
+    <string name="report_send">Send</string>
+    <string name="report_sending">Sending…</string>
+    <string name="report_sent">Report sent. Thank you!</string>
+    <string name="report_sent_github">Opens as a new GitHub issue, for you to read and post:</string>
+    <string name="report_sent_to">Sent to the app\'s developer, only when you tap Send:</string>
+    <string name="report_show_log">Show the log</string>
+    <string name="report_title">Report a problem</string>
+    <string name="report_what">What happened?</string>
+    <string name="report_what_hint">What you did, what you expected, and what happened instead</string>
+    <string name="report_with_log">Include the activity log</string>
     <string name="rescan">Rescan now</string>
     <string name="save">Save</string>
     <string name="saved">Saved</string>
@@ -216,6 +238,8 @@
     <string name="settings_hidden_sub">Books you hid, to show again</string>
     <string name="settings_library">Library</string>
     <string name="settings_playback">Playback</string>
+    <string name="settings_report">Report a problem</string>
+    <string name="settings_report_sub">Tell the developer what went wrong</string>
     <string name="settings_smart">Smart features</string>
     <string name="settings_sources">Folders and shares</string>
     <string name="settings_sources_sub">Where books come from</string>

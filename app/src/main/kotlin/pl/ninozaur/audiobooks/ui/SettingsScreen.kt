@@ -1,6 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.BugReport
 import pl.ninozaur.audiobooks.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.material.icons.filled.Download
@@ -259,6 +260,20 @@ fun SettingsScreen(
 
       Section(stringResource(R.string.settings_about))
       fun open(url: String) = androidx.browser.customtabs.CustomTabsIntent.Builder().build().launchUrl(context, android.net.Uri.parse(url))
+      var reporting by remember { mutableStateOf(false) }
+      LinkRow(Icons.Default.BugReport, stringResource(R.string.settings_report), stringResource(R.string.settings_report_sub)) { reporting = true }
+      if (reporting) {
+        val crash by pl.ninozaur.audiobooks.CrashReports.last.collectAsState()
+        val sent = stringResource(R.string.report_sent)
+        ReportDialog(crash) { ok ->
+          reporting = false
+          if (ok && pl.ninozaur.audiobooks.BugReports.toService) android.widget.Toast.makeText(context, sent, android.widget.Toast.LENGTH_SHORT).show()
+        }
+      }
+      var activityLog by remember { mutableStateOf(s.activityLog) }
+      SwitchRow(stringResource(R.string.activity_log), stringResource(R.string.activity_log_sub), activityLog) {
+        activityLog = it; s.activityLog = it; pl.ninozaur.audiobooks.Trail.setEnabled(it)
+      }
       LinkRow(Icons.Default.Info, stringResource(R.string.privacy_policy), stringResource(R.string.privacy_policy_sub)) {
         open("https://github.com/pies/clever-audiobooks/blob/main/PRIVACY.md")
       }

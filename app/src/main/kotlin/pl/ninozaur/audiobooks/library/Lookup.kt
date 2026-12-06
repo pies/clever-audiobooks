@@ -1,7 +1,7 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.Trail
 import android.content.Context
-import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -37,12 +37,12 @@ class LookupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         LookupApi.lookup(book.title, firstAuthor(book.author), language, hasCover = book.coverUri != null)
       } catch (busy: LookupApi.Busy) {
         // The service asks to wait: carry on then.
-        Log.i("Lookup", busy.message.orEmpty())
+        Trail.i("Lookup", busy.message.orEmpty())
         startLater(applicationContext, busy.retryAfterS * 1000L)
         return Result.success()
       } ?: return Result.retry() // unreachable: later
       val lang = language ?: a.language
-      Log.i("Lookup", "${book.title}: ${a.series ?: "no series"}${a.index?.let { " #$it" } ?: ""}, ${lang ?: "language unknown"}${if (a.pending) ", more to come" else ""}")
+      Trail.i("Lookup", "${book.title}: ${a.series ?: "no series"}${a.index?.let { " #$it" } ?: ""}, ${lang ?: "language unknown"}${if (a.pending) ", more to come" else ""}")
       if (a.pending && book.lookupTries < MAX_TRIES) {
         // Queued for the shops: what's known now goes in, and the book is asked again later,
         // waiting twice as long each time (up to an hour).

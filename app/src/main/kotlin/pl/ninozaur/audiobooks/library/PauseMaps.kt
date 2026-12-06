@@ -1,7 +1,7 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.Trail
 import android.content.Context
-import android.util.Log
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -39,7 +39,7 @@ object PauseMaps {
         d.writeInt(pauses.size)
         pauses.forEach { d.writeInt(it.endMs.toInt()); d.writeInt(it.lengthMs.toInt()) }
       }
-    }.onFailure { Log.w("PauseMaps", "Can't save", it) }
+    }.onFailure { Trail.w("PauseMaps", "Can't save", it) }
   }
 
   /**

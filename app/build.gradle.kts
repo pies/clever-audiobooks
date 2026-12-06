@@ -26,6 +26,11 @@ android {
     // app plays everything, but finds no series or covers online.
     buildConfigField("String", "LOOKUP_API_URL", "\"${local.getProperty("LOOKUP_API_URL", "")}\"")
     buildConfigField("String", "LOOKUP_API_KEY", "\"${local.getProperty("LOOKUP_API_KEY", "")}\"")
+    // The commit built, for bug reports.
+    val commit = runCatching {
+      providers.exec { commandLine("git", "rev-parse", "--short", "HEAD"); isIgnoreExitValue = true }.standardOutput.asText.get().trim()
+    }.getOrDefault("")
+    buildConfigField("String", "GIT_COMMIT", "\"$commit\"")
     // Whisper (spoken-language detection) is built for 64-bit ARM phones only.
     ndk { abiFilters += "arm64-v8a" }
   }

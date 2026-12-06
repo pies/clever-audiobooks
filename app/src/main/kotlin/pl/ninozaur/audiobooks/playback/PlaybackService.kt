@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks.playback
 
+import pl.ninozaur.audiobooks.Trail
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Bundle
@@ -149,20 +150,24 @@ class PlaybackService : MediaLibraryService() {
       .setWakeMode(C.WAKE_MODE_NETWORK)
       .build()
     player = BookPlayer(exo, settings)
+    Trail.i(TAG, "Service started")
     followSync()
     player.addListener(object : Player.Listener {
       override fun onIsPlayingChanged(isPlaying: Boolean) {
+        Trail.i(TAG, "${if (isPlaying) "Playing" else "Not playing"}: ${where()}")
         if (isPlaying) moved = true
         savePosition()
         if (isPlaying) { listenTick = SystemClock.elapsedRealtime(); startSaver() } else { countListening(); saver?.cancel() }
       }
 
       override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+        Trail.i(TAG, "${if (playWhenReady) "Play" else "Pause"} (${playWhenReadyReason(reason)})")
         if (!playWhenReady) { pausedAt = System.currentTimeMillis(); pl.ninozaur.audiobooks.library.Sync.soon(this@PlaybackService); return }
         resumed()
       }
 
       override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+        Trail.i(TAG, "Now ${mediaItem?.mediaId ?: "nothing"} (${transitionReason(reason)}): ${where()}")
         savePosition()
         player.refreshTitle()
         // A book loaded: the car's chapter buttons show if it has chapters or several files.
@@ -171,12 +176,14 @@ class PlaybackService : MediaLibraryService() {
       }
 
       override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+        Trail.w(TAG, "Player error ${error.errorCodeName}${if (error === player.explained) " (explained)" else ""}: ${where()}", error)
         if (error !== player.explained) playbackFailed(error)
       }
 
       // Seeks, including the sleep timer's step back, are saved right away.
       override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
         if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+          Trail.i(TAG, "Seek: file ${old.mediaItemIndex + 1} ${time(old.positionMs)} → file ${new.mediaItemIndex + 1} ${time(new.positionMs)}${if (syncedSeek) " (sync)" else ""}")
           if (syncedSeek) syncedSeek = false else { moved = true; savePosition() }
           if (sleep.isRunning) sleep.noteInteraction()
           player.refreshTitle()
@@ -184,6 +191,7 @@ class PlaybackService : MediaLibraryService() {
       }
 
       override fun onPlaybackStateChanged(state: Int) {
+        Trail.i(TAG, "State ${stateName(state)}")
         if (state == Player.STATE_ENDED) finished()
         // Some files have no length the scan can read ("Leviathan Falls"); the player knows it once loaded.
         if (state == Player.STATE_READY && exo.duration != C.TIME_UNSET) {
@@ -270,6 +278,7 @@ class PlaybackService : MediaLibraryService() {
   }
 
   override fun onDestroy() {
+    Trail.i(TAG, "Service stopping: ${where()}")
     sleep.release()
     countListening()
     runBlocking { savePositionNow() }
@@ -283,6 +292,57 @@ class PlaybackService : MediaLibraryService() {
   }
 
   private fun currentBookId(): Long? = player.currentMediaItem?.mediaId?.let { parseBookId(it) }
+
+  // ---------- activity log ----------
+  /** The book, file and place in it, for the activity log. */
+  private fun where(): String {
+    val id = currentBookId() ?: return "nothing loaded"
+    val title = loadedBook?.takeIf { it.id == id }?.title ?: "?"
+    return "book $id \"$title\", file ${player.currentMediaItemIndex + 1}/${player.mediaItemCount} at ${time(player.currentPosition)}, ${stateName(player.playbackState)}"
+  }
+
+  private fun time(ms: Long): String = if (ms < 0) "?" else "%d:%02d:%02d".format(ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60)
+
+  private fun stateName(state: Int) = when (state) {
+    Player.STATE_IDLE -> "idle"; Player.STATE_BUFFERING -> "buffering"; Player.STATE_READY -> "ready"; Player.STATE_ENDED -> "ended"; else -> "$state"
+  }
+
+  private fun playWhenReadyReason(r: Int) = when (r) {
+    Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> "asked"
+    Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> "audio focus lost"
+    Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "headphones out"
+    Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "remote"
+    Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> "end of file"
+    Player.PLAY_WHEN_READY_CHANGE_REASON_SUPPRESSED_TOO_LONG -> "suppressed too long"
+    else -> "reason $r"
+  }
+
+  private fun transitionReason(r: Int) = when (r) {
+    Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT -> "repeat"
+    Player.MEDIA_ITEM_TRANSITION_REASON_AUTO -> "next file"
+    Player.MEDIA_ITEM_TRANSITION_REASON_SEEK -> "seek"
+    Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED -> "loaded"
+    else -> "reason $r"
+  }
+
+  /** Who sent a command: the app, the notification, the car, a headset… */
+  private fun who(session: MediaSession, c: MediaSession.ControllerInfo): String = when {
+    session.isMediaNotificationController(c) -> "notification"
+    c.packageName == packageName -> if (session === carSession) "car stand-in" else "app"
+    else -> c.packageName
+  } + if (session === carSession) " (car session)" else ""
+
+  private fun commandName(c: Int) = when (c) {
+    Player.COMMAND_PLAY_PAUSE -> "play/pause"; Player.COMMAND_PREPARE -> "prepare"; Player.COMMAND_STOP -> "stop"
+    Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM -> "seek"; Player.COMMAND_SEEK_TO_MEDIA_ITEM -> "seek to file"
+    Player.COMMAND_SEEK_BACK -> "back"; Player.COMMAND_SEEK_FORWARD -> "forward"
+    Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> "next"
+    Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> "previous"
+    Player.COMMAND_SET_SPEED_AND_PITCH -> "speed"; Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS -> "set book"
+    Player.COMMAND_SET_VOLUME, Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS, Player.COMMAND_ADJUST_DEVICE_VOLUME_WITH_FLAGS -> "volume"
+    Player.COMMAND_RELEASE -> "release"
+    else -> "command $c"
+  }
 
   /** Listening since playback last started (counted by the saver, a second at a time). */
   private var heardSinceResume = 0L
@@ -388,17 +448,22 @@ class PlaybackService : MediaLibraryService() {
       val track = tracks.getOrNull(idx) ?: return@launch
       // Only network trouble with a share's book; anything else the player reports itself.
       if (!book.isRemote || error.errorCode !in 2000..2999) return@launch
+      Trail.i(TAG, "Share trouble with book $id: checking the shares")
       pl.ninozaur.audiobooks.remote.Shares.check()
       val playedFrom = player.currentMediaItem?.localConfiguration?.uri?.toString()
       val now = SystemClock.elapsedRealtime()
       // Another book was started while the share was checked.
-      if (otherPicked() || exo.playerError == null) return@launch
+      if (otherPicked() || exo.playerError == null) {
+        Trail.i(TAG, "Share check for book $id done: ${if (otherPicked()) "another book was picked meanwhile" else "playing again by itself"}")
+        return@launch
+      }
       val canTryAgain = pl.ninozaur.audiobooks.remote.streamUrl(track.playUri) != playedFrom ||
         (track.localUri == null && pl.ninozaur.audiobooks.remote.Shares.isReachable(track.uri))
       if (canTryAgain && !(retriedTrack == idx && now - retriedAt < 60_000)) {
         retriedTrack = idx
         retriedAt = now
         // (Waits for a book being loaded; if that was another one, it stays.)
+        Trail.i(TAG, "Trying book $id again at file ${idx + 1} ${time(pos)}")
         val queue = queueFor(id, unless = otherPicked) ?: return@launch
         // (Goes on playing, unless it was paused.)
         player.setMediaItems(queue.mediaItems, idx, pos)
@@ -408,6 +473,7 @@ class PlaybackService : MediaLibraryService() {
       val share = pl.ninozaur.audiobooks.remote.Shares.serverFor(track.uri)?.name ?: getString(R.string.the_shared_folder)
       val onPhone = tracks.count { it.localUri != null }
       val message = getString(if (onPhone == 0) R.string.cant_reach_share else R.string.cant_reach_share_rest, share)
+      Trail.w(TAG, "Book $id can't play: $message")
       player.pause()
       player.explain(androidx.media3.common.PlaybackException(message, error, androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED))
     }
@@ -465,6 +531,7 @@ class PlaybackService : MediaLibraryService() {
    * timer, moved in the book), the furthest the player offers to go back to. Cleared on playing again.
    */
   private fun fellAsleep(track: Int, positionMs: Long) {
+    Trail.i(TAG, "Sleep timer stopped playback; last activity at file ${track + 1} ${time(positionMs)}")
     val id = currentBookId() ?: return
     // The furthest "go back" lands at the start of the sentence the listener was last awake for.
     val at = pausesOf(track)?.let { PauseMaps.sentenceStart(it, positionMs, 15_000) } ?: positionMs
@@ -500,7 +567,10 @@ class PlaybackService : MediaLibraryService() {
     tracks[book.trackIndex.coerceIn(0, tracks.size - 1)].let { if (it.localUri == null) pl.ninozaur.audiobooks.remote.Shares.confirm(it.uri) }
     val chapters = db.chapters(bookId)
     // The last wait is over: from here on nothing else runs before the player has the book.
-    if (unless()) return null
+    if (unless()) {
+      Trail.i(TAG, "Not loading book $bookId \"${book.title}\": another was asked for meanwhile")
+      return null
+    }
     val away = if (book.lastPlayedAt > 0) System.currentTimeMillis() - book.lastPlayedAt else 0
     val back = if (settings.smartRewind) smartRewindMs(away) else RESUME_REWIND_MS
     val idx = book.trackIndex.coerceIn(0, tracks.size - 1)
@@ -517,6 +587,7 @@ class PlaybackService : MediaLibraryService() {
     player.setPlaybackSpeed(speedFor(book))
     applyAudio(book)
     val names = partTitles(tracks.map { it.title })
+    Trail.i(TAG, "Loading book $bookId \"${book.title}\" (${if (book.isRemote) "share" else "phone"}, ${tracks.count { it.localUri != null }}/${tracks.size} files on the phone) at file ${idx + 1} ${time(start)} (saved ${time(book.positionMs)})")
     return MediaItemsWithStartPosition(tracks.mapIndexed { i, t -> trackItem(this, book, t, names[i]) }, idx, start)
   }
 
@@ -577,6 +648,7 @@ class PlaybackService : MediaLibraryService() {
     val now = car.available()
     val id = (listOf(settings.lastBookId) + db.recent(Int.MAX_VALUE).map { it.id }).firstOrNull { it in now } ?: return
     // The car or the phone asked for a book meanwhile: that one.
+    Trail.i(TAG, "Getting book $id ready for the car")
     val queue = queueFor(id, unless = { asked || player.mediaItemCount > 0 }) ?: return
     player.setMediaItems(queue.mediaItems, queue.startIndex, queue.startPositionMs)
     player.prepare()
@@ -590,6 +662,7 @@ class PlaybackService : MediaLibraryService() {
   // ---------- sleep ----------
   /** Starts the sleep timer with the user's settings. */
   private fun startSleep(durationMs: Long) {
+    Trail.i(TAG, "Sleep timer: ${if (durationMs == SleepTimer.END_OF_CHAPTER) "end of chapter" else time(durationMs)}")
     val s = app.settings
     s.sleepDurationMs = durationMs
     sleep.fadeMs = s.sleepFadeMs
@@ -648,11 +721,13 @@ class PlaybackService : MediaLibraryService() {
           ).build()
         )
       }
+      Trail.i(TAG, "Connected: ${who(session, controller)}")
       if (car && carControllers.add(controller) && carControllers.size == 1) carChanged()
       return result.setMediaButtonPreferences(if (session === carSession) carButtons() else phoneButtons()).build()
     }
 
     override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
+      Trail.i(TAG, "Disconnected: ${who(session, controller)}")
       if (carControllers.remove(controller) && carControllers.isEmpty()) carChanged()
     }
 
@@ -664,13 +739,17 @@ class PlaybackService : MediaLibraryService() {
         KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD, KeyEvent.KEYCODE_MEDIA_REWIND -> player::seekBack
         else -> return false
       }
-      if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) skip()
+      if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) {
+        Trail.i(TAG, "Media button ${KeyEvent.keyCodeToString(key.keyCode)} from ${who(session, controller)}")
+        skip()
+      }
       return true
     }
 
     override fun onCustomCommand(
       session: MediaSession, controller: MediaSession.ControllerInfo, command: SessionCommand, args: Bundle,
     ): ListenableFuture<SessionResult> {
+      Trail.i(TAG, "${command.customAction} from ${who(session, controller)}")
       when (command.customAction) {
         CMD_SLEEP_TOGGLE -> if (sleep.isRunning) sleep.extend() else startSleep(app.settings.sleepDurationMs)
         CMD_SLEEP_SET -> startSleep(args.getLong(EXTRA_SLEEP_DURATION, app.settings.sleepDurationMs))
@@ -707,6 +786,11 @@ class PlaybackService : MediaLibraryService() {
     ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> = scope.future {
       carFolders += parentId
       LibraryResult.ofItemList(ImmutableList.copyOf(car.children(parentId)), params)
+    }
+
+    override fun onPlayerCommandRequest(session: MediaSession, controller: MediaSession.ControllerInfo, playerCommand: Int): Int {
+      Trail.i(TAG, "${commandName(playerCommand)} from ${who(session, controller)}: ${where()}")
+      return SessionResult.RESULT_SUCCESS
     }
 
     // Any folder can be followed (Media3 would ask onGetItem, which knows only books).
@@ -750,6 +834,7 @@ class PlaybackService : MediaLibraryService() {
       val query = first?.requestMetadata?.searchQuery
       val id = first?.mediaId?.let { parseBookId(it) }
         ?: query?.let { q -> if (q.isBlank()) app.settings.lastBookId.takeIf { it > 0 } else (car.search(q).firstOrNull() ?: searchBooks(db.books(), q).firstOrNull())?.id }
+      Trail.i(TAG, "Book asked for by ${who(mediaSession, controller)}: ${first?.mediaId ?: "?"}${query?.let { " (search \"$it\")" } ?: ""} → ${id ?: "none"}; was ${where()}")
       // A book you start goes on the bedside table (until you take it off).
       id?.let { db.setStarred(it, true); AutoDownloadWorker.start(this@PlaybackService) }
       // Should loading fail, the book asked for is still set (and the player says it can't play
@@ -759,7 +844,7 @@ class PlaybackService : MediaLibraryService() {
       } catch (e: kotlinx.coroutines.CancellationException) {
         throw e
       } catch (e: Exception) {
-        android.util.Log.w("PlaybackService", "Loading book $id failed", e)
+        Trail.e(TAG, "Loading book $id failed", e)
         null
       } ?: MediaItemsWithStartPosition(mediaItems, startIndex, startPositionMs)
     }
@@ -771,12 +856,14 @@ class PlaybackService : MediaLibraryService() {
       if (isForPlayback) asked = true
       picks++
       val id = app.settings.lastBookId.takeIf { it > 0 } ?: db.recent(1).firstOrNull()?.id
+      Trail.i(TAG, "Resume asked by ${who(mediaSession, controller)}${if (isForPlayback) " to play" else ""}: book ${id ?: "none"}")
       id?.let { queueFor(it) } ?: throw UnsupportedOperationException("Nothing to resume")
     }
   }
 
 
   companion object {
+    private const val TAG = "Player"
     /** How long the "Fell asleep?" offer stays once listening goes on. */
     private const val ASLEEP_OFFER_MS = 15 * 60_000L
     const val CMD_SLEEP_TOGGLE = "sleep.toggle"

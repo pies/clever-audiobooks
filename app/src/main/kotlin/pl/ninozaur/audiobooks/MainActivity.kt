@@ -51,11 +51,13 @@ class MainActivity : ComponentActivity() {
   // Synced when opened (to carry on where another device left off) and when left.
   override fun onStart() {
     super.onStart()
+    Trail.i("UI", "App opened")
     pl.ninozaur.audiobooks.library.Sync.soon(this, 0)
   }
 
   override fun onStop() {
     super.onStop()
+    Trail.i("UI", "App left")
     pl.ninozaur.audiobooks.library.Sync.soon(this, 5)
   }
 
@@ -98,6 +100,7 @@ class MainActivity : ComponentActivity() {
     // Books added after this show as "New", until the next full scan (read again as the library changes).
     val library by app.library.collectAsState()
     val newSince = remember(library) { settings.newSince }
+    LaunchedEffect(screen) { Trail.i("UI", "Screen: $screen") }
     val (controller, ui) = rememberPlayer()
 
     // Zip import: unpacked into the library folder, which must be a phone folder the app may write to.
@@ -146,16 +149,20 @@ class MainActivity : ComponentActivity() {
     var pendingPlay by remember { mutableStateOf<Long?>(null) }
     fun start(c: androidx.media3.session.MediaController, id: Long) {
       val current = c.currentMediaItem?.mediaId?.let { PlaybackService.parseBookId(it) }
-      if (current != id || c.playbackState == androidx.media3.common.Player.STATE_IDLE) c.playBook(id) else c.play()
+      val load = current != id || c.playbackState == androidx.media3.common.Player.STATE_IDLE
+      Trail.i("UI", "Play book $id: ${if (load) "loading it" else "already loaded, playing"} (player had ${current ?: "nothing"}, state ${c.playbackState})")
+      if (load) c.playBook(id) else c.play()
     }
     LaunchedEffect(controller) {
       val c = controller ?: return@LaunchedEffect
       val pending = pendingPlay
+      Trail.i("UI", "Player connected: ${c.currentMediaItem?.mediaId ?: "nothing loaded"}, state ${c.playbackState}${pending?.let { ", book $it waiting to play" } ?: ""}")
       if (pending != null) {
         pendingPlay = null
         start(c, pending)
       } else if (c.mediaItemCount == 0 && settings.lastBookId > 0) {
         // A fresh start: have the last book ready (paused), so the player and its play button work.
+        Trail.i("UI", "Getting the last book ready: ${settings.lastBookId}")
         c.setMediaItem(androidx.media3.common.MediaItem.Builder().setMediaId("book:${settings.lastBookId}").build())
         c.prepare()
       }
@@ -167,7 +174,7 @@ class MainActivity : ComponentActivity() {
     }
     fun play(id: Long) {
       val c = controller
-      if (c == null) pendingPlay = id else start(c, id)
+      if (c == null) { Trail.i("UI", "Book $id tapped before the player connected: waiting"); pendingPlay = id } else start(c, id)
       screen = "player"
     }
 

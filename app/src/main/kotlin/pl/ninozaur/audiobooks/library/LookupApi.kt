@@ -1,6 +1,6 @@
 package pl.ninozaur.audiobooks.library
 
-import android.util.Log
+import pl.ninozaur.audiobooks.Trail
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -52,15 +52,15 @@ object LookupApi {
             throw Busy(r.header("Retry-After")?.toIntOrNull()?.coerceIn(5, 86_400) ?: 60)
           }
           if (!r.isSuccessful) {
-            Log.w("LookupApi", "HTTP ${r.code}")
+            Trail.w("LookupApi", "HTTP ${r.code}")
             null
           } else parse(r.body.string())
         }
       } catch (e: IOException) {
-        Log.w("LookupApi", "Unreachable: ${e.message}")
+        Trail.w("LookupApi", "Unreachable: ${e.message}")
         null
       } catch (e: org.json.JSONException) {
-        Log.w("LookupApi", "Bad answer: ${e.message}")
+        Trail.w("LookupApi", "Bad answer: ${e.message}")
         null
       }
     }
@@ -85,7 +85,7 @@ object LookupApi {
           val a = JSONObject(r.body.string()).getJSONArray("covers")
           (0 until a.length()).map { a.getJSONObject(it).let { c -> Cover(c.getString("url"), c.optString("source"), c.optString("label")) } }
         }
-      }.onFailure { Log.w("LookupApi", "Covers: ${it.message}") }.getOrDefault(emptyList())
+      }.onFailure { Trail.w("LookupApi", "Covers: ${it.message}") }.getOrDefault(emptyList())
     }
   }
 

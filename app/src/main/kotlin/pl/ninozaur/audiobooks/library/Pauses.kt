@@ -1,11 +1,11 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
-import android.util.Log
 import java.io.File
 import java.nio.ByteOrder
 import pl.ninozaur.audiobooks.app
@@ -115,7 +115,7 @@ private fun levelsBetween(context: Context, uri: String, headers: Map<String, St
       }
     }
   } catch (e: Exception) {
-    Log.w("Pauses", "Can't scan $uri", e)
+    Trail.w("Pauses", "Can't scan $uri", e)
     return null
   } finally {
     runCatching { codec?.stop() }
@@ -144,7 +144,7 @@ fun pausesFromFrames(context: Context, uri: String, headers: Map<String, String>
       }
       else -> null
     }
-  }.onFailure { Log.w("Pauses", "Can't read frames of $uri", it) }.getOrNull()
+  }.onFailure { Trail.w("Pauses", "Can't read frames of $uri", it) }.getOrNull()
   // A long file whose frames show no pause at all is more likely one they don't describe well.
   return fromFrames?.takeIf { it.any { p -> p.lengthMs >= 1_200 } || durationMs < 10 * 60_000L }
 }

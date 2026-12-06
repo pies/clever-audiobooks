@@ -1,10 +1,10 @@
 package pl.ninozaur.audiobooks.playback
 
+import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.R
 import androidx.annotation.StringRes
 import android.media.audiofx.DynamicsProcessing
 import android.os.Build
-import android.util.Log
 import org.json.JSONObject
 import pl.ninozaur.audiobooks.Settings
 
@@ -89,7 +89,7 @@ class AudioEffects {
       p.setLimiterAllChannelsTo(DynamicsProcessing.Limiter(true, true, 0, 1f, 60f, 10f, -2f, 0f))
       p.enabled = true
     } catch (e: Exception) {
-      Log.w("AudioEffects", "Can't apply $sound", e)
+      Trail.w("AudioEffects", "Can't apply $sound", e)
     }
   }
 

@@ -1,9 +1,9 @@
 package pl.ninozaur.audiobooks.remote
 
+import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
-import android.util.Log
 import java.net.InetSocketAddress
 import java.net.Socket
 import kotlinx.coroutines.CoroutineScope
@@ -61,7 +61,7 @@ object Shares {
     val addresses = servers().flatMap { it.addresses }.distinct()
     val results = addresses.map { a -> async { a to probe(a) } }.awaitAll().toMap()
     _reachable.value = results
-    Log.i(TAG, results.entries.joinToString { "${it.key.substringAfter("://").substringBefore('/')}: ${if (it.value) "up" else "down"}" })
+    Trail.i(TAG, results.entries.joinToString { "${it.key.substringAfter("://").substringBefore('/')}: ${if (it.value) "up" else "down"}" })
   }
 
   /** Waits for the first check, if there hasn't been one yet (2 s at most). */

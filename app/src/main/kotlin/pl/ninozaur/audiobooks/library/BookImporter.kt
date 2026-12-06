@@ -1,9 +1,9 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import android.util.Log
 import java.io.File
 import java.io.IOException
 import kotlinx.coroutines.Dispatchers
@@ -138,7 +138,7 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
       // Reading tags means opening every file (over WiFi for shares); skip books that haven't changed.
       // (A book whose cover was lost, e.g. after a restore, is read again for it.)
       if (old != null && sameFiles(old, f) && old.durationMs > 0 && (old.coverUri != null || old.lookedUp) && !reread) continue
-      runCatching { save(f, source.uri, addedAt = if (firstScan) 0 else System.currentTimeMillis()) }.onFailure { Log.w(TAG, "Can't add ${f.key}", it) }
+      runCatching { save(f, source.uri, addedAt = if (firstScan) 0 else System.currentTimeMillis()) }.onFailure { Trail.w(TAG, "Can't add ${f.key}", it) }
     }
     val keys = found.map { it.key }.toSet()
     known.values.filter { it.sourceKey !in keys && !it.isDownloaded }.forEach { db.books().deleteBook(it.id) }
@@ -183,7 +183,7 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
           language = files.tagLanguage(uri)
         }
       } catch (e: Exception) {
-        Log.w(TAG, "Can't read $uri", e)
+        Trail.w(TAG, "Can't read $uri", e)
       }
       // Some big .m4b files have no length in their tags ("Leviathan Falls", 1.1 GB); the audio track has it.
       // An MP3's own header has its exact length; Android guesses it for files on a share.

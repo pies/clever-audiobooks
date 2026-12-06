@@ -1,6 +1,6 @@
 package pl.ninozaur.audiobooks.remote
 
-import android.util.Log
+import pl.ninozaur.audiobooks.Trail
 import java.io.BufferedInputStream
 import java.io.InputStream
 import java.io.OutputStream
@@ -109,7 +109,7 @@ object SmbProxy {
     } catch (e: java.net.SocketException) {
       // The player stopped reading (a seek or a pause): nothing to report.
     } catch (e: Exception) {
-      runCatching { Log.w(TAG, "Can't serve ${smbUri.substringAfterLast('/')}", e) } // (no Log in JVM tests)
+      runCatching { Trail.w(TAG, "Can't serve ${smbUri.substringAfterLast('/')}", e) } // (no Log in JVM tests)
       runCatching { respond(out, 502, "Bad Gateway") }
     }
   }

@@ -71,7 +71,8 @@ fun HomeScreen(
   onWork: () -> Unit,
 ) {
   val context = LocalContext.current
-  var crash by remember { mutableStateOf(pl.ninozaur.audiobooks.CrashReports.pending(context)) }
+  val crash by pl.ninozaur.audiobooks.CrashReports.last.collectAsState()
+  var reporting by remember { mutableStateOf(false) }
   val app = context.app
   val scope = rememberCoroutineScope()
   val books by app.library.collectAsState()
@@ -124,19 +125,16 @@ fun HomeScreen(
         return@Column
       }
       LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-        // The last crash, if any: offered to send (it opens as a GitHub issue to read first).
-        crash?.let { report ->
+        // The last crash, if any: offered to report (with what goes with it shown first).
+        crash?.let {
           item {
             Card(Modifier.fillMaxWidth().padding(16.dp)) {
               Column(Modifier.padding(16.dp)) {
                 Text(stringResource(R.string.crash_title), style = MaterialTheme.typography.titleSmall)
                 Text(stringResource(R.string.crash_text), style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.align(Alignment.End)) {
-                  TextButton(onClick = { pl.ninozaur.audiobooks.CrashReports.dismiss(context); crash = null }) { Text(stringResource(R.string.crash_dismiss)) }
-                  TextButton(onClick = {
-                    androidx.browser.customtabs.CustomTabsIntent.Builder().build().launchUrl(context, pl.ninozaur.audiobooks.CrashReports.issueUrl(report))
-                    pl.ninozaur.audiobooks.CrashReports.dismiss(context); crash = null
-                  }) { Text(stringResource(R.string.crash_send)) }
+                  TextButton(onClick = { pl.ninozaur.audiobooks.CrashReports.dismiss(context) }) { Text(stringResource(R.string.crash_dismiss)) }
+                  TextButton(onClick = { reporting = true }) { Text(stringResource(R.string.crash_send)) }
                 }
               }
             }
@@ -220,6 +218,13 @@ fun HomeScreen(
     }
   }
 
+  if (reporting) {
+    val sent = stringResource(R.string.report_sent)
+    ReportDialog(crash) { ok ->
+      reporting = false
+      if (ok && pl.ninozaur.audiobooks.BugReports.toService) scope.launch { snackbar.showSnackbar(sent) }
+    }
+  }
   actionsFor?.let { item -> BookActions(item, downloading, onDismiss = { actionsFor = null }, onHide = { b -> undoHide(scope, snackbar, app, b) }) }
   if (shopping) StoreSearchDialog(shopFor, onDismiss = { shopping = false; shopFor = "" })
 }

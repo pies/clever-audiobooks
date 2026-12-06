@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks.playback
 
+import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -91,6 +92,7 @@ class SleepTimer(
   }
 
   fun cancel() {
+    if (isRunning) Trail.i("Sleep", "Timer off")
     job?.cancel()
     remainingMs = null
     player.volume = 1f
@@ -102,6 +104,7 @@ class SleepTimer(
   /** Back to the full time, as a shake does. */
   fun extend() {
     if (durationMs == 0L) return
+    Trail.i("Sleep", "Timer extended (${remainingMs?.let { "${it / 1000} s left" } ?: "had stopped"})")
     buzz()
     // A sound too, when time was running out: it had stopped, was fading out, or was in its last
     // tenth. Not for a shake early on, when nothing was about to happen.
@@ -170,6 +173,7 @@ class SleepTimer(
   }
 
   private fun finish() {
+    Trail.i("Sleep", "Time's up: pausing")
     player.pause()
     player.volume = 1f
     val back = (player.currentPosition - rewindMs).coerceAtLeast(0)

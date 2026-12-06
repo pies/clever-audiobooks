@@ -1,7 +1,7 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.Trail
 import android.content.Context
-import android.util.Log
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
@@ -119,7 +119,7 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
       progress.save(applicationContext, book.id)
       // Nothing announced in the first hour and a half: this book doesn't say its chapters.
       if (progress.found.values.all { it.isEmpty() } && progress.heardMs >= 90 * 60_000L) {
-        Log.i("WhisperChapters", "${book.title}: no spoken chapters in the first 90 minutes; stopping")
+        Trail.i("WhisperChapters", "${book.title}: no spoken chapters in the first 90 minutes; stopping")
         break
       }
     }
@@ -130,7 +130,7 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
       .filter { it.third.isNotEmpty() || it.second == 0L }
       .mapIndexed { i, (track, start, title) -> pl.ninozaur.audiobooks.data.Chapter(book.id, i, track, start, title.ifBlank { "Chapter ${i + 1}" }, "whisper") }
     if (chapters.count { it.startMs > 0 } >= 2) dao.replaceChapters(book.id, chapters)
-    Log.i("WhisperChapters", "${book.title}: ${chapters.size} chapters")
+    Trail.i("WhisperChapters", "${book.title}: ${chapters.size} chapters")
     dao.setWhisperChecked(book.id)
     WhisperProgress.clear(applicationContext, book.id)
   }
@@ -169,7 +169,7 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
           if (a.word == x.a.word && a.number in missing) {
             progress.found[t.idx] = progress.found[t.idx].orEmpty() + FileChapter(p.endMs, a.title)
             missing -= a.number!!
-            Log.i("WhisperChapters", "${book.title}: found the missing ${a.title}")
+            Trail.i("WhisperChapters", "${book.title}: found the missing ${a.title}")
           }
         }
       }

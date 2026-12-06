@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.os.Build
 import androidx.work.Constraints
@@ -136,12 +137,14 @@ object Sync {
     if (token == null) { save(context, status.copy(signInNeeded = true)); return@withLock }
     try {
       syncWith(context, Drive(token))
+      Trail.i("Sync", "Synced")
       save(context, load(context).copy(syncedAt = System.currentTimeMillis(), signInNeeded = false, problem = null))
     } catch (e: Drive.Unauthorized) {
       // The token ran out early: forgotten, and the next try gets a new one.
       Drive.forget(context, token)
       throw e
     } catch (e: IOException) {
+      Trail.w("Sync", "Failed: ${e.message}")
       save(context, load(context).copy(problem = e.message))
       throw e
     }
@@ -189,6 +192,9 @@ object Sync {
       if (fresh.series == was.series && fresh.seriesIndex == was.seriesIndex) b = b.copy(series = e.series, seriesIndex = e.seriesIndex)
       if (fresh.language == was.language) b = b.copy(language = e.language)
       if (b != fresh) {
+        if (b.trackIndex != fresh.trackIndex || b.positionMs != fresh.positionMs || b.finished != fresh.finished) {
+          Trail.i("Sync", "Book ${b.id} \"${b.title}\": place from another device, file ${fresh.trackIndex + 1} ${fresh.positionMs / 1000} s → file ${b.trackIndex + 1} ${b.positionMs / 1000} s${if (b.finished != fresh.finished) ", finished: ${b.finished}" else ""}")
+        }
         dao.upsertBook(b)
         if (b.trackIndex != fresh.trackIndex || b.positionMs != fresh.positionMs) placeMoved.tryEmit(b.id)
       }
