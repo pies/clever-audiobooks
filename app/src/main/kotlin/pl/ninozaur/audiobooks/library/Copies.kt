@@ -22,21 +22,25 @@ private val BRACKETS = Regex("[(\\[][^)\\]]*[)\\]]")
 private val MARKS = Regex("\\p{M}")
 private val NOT_WORDS = Regex("[^\\p{L}\\p{N}]+")
 
-/** Same book: same first author and title, and lengths within 2% (so abridged editions stay apart). */
+/**
+ * Same book: same title, an author in common (co-authors can be listed in either order), and
+ * lengths within 2% (so abridged editions stay apart).
+ */
 fun sameBook(a: Book, b: Book): Boolean = sameBook(Copy(a), Copy(b))
 
 /** A book with its title and author reduced once, for comparing with many others. */
 private class Copy(val book: Book) {
   val title = normalizeTitle(book.title)
-  val author = firstAuthor(book.author)?.let(::authorKey)
+  val authors = authors(book.author).map(::authorKey).toSet()
 }
 
 private fun sameBook(a: Copy, b: Copy): Boolean {
   if (a.title != b.title) return false
-  if (a.author != null && b.author != null && a.author != b.author) return false
+  val shared = a.authors.any { it in b.authors }
+  if (a.authors.isNotEmpty() && b.authors.isNotEmpty() && !shared) return false
   val ad = a.book.durationMs
   val bd = b.book.durationMs
-  if (ad <= 0 || bd <= 0) return a.author != null && a.author == b.author
+  if (ad <= 0 || bd <= 0) return shared
   return abs(ad - bd) <= 0.02 * maxOf(ad, bd)
 }
 

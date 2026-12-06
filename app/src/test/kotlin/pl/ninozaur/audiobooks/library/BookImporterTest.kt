@@ -85,6 +85,12 @@ class CopiesTest {
   @Test fun abridgedStaysApart() =
     assertEquals(false, sameBook(book("Nation", "Terry Pratchett", 40_000_000), book("Nation", "Terry Pratchett", 20_000_000)))
 
+  // Co-authors in either order: one book ("The Long Utopia" on the phone and on a share).
+  @Test fun coAuthorsInEitherOrderMatch() {
+    assertEquals(true, sameBook(book("The Long Utopia", "Stephen Baxter, Terry Pratchett", 43_454_628), book("The Long Utopia", "Terry Pratchett, Stephen Baxter", 43_454_628)))
+    assertEquals(false, sameBook(book("Nation", "Terry Pratchett", 40_000_000), book("Nation", "Stephen Baxter", 40_000_000)))
+  }
+
   @Test fun polishTitlesNormalize() = assertEquals("straz straz", normalizeTitle("Straż! Straż!"))
 
   @Test fun positionMapsAcrossSplits() {
