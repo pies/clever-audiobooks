@@ -17,8 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.LibraryBooks
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -104,7 +104,7 @@ fun HomeScreen(
         title = { Text(stringResource(R.string.home_title)) },
         actions = {
           if (BuildConfig.SHOPS) IconButton(onClick = { shopping = true }) { Icon(Icons.Default.ShoppingBag, stringResource(R.string.home_shop)) }
-          IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, stringResource(R.string.settings)) }
+          IconButton(onClick = onSettings) { Icon(Icons.Default.Tune, stringResource(R.string.settings)) }
         },
       )
     },
@@ -203,7 +203,7 @@ fun HomeScreen(
         item {
           Card(onClick = onLibrary, modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-              Icon(Icons.AutoMirrored.Filled.LibraryBooks, null, Modifier.padding(end = 16.dp))
+              Icon(Icons.Default.AutoStories, null, Modifier.padding(end = 16.dp))
               Column {
                 Text(stringResource(R.string.home_choose_library), style = MaterialTheme.typography.titleMedium)
                 Text(

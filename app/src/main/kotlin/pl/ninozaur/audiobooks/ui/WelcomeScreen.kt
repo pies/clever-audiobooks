@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.LibraryBooks
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.PhoneAndroid
@@ -91,7 +91,7 @@ fun WelcomeScreen(onDone: () -> Unit, onSharedFolder: () -> Unit) {
     Spacer(Modifier.height(24.dp))
     when (page) {
       0 -> {
-        Icon(Icons.AutoMirrored.Filled.LibraryBooks, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+        Icon(Icons.Default.AutoStories, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
         Text(stringResource(R.string.welcome_title), style = MaterialTheme.typography.headlineMedium)
         Text(stringResource(R.string.welcome_text), style = MaterialTheme.typography.bodyLarge)
         Text(stringResource(R.string.language), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
