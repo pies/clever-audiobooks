@@ -66,7 +66,7 @@ internal fun carButtons(context: Context, settings: Settings, speed: Float, soun
 }
 
 // The car's buttons show what's chosen: car buttons are icons only, so each state has its own.
-/** Clear speech off, gentle, medium, strong: none to three solid bars. */
+/** Clear speech off (all three bars dim), gentle, medium, strong: one to three solid bars. */
 private val SPEECH_ICONS = listOf(R.drawable.ic_car_speech_0, R.drawable.ic_car_speech_1, R.drawable.ic_car_speech_2, R.drawable.ic_car_speech_3)
 /** Louder off to +12 dB: none to four solid steps. */
 private val LOUDER_ICONS = listOf(R.drawable.ic_car_louder_0, R.drawable.ic_car_louder_1, R.drawable.ic_car_louder_2, R.drawable.ic_car_louder_3, R.drawable.ic_car_louder_4)
