@@ -208,8 +208,10 @@
     <string name="report_failed">Nie udało się wysłać. Sprawdź połączenie i spróbuj ponownie.</string>
     <string name="report_item_about">wersja aplikacji i Androida oraz model telefonu;</string>
     <string name="report_item_crash">raport awarii: miejsce w kodzie aplikacji, w którym wystąpił błąd.</string>
+    <string name="report_item_settings">ustawienia, w tym nazwy i adresy folderów udostępnionych (bez loginów i haseł oraz bez konta Google);</string>
     <string name="report_item_text">to, co wpiszesz powyżej;</string>
     <string name="report_kept">Raporty są przechowywane tylko po to, by naprawiać błędy, i usuwane najpóźniej po 6 miesiącach.</string>
+    <string name="report_library_holds">Każda książka, także ukryte: tytuł, autor, seria, język, gdzie jest zapisana, jej pliki i rozdziały, miejsce, w którym jesteś, oraz czy leży na nocnym stoliku, jest skończona albo ukryta.</string>
     <string name="report_log_empty">Na razie pusty.</string>
     <string name="report_log_holds">Co aplikacja robiła przez ostatnie 7 dni: które książki grały i kiedy, miejsca w nich, stan odtwarzacza, wyłącznik czasowy, synchronizacja, skanowanie i błędy, a także nazwy i adresy folderów udostępnionych. Nigdy hasła.</string>
     <string name="report_log_off">Dziennik działania jest wyłączony w Ustawieniach.</string>
@@ -223,6 +225,7 @@
     <string name="report_title">Zgłoś problem</string>
     <string name="report_what">Co się stało?</string>
     <string name="report_what_hint">Co zostało zrobione, czego oczekiwano i co się stało zamiast tego</string>
+    <string name="report_with_library">Dołącz moją bibliotekę</string>
     <string name="report_with_log">Dołącz dziennik działania</string>
     <string name="rescan">Przeszukaj teraz</string>
     <string name="save">Zapisz</string>

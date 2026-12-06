@@ -79,4 +79,4 @@ MIT, see `LICENSE`. The sleep timer's chime is played on the FluidR3 GM soundfon
 
 ## Privacy
 
-No account, no ads, no analytics. Lookups send only a book's title, author and language. A bug report (only when you send one) holds what you write, the app and phone, and, unless you leave it out, a week's activity log. See [PRIVACY.md](PRIVACY.md).
+No account, no ads, no analytics. Lookups send only a book's title, author and language. A bug report (only when you send one) holds what you write, the app and phone, your settings (without passwords), a week's activity log unless you leave it out, and your library if you put it in. See [PRIVACY.md](PRIVACY.md).

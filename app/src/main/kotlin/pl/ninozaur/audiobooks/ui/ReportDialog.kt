@@ -51,6 +51,7 @@ fun ReportDialog(crash: String?, onDone: (sent: Boolean) -> Unit) {
   val scope = rememberCoroutineScope()
   var text by remember { mutableStateOf("") }
   var withLog by remember { mutableStateOf(Trail.enabled) }
+  var withLibrary by remember { mutableStateOf(false) }
   var sending by remember { mutableStateOf(false) }
   var failed by remember { mutableStateOf(false) }
   var showLog by remember { mutableStateOf(false) }
@@ -73,6 +74,7 @@ fun ReportDialog(crash: String?, onDone: (sent: Boolean) -> Unit) {
         Text("• " + stringResource(R.string.report_item_about), style = small)
         if (crash != null) Text("• " + stringResource(R.string.report_item_crash), style = small)
         if (toService) {
+          Text("• " + stringResource(R.string.report_item_settings), style = small)
           Row(
             Modifier.fillMaxWidth().clickable(enabled = Trail.enabled) { withLog = !withLog },
             verticalAlignment = Alignment.Top,
@@ -87,6 +89,13 @@ fun ReportDialog(crash: String?, onDone: (sent: Boolean) -> Unit) {
               if (Trail.enabled) TextButton(onClick = { showLog = true }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
                 Text(stringResource(R.string.report_show_log))
               }
+            }
+          }
+          Row(Modifier.fillMaxWidth().clickable { withLibrary = !withLibrary }, verticalAlignment = Alignment.Top) {
+            Checkbox(checked = withLibrary, onCheckedChange = { withLibrary = it })
+            Column(Modifier.padding(top = 12.dp)) {
+              Text(stringResource(R.string.report_with_library), style = MaterialTheme.typography.bodyMedium)
+              Text(stringResource(R.string.report_library_holds), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
           }
           Text(stringResource(R.string.report_kept), style = small, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -107,7 +116,7 @@ fun ReportDialog(crash: String?, onDone: (sent: Boolean) -> Unit) {
           sending = true
           failed = false
           scope.launch {
-            val ok = BugReports.send(text, crash, withLog)
+            val ok = BugReports.send(context, text, crash, withLog, withLibrary)
             sending = false
             if (ok) {
               if (crash != null) CrashReports.dismiss(context)

@@ -9,12 +9,15 @@ import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
+import android.content.Context
 import pl.ninozaur.audiobooks.library.LookupApi
 
 /**
- * Bug reports, sent only when the listener taps Send: what they wrote, the app and phone, the last
- * crash if there's one, and (unless they leave it out) the [Trail] activity log. They go to the
+ * Bug reports, sent only when the listener taps Send: what they wrote, the app and phone, the
+ * settings, the last crash if there's one, the [Trail] activity log (unless they leave it out) and
+ * the library (if they put it in). They go to the
  * lookup service, which keeps them for the developer; a build without the service opens a GitHub
  * issue instead, for the listener to read and post (without the log, which a public issue mustn't hold).
  */
@@ -32,14 +35,77 @@ object BugReports {
     appendLine("Phone: ${Build.MANUFACTURER} ${Build.MODEL}")
   }
 
+  /**
+   * The settings as they are now. Shared folders keep their names and addresses but not their
+   * logins; the Google account used for sync is only said to be there.
+   */
+  fun settings(context: Context): JSONObject = settings(context.getSharedPreferences("settings", Context.MODE_PRIVATE).all)
+
+  internal fun settings(prefs: Map<String, Any?>): JSONObject {
+    val out = JSONObject()
+    for ((k, v) in prefs.toSortedMap()) {
+      out.put(k, when {
+        k == "servers" -> runCatching {
+          val all = JSONArray(v as String)
+          JSONArray((0 until all.length()).map { i ->
+            all.getJSONObject(i).let { o ->
+              JSONObject().put("name", o.optString("name")).put("url", o.optString("url")).put("alt", o.optString("alt"))
+                .put("login", o.optString("user").isNotEmpty() || o.optString("pass").isNotEmpty())
+            }
+          })
+        }.getOrDefault("?")
+        k.contains("account", ignoreCase = true) || k.contains("pass", ignoreCase = true) || k.contains("token", ignoreCase = true) ->
+          if (v == null || v == "") "" else "(set)"
+        v is Set<*> -> JSONArray(v.toList())
+        else -> v
+      })
+    }
+    return out
+  }
+
+  /**
+   * The whole library, hidden books too: each book as the app keeps it (title, author, series,
+   * language, where it's stored, where the listener is, bedside table, finished, hidden, sound),
+   * with its files and chapters.
+   */
+  suspend fun library(context: Context): JSONArray {
+    val dao = context.app.db.books()
+    val books = (dao.allCopies() + dao.hiddenBooks()).distinctBy { it.id }.sortedBy { it.id }
+    return JSONArray(books.map { b ->
+      JSONObject()
+        .put("id", b.id).put("title", b.title).put("author", b.author)
+        .put("series", b.series).put("seriesIndex", b.seriesIndex?.toDouble()).put("language", b.language)
+        .put("source", b.sourceKey).put("sourceId", b.sourceId).put("downloadedTo", b.localDir).put("cover", b.coverUri)
+        .put("durationMs", b.durationMs).put("trackIndex", b.trackIndex).put("positionMs", b.positionMs)
+        .put("speed", b.speed.toDouble()).put("carSpeed", b.carSpeed?.toDouble())
+        .put("lastPlayedAt", b.lastPlayedAt).put("addedAt", b.addedAt)
+        .put("bedsideTable", b.starred).put("finished", b.finished).put("finishedAt", b.finishedAt)
+        .put("hidden", b.hidden).put("hiddenBy", b.hiddenBy)
+        .put("asleepTrack", b.asleepTrack).put("asleepMs", b.asleepMs)
+        .put("audio", b.audio).put("carAudio", b.carAudio)
+        .put("lookedUp", b.lookedUp).put("lookupTries", b.lookupTries)
+        .put("chaptersChecked", b.chaptersChecked).put("whisperChecked", b.whisperChecked)
+        .put("files", JSONArray(dao.tracks(b.id).map { t ->
+          JSONObject().put("idx", t.idx).put("title", t.title).put("uri", t.uri).put("durationMs", t.durationMs)
+            .put("size", t.size).put("downloaded", t.localUri != null)
+        }))
+        .put("chapters", JSONArray(dao.chapters(b.id).map { c ->
+          JSONObject().put("file", c.trackIdx).put("startMs", c.startMs).put("title", c.title).put("source", c.source)
+        }))
+    })
+  }
+
   /** Sends a report; false when it couldn't be (no network, or the service didn't take it). */
-  suspend fun send(text: String, crash: String?, includeLog: Boolean): Boolean = withContext(Dispatchers.IO) {
+  suspend fun send(context: Context, text: String, crash: String?, includeLog: Boolean, includeLibrary: Boolean): Boolean = withContext(Dispatchers.IO) {
     val log = if (includeLog && Trail.enabled) Trail.read().takeLast(MAX_LOG_CHARS) else null
+    val library = if (includeLibrary) runCatching { library(context) }.onFailure { Trail.w("BugReport", "Can't read the library", it) }.getOrNull() else null
     val json = JSONObject()
       .put("text", text.trim())
       .put("about", about())
       .put("sentAt", java.time.OffsetDateTime.now().toString())
       .apply { crash?.let { put("crash", it) } }
+      .put("settings", settings(context))
+      .apply { library?.let { put("library", it) } }
       .apply { log?.let { put("log", it) } }
       .toString()
     val zipped = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(json.toByteArray()) } }.toByteArray()
@@ -53,6 +119,6 @@ object BugReports {
     runCatching { client.newCall(request).execute().use { it.isSuccessful.also { ok -> if (!ok) Trail.w("BugReport", "HTTP ${it.code}") } } }
       .onFailure { Trail.w("BugReport", "Can't send: ${it.message}") }
       .getOrDefault(false)
-      .also { if (it) Trail.i("BugReport", "Sent (${zipped.size / 1024} KB${if (log != null) ", with the log" else ""})") }
+      .also { if (it) Trail.i("BugReport", "Sent (${zipped.size / 1024} KB${if (log != null) ", with the log" else ""}${if (library != null) ", with the library" else ""})") }
   }
 }
