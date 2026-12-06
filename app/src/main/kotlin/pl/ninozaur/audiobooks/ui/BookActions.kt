@@ -13,7 +13,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Hearing
-import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -88,7 +88,7 @@ fun BookActions(item: BookProgress, downloading: Map<Long, Float>, onDismiss: ()
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.padding(bottom = 8.dp),
         )
-        MenuRow(Icons.Default.Image, stringResource(R.string.choose_cover)) { choosingCover = true }
+        MenuRow(Icons.Default.AddPhotoAlternate, stringResource(R.string.choose_cover)) { choosingCover = true }
         // For a book in a series, this looks for the series, so the next book is easy to find.
         if (BuildConfig.SHOPS) MenuRow(Icons.Default.ShoppingBag, if (b.series != null) stringResource(R.string.find_more_of, b.series) else stringResource(R.string.find_in_stores)) { shopping = true }
         chapterSearchLabel(b)?.let { label -> MenuRow(Icons.Default.Hearing, label) { findChaptersNow(context, b); onDismiss() } }

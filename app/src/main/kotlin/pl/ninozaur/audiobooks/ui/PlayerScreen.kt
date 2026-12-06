@@ -40,7 +40,7 @@ import androidx.compose.material.icons.filled.FastRewind
 import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Forward30
 import androidx.compose.material.icons.filled.GraphicEq
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
@@ -132,7 +132,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
         navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         actions = {
           Box {
-            IconButton(onClick = { moreMenu = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
+            IconButton(onClick = { moreMenu = true }) { Icon(Icons.Default.Menu, stringResource(R.string.more)) }
             DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
               if (parts.size > 1) DropdownMenuItem(text = { Text(stringResource(R.string.chapters)) }, onClick = { chapterList = true; moreMenu = false })
               book?.let { b ->

@@ -33,7 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Insights
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.GraphicEq
@@ -145,7 +145,7 @@ fun SettingsScreen(
       Section(stringResource(R.string.settings_library))
       LinkRow(Icons.Default.FolderOpen, stringResource(R.string.settings_sources), stringResource(R.string.settings_sources_sub), onSources)
       LinkRow(Icons.Default.FolderZip, stringResource(R.string.settings_zip), stringResource(R.string.settings_zip_sub), onImportZip)
-      LinkRow(Icons.Default.BarChart, stringResource(R.string.statistics), stringResource(R.string.settings_stats_sub), onStats)
+      LinkRow(Icons.Default.Insights, stringResource(R.string.statistics), stringResource(R.string.settings_stats_sub), onStats)
       LinkRow(Icons.Default.VisibilityOff, stringResource(R.string.hidden_books), stringResource(R.string.settings_hidden_sub), onHidden)
       // Places, stars, statistics and settings as a file: for a new phone, or the Play Store edition.
       val scope = androidx.compose.runtime.rememberCoroutineScope()

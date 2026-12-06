@@ -17,8 +17,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.RadioButtonChecked
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FilterAlt
@@ -193,12 +194,12 @@ fun LibraryScreen(
             }
           }
           Box {
-            IconButton(onClick = { sortMenu = true }) { Icon(Icons.Default.SwapVert, stringResource(R.string.sort_by)) }
+            IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.sort_by)) }
             DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
               LibrarySort.entries.forEach { s ->
                 DropdownMenuItem(
                   text = { Text(stringResource(s.label)) },
-                  leadingIcon = { if (s == sort) Icon(Icons.Default.Check, null) else Spacer(Modifier.size(24.dp)) },
+                  leadingIcon = { Icon(if (s == sort) Icons.Default.RadioButtonChecked else Icons.Default.RadioButtonUnchecked, null) },
                   onClick = { sort = s; app.settings.librarySort = s; sortMenu = false },
                 )
               }

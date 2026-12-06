@@ -18,7 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.AudioFile
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material3.AlertDialog
@@ -180,7 +180,7 @@ fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
             ListItem(
               headlineContent = { Text(e.name) },
               supportingContent = if (!e.isDir) ({ Text("%.0f MB".format(e.size / 1e6)) }) else null,
-              leadingContent = { Icon(if (e.isDir) Icons.Default.Folder else Icons.Default.Audiotrack, null) },
+              leadingContent = { Icon(if (e.isDir) Icons.Default.Folder else Icons.Default.AudioFile, null) },
               modifier = if (e.isDir) Modifier.clickable { path.add(e) } else Modifier,
             )
           }
