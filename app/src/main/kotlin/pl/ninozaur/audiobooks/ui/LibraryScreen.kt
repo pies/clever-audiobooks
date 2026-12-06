@@ -123,9 +123,17 @@ fun LibraryScreen(
       .filter { q.isEmpty() || normalizeTitle("${it.book.title} ${it.book.author.orEmpty()} ${it.book.series.orEmpty()}").contains(q) }
   }
   // Grouped by author (co-written books go with the author who has the most books), then series;
-  // books by title (so "Discworld 8" comes before "Discworld 10"). By title: one list, no groups.
-  val groups = remember(shown, sort) { if (sort == LibrarySort.TITLE) emptyList() else shelves(shown, bySurname = sort == LibrarySort.SURNAME) }
-  val byTitle = remember(shown, sort) { if (sort == LibrarySort.TITLE) shown.sortedNaturally { it.book.title } else emptyList() }
+  // books by title (so "Discworld 8" comes before "Discworld 10"). By title, or by date added
+  // (newest first): one list, no groups.
+  val flat = sort == LibrarySort.TITLE || sort == LibrarySort.ADDED
+  val groups = remember(shown, sort) { if (flat) emptyList() else shelves(shown, bySurname = sort == LibrarySort.SURNAME) }
+  val byTitle = remember(shown, sort) {
+    when (sort) {
+      LibrarySort.TITLE -> shown.sortedNaturally { it.book.title }
+      LibrarySort.ADDED -> shown.sortedNaturally { it.book.title }.sortedByDescending { it.book.addedAt }
+      else -> emptyList()
+    }
+  }
   val searching = !query.isNullOrBlank()
   // Folded authors ("a:<author>") and series ("s:<author>/<series>"), remembered between visits.
   var folded by remember { mutableStateOf(app.settings.folded) }

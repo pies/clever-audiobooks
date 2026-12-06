@@ -241,6 +241,7 @@
     <string name="sort_first_name">Imię autora</string>
     <string name="sort_surname">Nazwisko autora</string>
     <string name="sort_title">Tytuł</string>
+    <string name="sort_added">Data dodania</string>
     <string name="sound">Dźwięk</string>
     <string name="sound_all_after">. Zmiana tutaj da tej książce własny profil.</string>
     <string name="sound_all_before">Używają go wszystkie książki; zmienisz go </string>

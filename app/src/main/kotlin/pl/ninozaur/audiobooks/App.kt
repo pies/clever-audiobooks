@@ -72,6 +72,8 @@ class App : Application() {
       db.books().allCopies().filter { b ->
         b.coverUri?.startsWith("file:") == true && !java.io.File(android.net.Uri.parse(b.coverUri).path!!).exists()
       }.forEach { db.books().forgetCover(it.id) }
+      // Copies of one book shown as one now, not at the next scan (after an update that matches them better).
+      runCatching { pl.ninozaur.audiobooks.library.mergeCopies(db) }.onFailure { android.util.Log.w("App", "Merging copies", it) }
     }
     // Rescan on start unless a scan finished in the last 3 hours, and every few hours in the
     // background. (The library's refresh button, and new folders, scan straight away.)

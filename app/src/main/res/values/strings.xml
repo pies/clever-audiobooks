@@ -242,6 +242,7 @@
     <string name="sort_first_name">Author name</string>
     <string name="sort_surname">Author surname</string>
     <string name="sort_title">Title</string>
+    <string name="sort_added">Date added</string>
     <string name="sound">Sound</string>
     <string name="sound_all_after">. Changing it here gives this book its own.</string>
     <string name="sound_all_before">All books use it; change it </string>

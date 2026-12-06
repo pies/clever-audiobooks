@@ -104,7 +104,7 @@ fun surnameFirst(name: String): String {
 }
 
 /** How the library is ordered: by author surname or first name (grouped), or by title (one list). */
-enum class LibrarySort(@androidx.annotation.StringRes val label: Int) { SURNAME(pl.ninozaur.audiobooks.R.string.sort_surname), FIRST_NAME(pl.ninozaur.audiobooks.R.string.sort_first_name), TITLE(pl.ninozaur.audiobooks.R.string.sort_title) }
+enum class LibrarySort(@androidx.annotation.StringRes val label: Int) { SURNAME(pl.ninozaur.audiobooks.R.string.sort_surname), FIRST_NAME(pl.ninozaur.audiobooks.R.string.sort_first_name), TITLE(pl.ninozaur.audiobooks.R.string.sort_title), ADDED(pl.ninozaur.audiobooks.R.string.sort_added) }
 
 /** A title split into series, number in it, and the book's own title. */
 data class SeriesTitle(val series: String?, val index: Float?, val title: String)
