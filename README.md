@@ -26,8 +26,8 @@ Polish and English: language detection, sorting and the shop links know only the
   from home: those on the phone). The player shows "Chapter 12 of 24" and a bar for the
   chapter; buttons for skips, chapters, clear speech, louder and speed show what is chosen. Sound and
   speed changed in the car are kept per book for the car, and follow the phone until changed there.
-- **Bug reports:** from Settings or after a crash, with a week's activity log kept on the phone
-  (shown first, and can be left out or turned off).
+- **Bug reports:** from Settings or after a crash, with a week's activity log kept on the phone;
+  shown before sending, and names can be left out.
 - **Statistics:** listening time, streaks and finished books.
 - **Sync between devices:** places, stars, hidden books, sound, series corrections and listening
   statistics, through a hidden folder in your own Google Drive that only the app can see.
@@ -79,4 +79,4 @@ MIT, see `LICENSE`. The sleep timer's chime is played on the FluidR3 GM soundfon
 
 ## Privacy
 
-No account, no ads, no analytics. Lookups send only a book's title, author and language. A bug report (only when you send one) holds what you write, the app and phone, your settings (without passwords), diagnostics (a week's activity log, Android's log of the app and the app's state) unless you leave them out, and your library if you put it in. See [PRIVACY.md](PRIVACY.md).
+No account, no ads, no analytics. Lookups send only a book's title, author and language. A bug report (only when you send one) holds what you write, the app and phone, your settings (without passwords), diagnostics (a week's activity log and the app's state), and your library if you put it in. Names (books, authors, files, folders, shares) can be left out: they become codes that can't be turned back. See [PRIVACY.md](PRIVACY.md).

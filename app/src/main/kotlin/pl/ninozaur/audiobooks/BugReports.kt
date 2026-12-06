@@ -16,8 +16,8 @@ import pl.ninozaur.audiobooks.library.LookupApi
 
 /**
  * Bug reports, sent only when the listener taps Send: what they wrote, the app and phone, the
- * settings, the last crash if there's one, the [Trail] activity log (unless they leave it out) and
- * the library (if they put it in). They go to the
+ * settings and diagnostics, the last crash if there's one, and the library if they put it in. The
+ * names in it (books, authors, files, folders, shares) can be left out: they become codes. They go to the
  * lookup service, which keeps them for the developer; a build without the service opens a GitHub
  * issue instead, for the listener to read and post (without the log, which a public issue mustn't hold).
  */
@@ -115,26 +115,68 @@ object BugReports {
     })
   }
 
-  /** Sends a report; false when it couldn't be (no network, or the service didn't take it). */
-  suspend fun send(
-    context: Context, text: String, crash: String?,
-    includeLog: Boolean, includeAndroidLog: Boolean, includeState: Boolean, includeLibrary: Boolean,
-  ): Boolean = withContext(Dispatchers.IO) {
-    val log = if (includeLog && Trail.enabled) Trail.read().takeLast(MAX_LOG_CHARS) else null
-    val androidLog = if (includeAndroidLog) Diagnostics.logcat() else null
-    val state = if (includeState) Diagnostics.state(context) else null
-    val library = if (includeLibrary) runCatching { library(context) }.onFailure { Trail.w("BugReport", "Can't read the library", it) }.getOrNull() else null
-    val json = JSONObject()
-      .put("text", text.trim())
-      .put("about", about())
-      .put("sentAt", java.time.OffsetDateTime.now().toString())
-      .apply { crash?.let { put("crash", it) } }
-      .put("settings", settings(context))
-      .apply { state?.let { put("state", it) } }
-      .apply { library?.let { put("library", it) } }
-      .apply { log?.let { put("log", it) } }
-      .apply { androidLog?.let { put("androidLog", it) } }
-      .toString()
+  /**
+   * The names in this phone's library, settings and shares, each with what it is: what a report
+   * without names leaves out.
+   */
+  suspend fun names(context: Context): List<Pair<String, String>> = withContext(Dispatchers.IO) {
+    val app = context.app
+    val dao = app.db.books()
+    val out = mutableListOf<Pair<String, String>>()
+    fun paths(uri: String?) { uri?.let { Anonymiser.pathParts(it).forEach { p -> out += "path" to p } } }
+    for (b in (dao.allCopies() + dao.hiddenBooks()).distinctBy { it.id }) {
+      out += "book" to b.title
+      b.author?.let { a -> out += "author" to a; a.split(',', ';', '&').forEach { out += "author" to it } }
+      b.series?.let { out += "series" to it }
+      paths(b.sourceKey); paths(b.localDir); paths(b.coverUri)
+      for (t in dao.tracks(b.id)) { out += "file" to t.title; paths(t.uri); paths(t.localUri) }
+      for (c in dao.chapters(b.id)) out += "chapter" to c.title
+    }
+    for (s in app.settings.sources) { out += "folder" to s.name; paths(s.uri) }
+    for (s in app.settings.servers) {
+      out += "share" to s.name
+      for (a in s.addresses) {
+        Anonymiser.host(a)?.let { h -> out += "share" to h; out += "share" to h.substringBefore(':') }
+        paths(a)
+      }
+    }
+    out
+  }
+
+  /** This install's secret for name codes (made the first time; it never leaves the phone). */
+  private fun secret(context: Context): ByteArray {
+    val prefs = context.getSharedPreferences("report", Context.MODE_PRIVATE)
+    prefs.getString("secret", null)?.let { return android.util.Base64.decode(it, android.util.Base64.NO_WRAP) }
+    return Anonymiser.newSecret().also { prefs.edit().putString("secret", android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP)).apply() }
+  }
+
+  /**
+   * A report as it will be sent: what was written, the app and phone, settings and diagnostics
+   * (the activity log, the app's state, and Android's log of the app when names go too), the last
+   * crash, and the library if asked for. Without [withNames], every name is a code instead.
+   */
+  suspend fun build(context: Context, text: String, crash: String?, withNames: Boolean, withLibrary: Boolean): JSONObject =
+    withContext(Dispatchers.IO) {
+      val diagnostics = JSONObject()
+        .put("settings", settings(context))
+        .put("state", Diagnostics.state(context))
+        .apply { if (withLibrary) put("library", runCatching { library(context) }.getOrElse { "can't read: $it" }) }
+        .apply { crash?.let { put("crash", it) } }
+        .apply { if (Trail.enabled) put("log", Trail.read().takeLast(MAX_LOG_CHARS)) }
+        // Android's log holds whatever the app's parts wrote: only with the names, as there's no knowing what's in it.
+        .apply { if (withNames) put("androidLog", Diagnostics.logcat()) }
+      val anonymised = if (withNames) diagnostics else Anonymiser(secret(context), names(context)).json(diagnostics) as JSONObject
+      JSONObject()
+        .put("text", text.trim())
+        .put("about", about())
+        .put("sentAt", java.time.OffsetDateTime.now().toString())
+        .put("names", withNames)
+        .also { out -> anonymised.keys().forEach { k -> out.put(k, anonymised.get(k)) } }
+    }
+
+  /** Sends a report made by [build]; false when it couldn't be (no network, or the service didn't take it). */
+  suspend fun send(report: JSONObject): Boolean = withContext(Dispatchers.IO) {
+    val json = report.toString()
     val zipped = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(json.toByteArray()) } }.toByteArray()
     val request = Request.Builder()
       .url("${BuildConfig.LOOKUP_API_URL.trimEnd('/')}/v1/reports")
@@ -146,6 +188,6 @@ object BugReports {
     runCatching { client.newCall(request).execute().use { it.isSuccessful.also { ok -> if (!ok) Trail.w("BugReport", "HTTP ${it.code}") } } }
       .onFailure { Trail.w("BugReport", "Can't send: ${it.message}") }
       .getOrDefault(false)
-      .also { if (it) Trail.i("BugReport", "Sent (${zipped.size / 1024} KB${if (log != null) ", with the log" else ""}${if (androidLog != null) ", Android's log" else ""}${if (state != null) ", the state" else ""}${if (library != null) ", with the library" else ""})") }
+      .also { if (it) Trail.i("BugReport", "Sent (${zipped.size / 1024} KB${if (report.optBoolean("names")) "" else ", without names"}${if (report.has("library")) ", with the library" else ""})") }
   }
 }

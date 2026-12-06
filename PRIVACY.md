@@ -44,16 +44,16 @@ The app keeps an **activity log** on the phone: what it did over the last 7 days
 
 If the app crashes or freezes, it saves a short crash report on the phone: the app and Android versions, the phone model, and where in the app's code it failed. Next time the app opens, it offers to send it.
 
-Nothing is sent unless you send a report yourself: from the crash notice, or Settings → Report a problem. The report form lists what goes with it before you send it:
-- what you write;
+Nothing is sent unless you send a report yourself: from the crash notice, or Settings → Report a problem. The report form lists what goes with it, and "Show what's sent" shows the report exactly as it will go:
+- what you write, as you wrote it;
 - the app and Android versions, the phone model and the time zone;
-- your settings, with your folders' and shared folders' names and addresses and whether the app can still reach them (not logins or passwords, and not your Google account);
+- your settings (not logins, passwords or your Google account) and whether the app can still reach each folder;
+- diagnostics: the activity log, and the app as it is when you send: what's playing, the network type (Wi-Fi, mobile or VPN; never the network's name), which shared folders answer, background tasks, Android's battery limits on the app, sync status and storage space;
 - the crash report, if there is one;
-- diagnostics, unless you untick them (all of them, or any part under "Choose"); "Show" lets you read them first:
-  - the activity log;
-  - Android's own log of the app: what Android and the app's parts noted recently about this app (an app can only read its own);
-  - the app right now: what's playing, the network (Wi-Fi, mobile or VPN, not its name), which shared folders answer, background tasks, Android's battery limits on the app, sync status (not the account) and storage space;
-- your library, only if you tick "Include my library": every book, hidden ones too, with its title, author, series, language, where it's stored, its files and chapters, where you are in it, and whether it's on the bedside table, finished or hidden.
+- with names: Android's own log of the app (what Android and the app's parts noted recently about this app; an app can only read its own);
+- your library, only if you tick "Include my library": every book, hidden ones too, with where you are in it, whether it's on the bedside table, finished or hidden, and its files and chapters.
+
+**Names.** Untick "Include names" and every book title, author, series, chapter, file and folder name, and every shared folder's name and address in the report becomes a code such as `book-3fa9c1`, and Android's log is left out. A code is a keyed hash of the name with a secret that only your phone has: the same book has the same code in every report from your phone, so a problem can still be followed, but the code can't be turned back into the name, not even by trying likely titles. What you write yourself isn't changed.
 
 Reports go to the Clever Audiobooks lookup service, where only the developer can read them. They are used only to fix problems, and deleted after 6 months at most. Nothing about the sender is added to them: no network address, no device ID.
 
