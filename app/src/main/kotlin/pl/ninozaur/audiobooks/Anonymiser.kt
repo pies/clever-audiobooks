@@ -23,12 +23,17 @@ class Anonymiser(secret: ByteArray, names: List<Pair<String, String>>) {
   private val root = Node()
   val isEmpty get() = root.next.isEmpty()
 
+  private val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret, "HmacSHA256")) }
+
+  /** A name's code: what it is, and the first bytes of its keyed hash. */
+  fun code(kind: String, name: String): String =
+    "$kind-" + mac.doFinal("$kind\u0000${name.trim().lowercase()}".toByteArray()).take(3).joinToString("") { "%02x".format(it) }
+
   init {
-    val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(secret, "HmacSHA256")) }
     for ((kind, raw) in names) {
       val name = raw.trim()
       if (name.length < MIN_LENGTH || name.lowercase() in COMMON) continue
-      val code = "$kind-" + mac.doFinal("$kind\u0000${name.lowercase()}".toByteArray()).take(3).joinToString("") { "%02x".format(it) }
+      val code = code(kind, name)
       for (form in forms(kind, name)) {
         var n = root
         for (c in form.lowercase()) n = n.next.getOrPut(c) { Node() }
@@ -58,8 +63,17 @@ class Anonymiser(secret: ByteArray, names: List<Pair<String, String>>) {
     if (kind == "author") pl.ninozaur.audiobooks.library.authorKey(name) else null,
     URLEncoder.encode(name, "UTF-8"),
     URLEncoder.encode(name, "UTF-8").replace("+", "%20"),
+    uriEncode(name),
     runCatching { URLDecoder.decode(name, "UTF-8") }.getOrDefault(name),
   ).filter { it.length >= MIN_LENGTH }.distinct()
+
+  /** As Android writes a name in an address: letters, digits and -_.!~*'() as they are, the rest %-escaped. */
+  private fun uriEncode(name: String): String = buildString {
+    for (b in name.toByteArray()) {
+      val c = b.toInt() and 0xff
+      if (c < 0x80 && (c.toChar().isLetterOrDigit() || c.toChar() in "-_.!~*'()")) append(c.toChar()) else append("%%%02X".format(c))
+    }
+  }
 
   /** [s] with every name in it replaced by its code (the longest name, where several start at one place). */
   fun text(s: String): String {

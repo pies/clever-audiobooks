@@ -57,3 +57,11 @@ class AnonymiserKeysTest {
     assertEquals(a.text("Stanisław Lem"), a.text("stanislaw lem"))
   }
 }
+
+class AnonymiserAddressesTest {
+  @Test fun namesAsAndroidWritesThemInAddresses() {
+    val a = Anonymiser(ByteArray(32), listOf("file" to "13 Rincewind's Adventures in Roundworld", "book" to "Guards! Guards!"))
+    val out = a.text("content://x/document/primary%3AB%2F13%20Rincewind's%20Adventures%20in%20Roundworld.mp3 and Guards!%20Guards!")
+    assertFalse(out, out.contains("Rincewind") || out.contains("Guards"))
+  }
+}

@@ -209,10 +209,10 @@
     <string name="report_anonymise_holds">Book titles, authors and series, chapter, file and folder names, and your shared folders\' names and addresses become codes that stay the same from report to report (like book-3fa9c1) but can\'t be turned back into the names, and Android\'s log of the app is left out. What you write above is sent as you wrote it.</string>
     <string name="report_crash_title">Report the crash</string>
     <string name="report_failed">Couldn\'t send it. Check the connection and try again.</string>
-    <string name="report_item_about">the app and Android versions, the phone model and the time zone;</string>
-    <string name="report_item_crash">the crash report: where in the app\'s code it failed.</string>
-    <string name="report_item_diagnostics">your settings and diagnostics: what the app did in the last 7 days and when, how it is now (the player, the network type, which shared folders answer, background tasks, battery limits, sync and storage), and Android\'s own log of the app. Never passwords, network names or your Google account;</string>
-    <string name="report_item_text">what you write above;</string>
+    <string name="report_item_about">your phone model, Android version, and time zone</string>
+    <string name="report_item_crash">the crash report</string>
+    <string name="report_item_diagnostics">app settings, activity log, current app state; never passwords, network names or your Google account</string>
+    <string name="report_item_text">your message above</string>
     <string name="report_kept">Reports are kept only to fix problems, and deleted after 6 months at most.</string>
     <string name="report_library_holds">Every book, hidden ones too: where you are in it, whether it\'s on the bedside table, finished or hidden, and its files and chapters.</string>
     <string name="report_log_empty">Nothing in it yet.</string>
@@ -222,7 +222,7 @@
     <string name="report_sent">Report sent. Thank you!</string>
     <string name="report_sent_github">Opens as a new GitHub issue, for you to read and post:</string>
     <string name="report_sent_title">What\'s sent</string>
-    <string name="report_sent_to">Sent to the app\'s developer, only when you tap Send:</string>
+    <string name="report_sent_to">What\'s included in the report:</string>
     <string name="report_show">Show what\'s sent</string>
     <string name="report_tab_android_log">Android\'s log</string>
     <string name="report_tab_library">Library</string>

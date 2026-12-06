@@ -208,10 +208,10 @@
     <string name="report_anonymise_holds">Tytuły, autorzy i serie, nazwy rozdziałów, plików i folderów oraz nazwy i adresy folderów udostępnionych stają się kodami, które są takie same w kolejnych raportach (np. book-3fa9c1), ale nie da się z nich odtworzyć nazw, a dziennik Androida dla aplikacji nie jest wysyłany. To, co wpiszesz powyżej, zostaje wysłane tak, jak jest.</string>
     <string name="report_crash_title">Zgłoś awarię</string>
     <string name="report_failed">Nie udało się wysłać. Sprawdź połączenie i spróbuj ponownie.</string>
-    <string name="report_item_about">wersja aplikacji i Androida, model telefonu i strefa czasowa;</string>
-    <string name="report_item_crash">raport awarii: miejsce w kodzie aplikacji, w którym wystąpił błąd.</string>
-    <string name="report_item_diagnostics">ustawienia i diagnostyka: co aplikacja robiła przez ostatnie 7 dni i kiedy, jaki jest jej stan teraz (odtwarzacz, rodzaj sieci, które foldery udostępnione odpowiadają, zadania w tle, ograniczenia baterii, synchronizacja i miejsce) oraz dziennik Androida dla aplikacji. Nigdy hasła, nazwy sieci ani konto Google;</string>
-    <string name="report_item_text">to, co wpiszesz powyżej;</string>
+    <string name="report_item_about">model telefonu, wersja Androida i strefa czasowa</string>
+    <string name="report_item_crash">raport awarii</string>
+    <string name="report_item_diagnostics">ustawienia aplikacji, dziennik działania, obecny stan aplikacji; nigdy hasła, nazwy sieci ani konto Google</string>
+    <string name="report_item_text">twoja wiadomość powyżej</string>
     <string name="report_kept">Raporty są przechowywane tylko po to, by naprawiać błędy, i usuwane najpóźniej po 6 miesiącach.</string>
     <string name="report_library_holds">Każda książka, także ukryte: miejsce, w którym jesteś, czy leży na nocnym stoliku, jest skończona albo ukryta, oraz jej pliki i rozdziały.</string>
     <string name="report_log_empty">Na razie pusty.</string>
@@ -221,7 +221,7 @@
     <string name="report_sent">Raport wysłany. Dziękuję!</string>
     <string name="report_sent_github">Otworzy się jako nowe zgłoszenie na GitHubie, do przeczytania i wysłania:</string>
     <string name="report_sent_title">Co zostanie wysłane</string>
-    <string name="report_sent_to">Trafi do autora aplikacji, tylko po naciśnięciu Wyślij:</string>
+    <string name="report_sent_to">Co zawiera raport:</string>
     <string name="report_show">Pokaż, co zostanie wysłane</string>
     <string name="report_tab_android_log">Dziennik Androida</string>
     <string name="report_tab_library">Biblioteka</string>

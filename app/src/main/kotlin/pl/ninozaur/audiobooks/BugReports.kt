@@ -130,7 +130,6 @@ object BugReports {
       b.series?.let { out += "series" to it }
       paths(b.sourceKey); paths(b.localDir); paths(b.coverUri)
       for (t in dao.tracks(b.id)) { out += "file" to t.title; paths(t.uri); paths(t.localUri) }
-      for (c in dao.chapters(b.id)) out += "chapter" to c.title
     }
     for (s in app.settings.sources) { out += "folder" to s.name; paths(s.uri) }
     for (s in app.settings.servers) {
@@ -165,7 +164,15 @@ object BugReports {
         .apply { if (Trail.enabled) put("log", Trail.read().takeLast(MAX_LOG_CHARS)) }
         // Android's log holds whatever the app's parts wrote: only with the names, as there's no knowing what's in it.
         .apply { if (withNames) put("androidLog", Diagnostics.logcat()) }
-      val anonymised = if (withNames) diagnostics else Anonymiser(secret(context), names(context)).json(diagnostics) as JSONObject
+      val anonymised = if (withNames) diagnostics else Anonymiser(secret(context), names(context)).let { a ->
+        // Chapter titles are often plain words ("Network", "10."): coded where they are, not wherever such a word appears.
+        diagnostics.optJSONArray("library")?.let { books ->
+          for (i in 0 until books.length()) books.getJSONObject(i).optJSONArray("chapters")?.let { cs ->
+            for (j in 0 until cs.length()) cs.getJSONObject(j).let { c -> c.put("title", a.code("chapter", c.optString("title"))) }
+          }
+        }
+        a.json(diagnostics) as JSONObject
+      }
       JSONObject()
         .put("text", text.trim())
         .put("about", about())

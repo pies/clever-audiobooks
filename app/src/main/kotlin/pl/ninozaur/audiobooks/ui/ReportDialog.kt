@@ -77,9 +77,9 @@ fun ReportDialog(crash: String?, onDone: (sent: Boolean) -> Unit) {
         val dim = MaterialTheme.colorScheme.onSurfaceVariant
         Text("• " + stringResource(R.string.report_item_text), style = small)
         Text("• " + stringResource(R.string.report_item_about), style = small)
+        if (toService) Text("• " + stringResource(R.string.report_item_diagnostics), style = small)
         if (crash != null) Text("• " + stringResource(R.string.report_item_crash), style = small)
         if (toService) {
-          Text("• " + stringResource(R.string.report_item_diagnostics), style = small)
           if (!Trail.enabled) Text(stringResource(R.string.report_log_off), style = small, color = dim)
           Choice(withLibrary, { withLibrary = it }, R.string.report_with_library, R.string.report_library_holds)
           Choice(anonymise, { anonymise = it }, R.string.report_anonymise, R.string.report_anonymise_holds)

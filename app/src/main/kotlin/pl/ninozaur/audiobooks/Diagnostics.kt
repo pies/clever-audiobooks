@@ -68,7 +68,7 @@ object Diagnostics {
 
   private fun shares(): JSONObject = JSONObject()
     .put("checkedAt", Shares.checkedAt)
-    .put("reachable", JSONObject(Shares.reachable.value.mapKeys { Trail.scrub(it.key) }))
+    .put("addresses", JSONArray(Shares.reachable.value.map { (address, up) -> JSONObject().put("address", Trail.scrub(address)).put("answers", up) }))
 
   private suspend fun work(context: Context): JSONArray = withContext(Dispatchers.IO) {
     val infos = WorkManager.getInstance(context).getWorkInfos(WorkQuery.fromStates(WorkInfo.State.entries)).get()
