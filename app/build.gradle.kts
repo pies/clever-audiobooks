@@ -34,6 +34,15 @@ android {
     // Whisper (spoken-language detection) is built for 64-bit ARM phones only.
     ndk { abiFilters += "arm64-v8a" }
   }
+  // The Google Play upload key, from ~/.gradle/gradle.properties (not in git). Without it the release
+  // build is left unsigned.
+  val uploadStore = providers.gradleProperty("ninozaurUploadStoreFile").orNull
+  if (uploadStore != null) signingConfigs.create("release") {
+    storeFile = file(uploadStore)
+    storePassword = providers.gradleProperty("ninozaurUploadPassword").get()
+    keyAlias = providers.gradleProperty("ninozaurUploadKeyAlias").get()
+    keyPassword = providers.gradleProperty("ninozaurUploadPassword").get()
+  }
   ndkVersion = "30.0.16248370"
   externalNativeBuild {
     cmake {
@@ -63,6 +72,7 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+      signingConfigs.findByName("release")?.let { signingConfig = it }
     }
     // The release build, shrunk the same way, signed with the debug key and installed beside the
     // everyday copy (its own app id and data), to try before a release.
