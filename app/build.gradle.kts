@@ -68,6 +68,13 @@ android {
   }
 
   buildTypes {
+    // Debug builds install beside the Play Store copy (their own app id and data), so a phone can
+    // keep its everyday copy while trying a build.
+    debug {
+      applicationIdSuffix = ".debug"
+      versionNameSuffix = "-debug"
+      resValue("string", "app_name", "Clever Audiobooks (debug)")
+    }
     release {
       isMinifyEnabled = true
       isShrinkResources = true
