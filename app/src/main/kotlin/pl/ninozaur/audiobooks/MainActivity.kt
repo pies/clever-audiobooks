@@ -189,9 +189,11 @@ class MainActivity : ComponentActivity() {
     var settingsSection by remember { mutableStateOf<String?>(null) }
     var settingsBack by remember { mutableStateOf("home") }
     var workBack by remember { mutableStateOf("home") }
+    // The shared-folder screen goes back to where it was opened from: the folders, or the guide.
+    var computerBack by rememberSaveable { mutableStateOf("sources") }
     BackHandler(screen != "home" && screen != "welcome") {
       screen = when (screen) {
-        "computer" -> "sources"
+        "computer" -> computerBack
         "sources", "stats", "hidden" -> "settings"
         "settings" -> settingsBack
         "work" -> workBack
@@ -199,11 +201,15 @@ class MainActivity : ComponentActivity() {
       }
     }
     when (screen) {
-      "welcome" -> pl.ninozaur.audiobooks.ui.WelcomeScreen(onDone = { screen = "home" }, onSharedFolder = { screen = "computer" })
+      "welcome" -> pl.ninozaur.audiobooks.ui.WelcomeScreen(
+        onDone = { computerBack = "sources"; screen = "home" },
+        onSharedFolder = { computerBack = "welcome"; screen = "computer" },
+        startPage = if (computerBack == "welcome") 1 else 0,
+      )
       "player" -> PlayerScreen(controller, ui, onBack = { screen = "home" }, onSettings = { section ->
         settingsSection = section; settingsBack = "player"; screen = "settings"
       })
-      "sources" -> SourcesScreen(onBack = { screen = "settings" }, onAddShare = { screen = "computer" })
+      "sources" -> SourcesScreen(onBack = { screen = "settings" }, onAddShare = { computerBack = "sources"; screen = "computer" })
       "settings" -> pl.ninozaur.audiobooks.ui.SettingsScreen(
         controller = controller,
         scrollTo = settingsSection,
@@ -216,7 +222,7 @@ class MainActivity : ComponentActivity() {
       "hidden" -> pl.ninozaur.audiobooks.ui.HiddenBooksScreen(onBack = { screen = "settings" })
       "work" -> pl.ninozaur.audiobooks.ui.WorkScreen(onBack = { screen = workBack })
       "stats" -> pl.ninozaur.audiobooks.ui.StatsScreen(onBack = { screen = "settings" })
-      "computer" -> ComputerScreen(onBack = { screen = "sources" }, onAdded = { screen = "home" })
+      "computer" -> ComputerScreen(onBack = { screen = computerBack }, onAdded = { screen = if (computerBack == "welcome") "welcome" else "home" })
       "library" -> LibraryScreen(
         ui = ui,
         controller = controller,

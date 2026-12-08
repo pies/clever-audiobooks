@@ -342,7 +342,9 @@
     <string name="user_help">Windows: Twój użytkownik lub e-mail konta Microsoft. Mac: nazwa użytkownika Maca.</string>
     <string name="user_optional">Użytkownik (puste, jeśli brak)</string>
     <string name="version">Wersja %1$s</string>
-    <string name="welcome_books_text">Dodaj folder; jego książki pojawią się same, a nowe zostaną dodane później. Więcej folderów dodasz w Ustawieniach.</string>
+    <string name="welcome_books_text">Dodaj folder; jego książki pojawią się same, a nowe zostaną dodane później. Możesz dodać kilka, teraz albo później w Ustawieniach.</string>
+    <string name="welcome_added">Dodane</string>
+    <string name="welcome_continue">Dalej</string>
     <string name="welcome_books_title">Gdzie są Twoje książki?</string>
     <string name="welcome_by_itself_title">Co aplikacja robi sama</string>
     <string name="welcome_car">Android Auto: aplikacje zainstalowane spoza Sklepu Play pojawiają się tam po włączeniu „Nieznanych źródeł” w ustawieniach programisty Android Auto.</string>

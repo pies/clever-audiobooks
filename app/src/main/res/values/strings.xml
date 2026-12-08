@@ -343,7 +343,9 @@
     <string name="user_help">Windows: your user or Microsoft account email. Mac: your Mac user name.</string>
     <string name="user_optional">User (empty if none)</string>
     <string name="version">Version %1$s</string>
-    <string name="welcome_books_text">Add a folder; its books appear by themselves, and new ones are picked up later. You can add more folders in Settings.</string>
+    <string name="welcome_books_text">Add a folder; its books appear by themselves, and new ones are picked up later. You can add more than one, now or later in Settings.</string>
+    <string name="welcome_added">Added</string>
+    <string name="welcome_continue">Continue</string>
     <string name="welcome_books_title">Where are your books?</string>
     <string name="welcome_by_itself_title">What the app does by itself</string>
     <string name="welcome_car">Android Auto: apps installed outside the Play Store show there once “Unknown sources” is on in Android Auto\'s developer settings.</string>

@@ -33,6 +33,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -59,14 +60,17 @@ import pl.ninozaur.audiobooks.library.Backup
  * (what goes online, what stays on the phone). Notifications are asked for at the end, with a
  * reason, rather than as soon as the app opens.
  *
- * [onSharedFolder] leaves the guide for the shared-folder screen (the guide counts as seen).
+ * [onSharedFolder] leaves the guide for the shared-folder screen (the guide counts as seen), which
+ * comes back to the folders page ([startPage] 1), so more folders can be added there.
  */
 @Composable
-fun WelcomeScreen(onDone: () -> Unit, onSharedFolder: () -> Unit) {
+fun WelcomeScreen(onDone: () -> Unit, onSharedFolder: () -> Unit, startPage: Int = 0) {
   val context = LocalContext.current
   val activity = context as? Activity
   val scope = rememberCoroutineScope()
-  var page by rememberSaveable { mutableIntStateOf(0) }
+  var page by rememberSaveable { mutableIntStateOf(startPage) }
+  // The folders added so far: listed on the folders page, which stays open for more.
+  var sources by remember { mutableStateOf(context.app.settings.sources) }
   fun finish() {
     context.app.settings.welcomed = true
     onDone()
@@ -83,7 +87,7 @@ fun WelcomeScreen(onDone: () -> Unit, onSharedFolder: () -> Unit) {
     }
     if (ask.isEmpty()) finish() else askAtEnd.launch(ask.toTypedArray())
   }
-  val pickFolder = rememberFolderPicker { page = 2 }
+  val pickFolder = rememberFolderPicker { sources = context.app.settings.sources }
   val importFrom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     uri ?: return@rememberLauncherForActivityResult
     scope.launch {
@@ -93,7 +97,7 @@ fun WelcomeScreen(onDone: () -> Unit, onSharedFolder: () -> Unit) {
       }
       result.onFailure { Toast.makeText(context, context.getString(R.string.could_not_import, it.message ?: ""), Toast.LENGTH_LONG).show() }
       // The backup's settings may include folders: their books are scanned and placed.
-      if (result.isSuccess) { pl.ninozaur.audiobooks.library.LibraryScanWorker.start(context); page = 2 }
+      if (result.isSuccess) { pl.ninozaur.audiobooks.library.LibraryScanWorker.start(context); sources = context.app.settings.sources }
     }
   }
 
@@ -120,6 +124,18 @@ fun WelcomeScreen(onDone: () -> Unit, onSharedFolder: () -> Unit) {
       1 -> {
         Text(stringResource(R.string.welcome_books_title), style = MaterialTheme.typography.headlineSmall)
         Text(stringResource(R.string.welcome_books_text), style = MaterialTheme.typography.bodyLarge)
+        if (sources.isNotEmpty()) {
+          Text(stringResource(R.string.welcome_added), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+          sources.forEach { s ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Icon(if (s.isRemote) Icons.Default.Computer else Icons.Default.PhoneAndroid, null, Modifier.padding(end = 16.dp), tint = MaterialTheme.colorScheme.primary)
+              Column {
+                Text(s.name, style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(if (s.isRemote) R.string.shared_folder else R.string.phone_folder), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+              }
+            }
+          }
+        }
         Choice(Icons.Default.PhoneAndroid, stringResource(R.string.add_phone_folder), stringResource(R.string.welcome_phone_folder_sub)) { pickFolder() }
         Choice(Icons.Default.Computer, stringResource(R.string.add_shared_folder), stringResource(R.string.welcome_shared_folder_sub)) {
           context.app.settings.welcomed = true
@@ -128,7 +144,9 @@ fun WelcomeScreen(onDone: () -> Unit, onSharedFolder: () -> Unit) {
         Choice(Icons.Default.Download, stringResource(R.string.import_backup), stringResource(R.string.welcome_import_sub)) {
           importFrom.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
         }
-        TextButton(onClick = { page = 2 }, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.later)) }
+        Spacer(Modifier.weight(1f))
+        if (sources.isNotEmpty()) Button(onClick = { page = 2 }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.welcome_continue)) }
+        else TextButton(onClick = { page = 2 }, modifier = Modifier.align(Alignment.End)) { Text(stringResource(R.string.later)) }
       }
       else -> {
         Text(stringResource(R.string.welcome_by_itself_title), style = MaterialTheme.typography.headlineSmall)
