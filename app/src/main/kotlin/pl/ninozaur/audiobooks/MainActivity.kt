@@ -21,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -179,8 +180,20 @@ class MainActivity : ComponentActivity() {
         if (pending == null) c.play()
       }
     }
+    // A tap reads the player as it is now: the screens may hold on to an older play() (Compose keeps
+    // the first reference to it), from before the player connected, and the book would then wait
+    // for a connection that had already come, with the last book playing instead.
+    val connected by rememberUpdatedState(controller)
+    // A book that did wait is played as soon as the player is there.
+    LaunchedEffect(controller, pendingPlay) {
+      val c = controller ?: return@LaunchedEffect
+      val id = pendingPlay ?: return@LaunchedEffect
+      pendingPlay = null
+      Trail.i("UI", "Playing book $id, which waited for the player")
+      start(c, id)
+    }
     fun play(id: Long) {
-      val c = controller
+      val c = connected
       if (c == null) { Trail.i("UI", "Book $id tapped before the player connected: waiting"); pendingPlay = id } else start(c, id)
       screen = "player"
     }
