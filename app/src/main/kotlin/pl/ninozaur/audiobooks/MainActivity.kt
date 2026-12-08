@@ -31,6 +31,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pl.ninozaur.audiobooks.library.ZipImportWorker
+import pl.ninozaur.audiobooks.remote.lanAllowed
+import pl.ninozaur.audiobooks.remote.needsLanAccess
 import pl.ninozaur.audiobooks.playback.PlaybackService
 import pl.ninozaur.audiobooks.playback.playBook
 import pl.ninozaur.audiobooks.playback.rememberPlayer
@@ -64,10 +66,15 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
-    // New installs ask for notifications at the end of the guide, with a reason.
-    if (Build.VERSION.SDK_INT >= 33 && app.settings.welcomed) {
-      registerForActivityResult(ActivityResultContracts.RequestPermission()) {}.launch(Manifest.permission.POST_NOTIFICATIONS)
+    // New installs ask for notifications at the end of the guide, with a reason. The local network
+    // (Android 17) is asked for when there are shares; they may have come with an imported backup.
+    val ask = buildList {
+      if (Build.VERSION.SDK_INT >= 33 && app.settings.welcomed) add(Manifest.permission.POST_NOTIFICATIONS)
+      if (app.settings.welcomed && needsLanAccess()) add(Manifest.permission.ACCESS_LOCAL_NETWORK)
     }
+    if (ask.isNotEmpty()) registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+      if (granted[Manifest.permission.ACCESS_LOCAL_NETWORK] == true) lanAllowed()
+    }.launch(ask.toTypedArray())
     if (savedInstanceState == null) incomingZip = zipFrom(intent)
     setContent {
       AudiobooksTheme {

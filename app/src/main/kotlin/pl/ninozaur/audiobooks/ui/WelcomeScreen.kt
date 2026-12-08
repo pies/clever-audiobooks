@@ -48,6 +48,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pl.ninozaur.audiobooks.AppLanguage
 import pl.ninozaur.audiobooks.BuildConfig
+import pl.ninozaur.audiobooks.remote.lanAllowed
+import pl.ninozaur.audiobooks.remote.needsLanAccess
 import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.library.Backup
@@ -69,7 +71,18 @@ fun WelcomeScreen(onDone: () -> Unit, onSharedFolder: () -> Unit) {
     context.app.settings.welcomed = true
     onDone()
   }
-  val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { finish() }
+  // At the end: notifications, and the local network if an imported backup brought shares (Android 17).
+  val askAtEnd = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+    if (granted[Manifest.permission.ACCESS_LOCAL_NETWORK] == true) context.lanAllowed()
+    finish()
+  }
+  fun askAndFinish() {
+    val ask = buildList {
+      if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+      if (context.needsLanAccess()) add(Manifest.permission.ACCESS_LOCAL_NETWORK)
+    }
+    if (ask.isEmpty()) finish() else askAtEnd.launch(ask.toTypedArray())
+  }
   val pickFolder = rememberFolderPicker { page = 2 }
   val importFrom = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
     uri ?: return@rememberLauncherForActivityResult
@@ -127,7 +140,7 @@ fun WelcomeScreen(onDone: () -> Unit, onSharedFolder: () -> Unit) {
         if (Build.VERSION.SDK_INT >= 33) Text(stringResource(R.string.welcome_notifications), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.weight(1f))
         Button(
-          onClick = { if (Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS) else finish() },
+          onClick = { askAndFinish() },
           modifier = Modifier.fillMaxWidth(),
         ) { Text(stringResource(R.string.welcome_start)) }
       }

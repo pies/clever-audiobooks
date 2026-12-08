@@ -36,7 +36,7 @@ object Diagnostics {
     }
     part("player") { withContext(Dispatchers.Main) { PlaybackService.snapshot?.invoke() ?: "the player isn't running" } }
     part("network") { network(context) }
-    part("shares") { shares() }
+    part("shares") { shares(context) }
     part("work") { work(context) }
     part("battery") { battery(context) }
     part("sync") { pl.ninozaur.audiobooks.library.Sync.describe(context) }
@@ -66,8 +66,10 @@ object Diagnostics {
       .put("dataSaver", cm.restrictBackgroundStatus)
   }
 
-  private fun shares(): JSONObject = JSONObject()
+  private fun shares(context: Context): JSONObject = JSONObject()
     .put("checkedAt", Shares.checkedAt)
+    // Android 17: without it, every share looks down.
+    .put("localNetworkAllowed", if (Build.VERSION.SDK_INT >= 37) context.checkSelfPermission(android.Manifest.permission.ACCESS_LOCAL_NETWORK) == android.content.pm.PackageManager.PERMISSION_GRANTED else "not asked before Android 17")
     .put("addresses", JSONArray(Shares.reachable.value.map { (address, up) -> JSONObject().put("address", Trail.scrub(address)).put("answers", up) }))
 
   private suspend fun work(context: Context): JSONArray = withContext(Dispatchers.IO) {

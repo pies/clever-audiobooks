@@ -1,7 +1,11 @@
 package pl.ninozaur.audiobooks.remote
 
 import pl.ninozaur.audiobooks.Trail
+import pl.ninozaur.audiobooks.app
+import android.Manifest
 import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.net.ConnectivityManager
 import android.net.Network
 import java.net.InetSocketAddress
@@ -16,6 +20,22 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+/**
+ * Whether the app must still be allowed to reach the home network (Android 17 asks): only once
+ * there are shares. A share screen asks as it opens; shares that come in with an imported backup
+ * are asked for when the app starts or the guide ends.
+ */
+fun Context.needsLanAccess(): Boolean = Build.VERSION.SDK_INT >= 37 &&
+  app.settings.servers.isNotEmpty() &&
+  checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED
+
+/** Allowed to reach the home network just now: the shares are checked, and scanned, at once. */
+fun Context.lanAllowed() {
+  Trail.i("Shares", "Local network allowed")
+  Shares.recheck()
+  pl.ninozaur.audiobooks.library.LibraryScanWorker.start(this)
+}
 
 /**
  * Which shares can be reached right now, by which address. Each address is tried with a quick
