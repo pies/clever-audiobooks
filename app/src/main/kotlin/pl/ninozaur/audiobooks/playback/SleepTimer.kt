@@ -37,6 +37,11 @@ class SleepTimer(
   private val onChange: () -> Unit,
   private val chapterEnd: () -> Long? = { null },
   private val onAsleep: (track: Int, positionMs: Long) -> Unit = { _, _ -> },
+  /**
+   * While it runs, where the listener last did something (null once it's off or done), for keeping
+   * on disk: Android may close the app before the timer ends, and the offer should come anyway.
+   */
+  private val keep: (Pair<Int, Long>?) -> Unit = {},
   /** Where the next pause starts in a file, at or after a position (within 20 s); null if unknown. */
   private val nextPause: (track: Int, fromMs: Long) -> Long? = { _, _ -> null },
   /** Where the sentence at a position starts, if known. */
@@ -97,6 +102,7 @@ class SleepTimer(
     remainingMs = null
     player.volume = 1f
     stoppedAt = 0
+    keep(null)
     listen(false)
     onChange()
   }
@@ -124,6 +130,7 @@ class SleepTimer(
   fun noteInteraction() {
     lastTrack = player.currentMediaItemIndex
     lastPosition = player.currentPosition
+    keep(lastTrack to lastPosition)
   }
 
   private fun timeLeft(): Long =
@@ -174,12 +181,17 @@ class SleepTimer(
 
   private fun finish() {
     Trail.i("Sleep", "Time's up: pausing")
+    // Where the listener last did something, taken first: the step back below is a seek, and a
+    // seek while the timer runs counts as something done (the offer to go back then had nowhere to go).
+    val track = lastTrack
+    val position = lastPosition
+    remainingMs = null
     player.pause()
     player.volume = 1f
     val back = (player.currentPosition - rewindMs).coerceAtLeast(0)
     player.seekTo(if (rewindMs > 0) sentenceStart(player.currentMediaItemIndex, back) ?: back else back)
-    onAsleep(lastTrack, lastPosition)
-    remainingMs = null
+    onAsleep(track, position)
+    keep(null)
     stoppedAt = SystemClock.elapsedRealtime()
     onChange()
     // Keep listening a little longer: a shake now means "I'm still awake".

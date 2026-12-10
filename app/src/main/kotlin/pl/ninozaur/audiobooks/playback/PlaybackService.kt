@@ -151,6 +151,7 @@ class PlaybackService : MediaLibraryService() {
       .build()
     player = BookPlayer(exo, settings)
     Trail.i(TAG, "Service started")
+    closedWhileTimerRan()
     followSync()
     player.addListener(object : Player.Listener {
       override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -222,7 +223,7 @@ class PlaybackService : MediaLibraryService() {
     val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
     sleep = SleepTimer(
       this, player, scope, ::publishSleep,
-      chapterEnd = { player.chapterEndInFile() }, onAsleep = ::fellAsleep,
+      chapterEnd = { player.chapterEndInFile() }, onAsleep = ::fellAsleep, keep = ::keepAwakePoint,
       nextPause = { track, from -> pausesOf(track)?.let { PauseMaps.nextPauseStart(it, from, 20_000) } },
       sentenceStart = { track, at -> pausesOf(track)?.let { PauseMaps.sentenceStart(it, at, 10_000) } },
     )
@@ -559,6 +560,30 @@ class PlaybackService : MediaLibraryService() {
     // The furthest "go back" lands at the start of the sentence the listener was last awake for.
     val at = pausesOf(track)?.let { PauseMaps.sentenceStart(it, positionMs, 15_000) } ?: positionMs
     scope.launch { db.setAsleep(id, track, at) }
+  }
+
+  /**
+   * While the sleep timer runs: the book, and where the listener last did something, kept on disk.
+   * Android sometimes closes the app while it plays (for memory, mostly), and the timer never ends.
+   */
+  private val awake by lazy { getSharedPreferences("sleep", MODE_PRIVATE) }
+
+  private fun keepAwakePoint(at: Pair<Int, Long>?) {
+    val id = currentBookId()
+    awake.edit().apply {
+      if (at == null || id == null) clear() else putLong("book", id).putInt("track", at.first).putLong("ms", at.second)
+    }.apply()
+  }
+
+  /** At start: if the app was closed while the sleep timer ran, the "fell asleep?" offer comes as if the timer had ended. */
+  private fun closedWhileTimerRan() {
+    if (!awake.contains("book")) return
+    val id = awake.getLong("book", 0)
+    val track = awake.getInt("track", 0)
+    val ms = awake.getLong("ms", 0)
+    awake.edit().clear().apply()
+    Trail.i(TAG, "The app was closed while the sleep timer ran: offering to go back to book $id, file ${track + 1} ${time(ms)}")
+    scope.launch { db.setAsleep(id, track, ms) }
   }
 
   // ---------- pauses (sentence starts) ----------
