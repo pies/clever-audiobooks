@@ -2,7 +2,7 @@ package pl.ninozaur.audiobooks.playback
 
 import android.content.Context
 import androidx.media3.common.C
-import androidx.media3.common.ForwardingPlayer
+import pl.ninozaur.libs.media.PauseOnStopPlayer
 import androidx.media3.common.MediaMetadata
 import pl.ninozaur.audiobooks.R
 
@@ -11,7 +11,7 @@ import pl.ninozaur.audiobooks.R
  * file), so it visibly moves in a long one-file book, and dragging it moves within the chapter.
  * Under the book's title: "Chapter 12 of 24", or "Part 3 of 10" for a book whose files are its parts.
  */
-class CarPlayer(private val context: Context, private val book: BookPlayer) : ForwardingPlayer(book) {
+class CarPlayer(private val context: Context, private val book: BookPlayer) : PauseOnStopPlayer(book) {
   private fun start() = book.chapterStartInFile()
 
   /** Where the chapter ends in the file; unknown while the file's length is. */
@@ -31,9 +31,6 @@ class CarPlayer(private val context: Context, private val book: BookPlayer) : Fo
 
   /** The car's bar: a place in the chapter. */
   override fun seekTo(positionMs: Long) = book.seekTo(start() + positionMs)
-
-  /** The car stopping (when it's turned off, say) is a pause: a stopped player has nothing to show or go on with. */
-  override fun stop() = book.pause()
 
   override fun getMediaMetadata(): MediaMetadata {
     val m = book.mediaMetadata

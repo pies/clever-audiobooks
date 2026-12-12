@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.playback
 
+import pl.ninozaur.libs.media.CarButtons
+import pl.ninozaur.libs.media.CarSession
 import pl.ninozaur.libs.sound.smartRewindMs
 
 import pl.ninozaur.audiobooks.Trail
@@ -238,9 +240,7 @@ class PlaybackService : MediaLibraryService() {
       .setSessionActivity(open)
       .setMediaButtonPreferences(carButtons())
       .build()
-    carStandIn = androidx.media3.session.MediaController.Builder(this, carSession.token)
-      .setConnectionHints(Bundle().apply { putBoolean("androidx.media3.session.MediaNotificationManager", true) })
-      .buildAsync()
+    carStandIn = CarSession.standIn(this, carSession.token)
     // Added now, not when something asks for it: it holds the notification, which keeps playback
     // going while only the car is connected. (Last: the notification connects to it straight away.)
     addSession(session)
@@ -264,8 +264,7 @@ class PlaybackService : MediaLibraryService() {
    * browses the older way, which Media3 can't tell apart) gets the car's.
    */
   override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession =
-    if (controllerInfo.controllerVersion == MediaSession.ControllerInfo.LEGACY_CONTROLLER_VERSION ||
-      controllerInfo.packageName in CarLibrary.CAR_PACKAGES) carSession else session
+    if (CarSession.wantsCarSession(controllerInfo)) carSession else session
 
   /**
    * Stays in the foreground for a little while (SleepTimer.GRACE_MS) after the sleep timer paused playback: Android only lets
@@ -760,16 +759,11 @@ class PlaybackService : MediaLibraryService() {
         CMD_CHAPTER_PREVIOUS, CMD_CHAPTER_NEXT)
         .forEach { commands.add(SessionCommand(it, Bundle.EMPTY)) }
       val result = MediaSession.ConnectionResult.AcceptedResultBuilder(session).setAvailableSessionCommands(commands.build())
-      val car = controller.packageName in CarLibrary.CAR_PACKAGES
+      val car = CarSession.isCar(controller)
       // The notification, lock screen and car have no previous/next, so the skip buttons take
       // those places; the car has chapter buttons of its own.
       if (car || session === carSession || session.isMediaNotificationController(controller)) {
-        result.setAvailablePlayerCommands(
-          MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon().removeAll(
-            Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM,
-            Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM,
-          ).build()
-        )
+        result.setAvailablePlayerCommands(CarSession.WITHOUT_PREVIOUS_NEXT)
       }
       Trail.i(TAG, "Connected: ${who(session, controller)}")
       if (car && carControllers.add(controller) && carControllers.size == 1) carChanged()
@@ -783,17 +777,8 @@ class PlaybackService : MediaLibraryService() {
 
     // Headset and steering-wheel next/previous skip forward/back too.
     override fun onMediaButtonEvent(session: MediaSession, controller: MediaSession.ControllerInfo, intent: Intent): Boolean {
-      val key = androidx.core.content.IntentCompat.getParcelableExtra(intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java) ?: return false
-      val skip = when (key.keyCode) {
-        KeyEvent.KEYCODE_MEDIA_NEXT, KeyEvent.KEYCODE_MEDIA_SKIP_FORWARD, KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> player::seekForward
-        KeyEvent.KEYCODE_MEDIA_PREVIOUS, KeyEvent.KEYCODE_MEDIA_SKIP_BACKWARD, KeyEvent.KEYCODE_MEDIA_REWIND -> player::seekBack
-        else -> return false
-      }
-      if (key.action == KeyEvent.ACTION_DOWN && key.repeatCount == 0) {
-        Trail.i(TAG, "Media button ${KeyEvent.keyCodeToString(key.keyCode)} from ${who(session, controller)}")
-        skip()
-      }
-      return true
+      fun log(key: KeyEvent) = Trail.i(TAG, "Media button ${KeyEvent.keyCodeToString(key.keyCode)} from ${who(session, controller)}")
+      return CarSession.skipKeys(intent, back = { log(it); player.seekBack() }, forward = { log(it); player.seekForward() })
     }
 
     override fun onCustomCommand(
@@ -816,7 +801,7 @@ class PlaybackService : MediaLibraryService() {
         CMD_LOUDER_CYCLE -> setCarSound { s -> s.with(SoundOption.LOUDER, (s[SoundOption.LOUDER] + 1) % (SoundOption.LOUDER.max + 1)) }
         CMD_SPEED_CYCLE -> {
           val now = player.playbackParameters.speed
-          player.setPlaybackSpeed(CAR_SPEEDS.firstOrNull { it > now + 0.01f } ?: CAR_SPEEDS.first())
+          player.setPlaybackSpeed(CarButtons.nextSpeed(now))
         }
         CMD_AUDIO_REFRESH -> scope.launch { reloadAudio() }
         CMD_CHAPTER_PREVIOUS -> player.seekToPrevious()
@@ -939,7 +924,6 @@ class PlaybackService : MediaLibraryService() {
     const val EXTRA_SOUND = "sound"
     const val EXTRA_SOUND_OWN = "soundOwn"
     const val RESUME_REWIND_MS = 3_000L
-    private val CAR_SPEEDS = listOf(0.9f, 1f, 1.1f, 1.2f, 1.3f, 1.5f, 1.75f, 2f)
 
     fun parseBookId(mediaId: String): Long? = mediaId.split(':').takeIf { it.size >= 2 && it[0] == "book" }?.get(1)?.toLongOrNull()
   }
