@@ -393,10 +393,10 @@ class ChapterReaderTest {
 
 class SmartFeaturesTest {
   @Test fun rewind() {
-    assertEquals(0L, pl.ninozaur.audiobooks.playback.smartRewindMs(10_000))
-    assertEquals(3_000L, pl.ninozaur.audiobooks.playback.smartRewindMs(2 * 60_000))
-    assertEquals(15_000L, pl.ninozaur.audiobooks.playback.smartRewindMs(8 * 60 * 60_000L))
-    assertEquals(60_000L, pl.ninozaur.audiobooks.playback.smartRewindMs(30L * 24 * 60 * 60_000))
+    assertEquals(0L, pl.ninozaur.libs.sound.smartRewindMs(10_000))
+    assertEquals(3_000L, pl.ninozaur.libs.sound.smartRewindMs(2 * 60_000))
+    assertEquals(15_000L, pl.ninozaur.libs.sound.smartRewindMs(8 * 60 * 60_000L))
+    assertEquals(60_000L, pl.ninozaur.libs.sound.smartRewindMs(30L * 24 * 60 * 60_000))
   }
 
   @Test fun night() {

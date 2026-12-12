@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.playback
 
+import pl.ninozaur.libs.sound.smartRewindMs
+
 import pl.ninozaur.audiobooks.Trail
 import android.app.PendingIntent
 import android.content.Intent

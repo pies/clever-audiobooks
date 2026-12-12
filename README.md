@@ -37,10 +37,12 @@ Polish and English: language detection, sorting and the shop links know only the
 ## Build
 
 You need JDK 21, the Android SDK 37 with NDK 30.0.16248370 and CMake 4.1.2 (from the SDK Manager),
-and the whisper.cpp submodule (`third_party/`; if you cloned without `--recurse-submodules`, run
-`git submodule update --init`):
+the whisper.cpp submodule (`third_party/`; if you cloned without `--recurse-submodules`, run
+`git submodule update --init`), and [ninozaur-libs](https://github.com/pies/ninozaur-libs) (sound
+processing shared with the other Ninozaur apps) checked out next to this repository:
 
 ```sh
+git clone https://github.com/pies/ninozaur-libs
 git clone --recurse-submodules https://github.com/pies/clever-audiobooks
 cd clever-audiobooks
 ./gradlew assembleFullDebug

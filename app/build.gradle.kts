@@ -144,6 +144,7 @@ val fetchWhisperModel by tasks.registering {
 tasks.named("preBuild") { dependsOn(fetchWhisperModel) }
 
 dependencies {
+  implementation("pl.ninozaur.libs:sound")
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)
   androidTestImplementation(composeBom)

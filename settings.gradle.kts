@@ -32,4 +32,7 @@ plugins {
 
 rootProject.name = "Audiobooks"
 
+// Code shared with the other Ninozaur apps (sound processing), checked out next to this one.
+includeBuild("../ninozaur-libs")
+
 include(":app")
