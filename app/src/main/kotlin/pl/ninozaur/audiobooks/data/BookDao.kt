@@ -221,7 +221,12 @@ interface BookDao {
   suspend fun resetSeries()
 
 
-  @Query("UPDATE books SET starred = :starred WHERE id = :id")
+  /**
+   * On or off the bedside table, with the book's hidden copies (the same book on a share and on the
+   * phone): the copies are folded together after each scan, and a copy left starred would put the
+   * book back.
+   */
+  @Query("UPDATE books SET starred = :starred WHERE id = :id OR hiddenBy = :id")
   suspend fun setStarred(id: Long, starred: Boolean)
 
   @Query("UPDATE books SET speed = :speed WHERE id = :id")

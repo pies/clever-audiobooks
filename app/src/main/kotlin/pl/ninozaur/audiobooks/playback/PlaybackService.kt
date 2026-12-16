@@ -119,6 +119,8 @@ class PlaybackService : MediaLibraryService() {
   /** Listening time not yet counted in the statistics. */
   private var listenTick = 0L
   private var loadedBook: Book? = null
+  /** The loaded book went on the bedside table as it started playing (once a load: taken off while it plays, it stays off). */
+  private var tabled = false
   /** The folders the car has opened. */
   private val carFolders = mutableSetOf<String>()
   /** Whether anything has asked for a book since the service started. */
@@ -161,6 +163,7 @@ class PlaybackService : MediaLibraryService() {
       override fun onIsPlayingChanged(isPlaying: Boolean) {
         Trail.i(TAG, "${if (isPlaying) "Playing" else "Not playing"}: ${where()}")
         if (isPlaying) moved = true
+        if (isPlaying && !tabled) tableBook()
         savePosition()
         if (isPlaying) { listenTick = SystemClock.elapsedRealtime(); startSaver() } else { countListening(); saver?.cancel() }
       }
@@ -587,6 +590,21 @@ class PlaybackService : MediaLibraryService() {
     scope.launch { db.setAsleep(id, track, ms) }
   }
 
+  /**
+   * A book you start goes on the bedside table (until you take it off): when it plays, not when
+   * it's only made ready (the app readies the last book as it opens, and a book taken off the
+   * table came back each time).
+   */
+  private fun tableBook() {
+    val id = currentBookId() ?: return
+    tabled = true
+    scope.launch {
+      if (db.book(id)?.starred == false) Trail.i(TAG, "Book $id goes on the bedside table: it's playing")
+      db.setStarred(id, true)
+      AutoDownloadWorker.start(this@PlaybackService)
+    }
+  }
+
   // ---------- pauses (sentence starts) ----------
   private var tracksNow: List<Track> = emptyList()
 
@@ -630,6 +648,7 @@ class PlaybackService : MediaLibraryService() {
     pausedAt = 0
     moved = false
     loadedBook = book
+    tabled = false
     player.bookTitle = book.title
     player.fileLengths = tracks.map { it.durationMs }
     player.chapters = chapters
@@ -870,8 +889,6 @@ class PlaybackService : MediaLibraryService() {
       val id = first?.mediaId?.let { parseBookId(it) }
         ?: query?.let { q -> if (q.isBlank()) app.settings.lastBookId.takeIf { it > 0 } else (car.search(q).firstOrNull() ?: searchBooks(db.books(), q).firstOrNull())?.id }
       Trail.i(TAG, "Book asked for by ${who(mediaSession, controller)}: ${first?.mediaId ?: "?"}${query?.let { " (search \"$it\")" } ?: ""} → ${id ?: "none"}; was ${where()}")
-      // A book you start goes on the bedside table (until you take it off).
-      id?.let { db.setStarred(it, true); AutoDownloadWorker.start(this@PlaybackService) }
       // Should loading fail, the book asked for is still set (and the player says it can't play
       // it): a failed request would leave the one before in the player, for the play that follows.
       try {
