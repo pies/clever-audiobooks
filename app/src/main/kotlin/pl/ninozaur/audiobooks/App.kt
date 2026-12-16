@@ -56,6 +56,7 @@ class App : Application() {
     Trail.init(filesDir, settings.activityLog)
     Trail.i("App", "Started: " + BugReports.about().lines().filter { it.isNotBlank() }.joinToString("; "))
     scope.launch(kotlinx.coroutines.Dispatchers.IO) { CrashReports.check(this@App, settings) }
+    scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { pl.ninozaur.audiobooks.library.relookWrongPolish(this@App) }.onFailure { Trail.w("Lookup", "Can't correct languages", it) } }
     // SMB files are played and read through a local proxy, which needs each share's login.
     pl.ninozaur.audiobooks.remote.SmbProxy.serverFor = { settings.serverFor(it) }
     // Which shares answer now, and by which address; checked again whenever the network changes.
@@ -209,6 +210,9 @@ class Settings(private val prefs: SharedPreferences) {
   var scannedAt by long("scannedAt", 0)
 
   var namingVersion by int("namingVersion", 1)
+
+  /** One-time corrections of the library done (see [pl.ninozaur.audiobooks.library.relookWrongPolish]). */
+  var libraryFixes by int("libraryFixes", 0)
 
   var lastBookId by long("lastBookId", -1)
 

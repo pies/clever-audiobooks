@@ -229,6 +229,11 @@ interface BookDao {
   @Query("UPDATE books SET starred = :starred WHERE id = :id OR hiddenBy = :id")
   suspend fun setStarred(id: Long, starred: Boolean)
 
+  /** Looked up again from scratch: no language, and no series if [clearSeries]. */
+  @Query("UPDATE books SET language = NULL, lookedUp = 0, lookupTries = 0, lookupAfter = 0, " +
+    "series = CASE WHEN :clearSeries THEN NULL ELSE series END, seriesIndex = CASE WHEN :clearSeries THEN NULL ELSE seriesIndex END WHERE id = :id")
+  suspend fun relook(id: Long, clearSeries: Boolean)
+
   @Query("UPDATE books SET speed = :speed WHERE id = :id")
   suspend fun saveSpeed(id: Long, speed: Float)
 
