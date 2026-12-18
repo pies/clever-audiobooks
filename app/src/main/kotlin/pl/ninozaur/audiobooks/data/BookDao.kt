@@ -143,10 +143,10 @@ interface BookDao {
   )
   suspend fun nextForWhisper(minTrackMs: Long): Book?
 
-  /** Long books Whisper found no chapters in, still without any (they get scenes from their pauses). */
+  /** Long books Whisper found no chapters in, still without any (they get parts of 20–30 minutes). */
   @Query(
     "SELECT * FROM books b WHERE whisperChecked = 1 AND hiddenBy IS NULL AND hidden = 0 " +
-      "AND NOT EXISTS (SELECT 1 FROM chapters c WHERE c.bookId = b.id) " +
+      "AND NOT EXISTS (SELECT 1 FROM chapters c WHERE c.bookId = b.id AND c.source != 'scenes') " +
       "AND EXISTS (SELECT 1 FROM tracks t WHERE t.bookId = b.id AND t.durationMs > :minTrackMs) " +
       "ORDER BY starred DESC, lastPlayedAt DESC"
   )

@@ -109,6 +109,9 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
   val book by remember(ui.bookId) { ui.bookId?.let { db.observeBook(it) } ?: flowOf(null) }.collectAsState(initial = null)
   val tracks by remember(ui.bookId) { ui.bookId?.let { db.observeTracks(it) } ?: flowOf(emptyList()) }.collectAsState(initial = emptyList())
   val chapters by remember(ui.bookId) { ui.bookId?.let { db.observeChapters(it) } ?: flowOf(emptyList()) }.collectAsState(initial = emptyList())
+  // Parts cut at long pauses (in books with no chapters) are called that, not chapters.
+  val cutIntoParts = chapters.any { it.source == "parts" }
+  val chaptersWord = stringResource(if (cutIntoParts) R.string.parts else R.string.chapters)
   var dragging by remember { mutableStateOf<Float?>(null) }
   var speedMenu by remember { mutableStateOf(false) }
   var soundMenu by remember { mutableStateOf(false) }
@@ -133,7 +136,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
           Box {
             IconButton(onClick = { moreMenu = true }) { Icon(Icons.Default.Menu, stringResource(R.string.more)) }
             DropdownMenu(expanded = moreMenu, onDismissRequest = { moreMenu = false }) {
-              if (parts.size > 1) DropdownMenuItem(text = { Text(stringResource(R.string.chapters)) }, onClick = { chapterList = true; moreMenu = false })
+              if (parts.size > 1) DropdownMenuItem(text = { Text(chaptersWord) }, onClick = { chapterList = true; moreMenu = false })
               book?.let { b ->
                 if (!b.finished) DropdownMenuItem(text = { Text(stringResource(R.string.mark_finished)) }, onClick = {
                   moreMenu = false
@@ -241,7 +244,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
         val heard = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f)
         AlertDialog(
           onDismissRequest = { chapterList = false },
-          title = { Text(stringResource(R.string.chapters)) },
+          title = { Text(chaptersWord) },
           text = {
             LazyColumn(state = listState, modifier = Modifier.heightIn(max = 480.dp)) {
               itemsIndexed(parts) { i, p ->
@@ -280,7 +283,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatTime(shown), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
-              stringResource(if (chapters.size > 1) R.string.chapter_of else R.string.part_of, current + 1, parts.size),
+              stringResource(if (cutIntoParts) R.string.part_of else if (chapters.size > 1) R.string.chapter_of else R.string.part_of, current + 1, parts.size),
               style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text("-" + formatTime((total - shown).coerceAtLeast(0)), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
