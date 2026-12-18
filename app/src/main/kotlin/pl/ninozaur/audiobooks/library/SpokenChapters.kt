@@ -62,6 +62,10 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
         start(applicationContext)  // the background search carries on afterwards
       } else {
         while (true) listen(dao.nextForWhisper(MIN_TRACK_MS) ?: break)
+        // Books searched before scenes existed (or whose scenes were cut short) get theirs.
+        for (b in dao.searchedWithoutChapters(MIN_TRACK_MS)) {
+          runCatching { addScenes(applicationContext, b) }.onFailure { Trail.w("Scenes", "${b.title}: ${it.message}") }
+        }
       }
     } catch (e: IOException) {
       return Result.retry()
@@ -129,10 +133,13 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
     val chapters = bookChapters(perTrack.map { list -> if (list.isEmpty()) list else listOf(FileChapter(0, "Beginning")) + list })
       .filter { it.third.isNotEmpty() || it.second == 0L }
       .mapIndexed { i, (track, start, title) -> pl.ninozaur.audiobooks.data.Chapter(book.id, i, track, start, title.ifBlank { "Chapter ${i + 1}" }, "whisper") }
-    if (chapters.count { it.startMs > 0 } >= 2) dao.replaceChapters(book.id, chapters)
-    Trail.i("WhisperChapters", "${book.title}: ${chapters.size} chapters")
+    val announced = chapters.count { it.startMs > 0 } >= 2
+    if (announced) dao.replaceChapters(book.id, chapters)
+    Trail.i("WhisperChapters", "${book.title}: ${if (announced) chapters.size else 0} chapters")
     dao.setWhisperChecked(book.id)
     WhisperProgress.clear(applicationContext, book.id)
+    // None announced: scenes from the long pauses instead.
+    if (!announced) addScenes(applicationContext, book)
   }
 
   /**

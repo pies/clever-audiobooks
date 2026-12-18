@@ -89,7 +89,8 @@ data class Track(
 
 /**
  * A chapter: where it starts ([trackIdx] and [startMs] in that file) and its title. From the
- * files' chapter lists ([source] "file") or heard by Whisper ("whisper"). Books without any play
+ * files' chapter lists ([source] "file"), heard by Whisper ("whisper"), or, in books
+ * with neither, scenes after the long pauses ("scenes"). Books without any play
  * file by file, each file being a chapter.
  */
 @Entity(
