@@ -12,7 +12,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -147,6 +146,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
                   controller?.seekTo(0, 0)
                   app.scope.launch { markNotStarted(app, b) }
                 })
+                DropdownMenuItem(text = { Text(stringResource(R.string.change_cover)) }, onClick = { choosingCover = true; moreMenu = false })
                 if (BuildConfig.SHOPS) DropdownMenuItem(text = { Text(if (b.series != null) stringResource(R.string.find_more_of, b.series) else stringResource(R.string.find_in_stores)) }, onClick = { shopping = true; moreMenu = false })
                 chapterSearchLabel(b)?.let { label ->
                   DropdownMenuItem(text = { Text(label) }, onClick = { findChaptersNow(context, b); moreMenu = false })
@@ -163,11 +163,11 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-      // Touch the cover to choose another; a book without one shows a button.
+      // Touch the cover to play or pause (another cover is chosen from the menu); a book without one shows a button.
       // The cover takes all the room the controls leave, which keeps them at the bottom.
       Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true), contentAlignment = Alignment.Center) {
-          Cover(book, Modifier.matchParentSize().combinedClickable(onClick = { choosingCover = true }, onLongClick = { choosingCover = true }))
+          Cover(book, Modifier.matchParentSize().clickable(onClickLabel = stringResource(if (ui.showsPause()) R.string.pause else R.string.play)) { pl.ninozaur.audiobooks.playback.playOrPause(controller, ui) })
           if (book != null && book?.coverUri == null) {
             FilledTonalButton(onClick = { choosingCover = true }, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
               Icon(Icons.Default.AddPhotoAlternate, null, Modifier.padding(end = 8.dp))
