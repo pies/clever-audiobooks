@@ -141,7 +141,6 @@
     <string name="home_shop">Znajdź książkę do kupienia</string>
     <string name="home_table_empty">Tu trafiają książki, które zaczynasz słuchać, i te oznaczone gwiazdką w bibliotece.</string>
     <string name="home_title">Nocny stolik</string>
-    <string name="hours_minutes">%1$d godz. %2$d min</string>
     <string name="import_backup">Importuj kopię zapasową</string>
     <string name="import_backup_sub">Z innego telefonu albo z drugiej wersji aplikacji</string>
     <string name="in_settings">w Ustawieniach</string>
@@ -166,7 +165,6 @@
     <string name="mark">Oznacz</string>
     <string name="mark_finished">Oznacz jako skończoną</string>
     <string name="mark_not_started">Oznacz jako nierozpoczętą</string>
-    <string name="megabytes">%1$s MB</string>
     <string name="minutes_short">%1$d min</string>
     <string name="more">Więcej</string>
     <string name="needs_access">Wymaga ponownego dostępu (po przywróceniu): dotknij, by zezwolić</string>

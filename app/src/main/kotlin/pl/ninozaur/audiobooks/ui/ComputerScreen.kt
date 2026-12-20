@@ -77,6 +77,8 @@ fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
   var saved by remember { mutableStateOf(settings.servers) }
   var server by remember { mutableStateOf<Server?>(null) }
   var askLogin by remember { mutableStateOf<FoundServer?>(null) }
+  /** The login asked for again was turned down (null: none was tried); the user name tried. */
+  var wrongLogin by remember { mutableStateOf<String?>(null) }
   val path = remember { mutableStateListOf<RemoteEntry>() }
   var entries by remember { mutableStateOf<List<RemoteEntry>?>(null) }
   var error by remember { mutableStateOf<String?>(null) }
@@ -92,6 +94,7 @@ fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
         .filter { it.isDir || isAudio(it.name) }
         .sortedWith(compareBy<RemoteEntry> { !it.isDir }.thenBy(naturalOrder) { it.name })
     } catch (e: AuthException) {
+      wrongLogin = s.user.takeIf { s.user.isNotBlank() || s.pass.isNotEmpty() }
       askLogin = FoundServer(s.name, s.baseUrl)
       server = null
     } catch (e: Exception) {
@@ -124,7 +127,7 @@ fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
         title = { Text(path.lastOrNull()?.name ?: server?.name ?: stringResource(R.string.shared_folders)) },
         navigationIcon = { IconButton(onClick = ::back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
         actions = {
-          if (server == null) IconButton(onClick = { askLogin = FoundServer("", "") }) { Icon(Icons.Default.Add, stringResource(R.string.add_share_by_address)) }
+          if (server == null) IconButton(onClick = { wrongLogin = null; askLogin = FoundServer("", "") }) { Icon(Icons.Default.Add, stringResource(R.string.add_share_by_address)) }
         },
       )
     },
@@ -192,6 +195,7 @@ fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
   askLogin?.let { f ->
     LoginDialog(
       initial = f,
+      wrongUser = wrongLogin,
       onDismiss = { askLogin = null },
       onLogin = { newServer ->
         settings.saveServer(newServer)
@@ -205,9 +209,9 @@ fun ComputerScreen(onBack: () -> Unit, onAdded: () -> Unit) {
 }
 
 @Composable
-private fun LoginDialog(initial: FoundServer, onDismiss: () -> Unit, onLogin: (Server) -> Unit) {
+private fun LoginDialog(initial: FoundServer, wrongUser: String?, onDismiss: () -> Unit, onLogin: (Server) -> Unit) {
   var address by remember { mutableStateOf(initial.baseUrl) }
-  var user by remember { mutableStateOf("") }
+  var user by remember { mutableStateOf(wrongUser.orEmpty()) }
   var pass by remember { mutableStateOf("") }
   // "\\my-pc\Audiobooks", "smb://nas/books" or a bare name: SMB; "http://…": WebDAV.
   val smb = SmbPath.fromInput(address)
@@ -217,6 +221,7 @@ private fun LoginDialog(initial: FoundServer, onDismiss: () -> Unit, onLogin: (S
     title = { Text(initial.name.ifEmpty { stringResource(R.string.add_share) }) },
     text = {
       Column {
+        if (wrongUser != null) Text(stringResource(R.string.wrong_login), color = MaterialTheme.colorScheme.error)
         OutlinedTextField(
           address, { address = it }, label = { Text(stringResource(R.string.address)) }, singleLine = true,
           supportingText = { Text(stringResource(R.string.address_help)) },
