@@ -157,7 +157,7 @@ class PlaybackService : MediaLibraryService() {
     val http = OkHttpDataSource.Factory(
       WebDav.client.newBuilder().addInterceptor { chain ->
         val req = chain.request()
-        val auth = app.settings.authFor(req.url.toString())
+        val auth = settings.authFor(req.url.toString())
         // An address known not to answer fails at once, not after a minute of trying.
         val uri = req.url.toString().let { SmbProxy.original(it) ?: it }
         if (!Shares.answers(uri)) throw OutOfReach()
@@ -250,7 +250,7 @@ class PlaybackService : MediaLibraryService() {
       this, player, scope, ::publishSleep,
       chapterEnd = { player.chapterEndInFile() }, onAsleep = ::fellAsleep, keep = ::keepAwakePoint,
       nextPause = { track, from -> pausesOf(track)?.let { PauseMaps.nextPauseStart(it, from, 20_000) } },
-      sentenceStart = { track, at -> pausesOf(track)?.let { PauseMaps.sentenceStart(it, at, 10_000) } },
+      sentenceStart = { track, at -> sentenceStart(track, at, 10_000) },
     )
     session = MediaLibrarySession.Builder(this, player, Callback())
       .setSessionActivity(open)
@@ -347,48 +347,12 @@ class PlaybackService : MediaLibraryService() {
     return "book $id \"$title\", file ${player.currentMediaItemIndex + 1}/${player.mediaItemCount} at ${time(player.currentPosition)}, ${stateName(player.playbackState)}"
   }
 
-  private fun time(ms: Long): String = if (ms < 0) "?" else "%d:%02d:%02d".format(ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60)
-
-  private fun stateName(state: Int) = when (state) {
-    Player.STATE_IDLE -> "idle"; Player.STATE_BUFFERING -> "buffering"; Player.STATE_READY -> "ready"; Player.STATE_ENDED -> "ended"; else -> "$state"
-  }
-
-  private fun playWhenReadyReason(r: Int) = when (r) {
-    Player.PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST -> "asked"
-    Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS -> "audio focus lost"
-    Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY -> "headphones out"
-    Player.PLAY_WHEN_READY_CHANGE_REASON_REMOTE -> "remote"
-    Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM -> "end of file"
-    Player.PLAY_WHEN_READY_CHANGE_REASON_SUPPRESSED_TOO_LONG -> "suppressed too long"
-    else -> "reason $r"
-  }
-
-  private fun transitionReason(r: Int) = when (r) {
-    Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT -> "repeat"
-    Player.MEDIA_ITEM_TRANSITION_REASON_AUTO -> "next file"
-    Player.MEDIA_ITEM_TRANSITION_REASON_SEEK -> "seek"
-    Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED -> "loaded"
-    else -> "reason $r"
-  }
-
   /** Who sent a command: the app, the notification, the car, a headset… */
   private fun who(session: MediaSession, c: MediaSession.ControllerInfo): String = when {
     session.isMediaNotificationController(c) -> "notification"
     c.packageName == packageName -> if (session === carSession) "car stand-in" else "app"
     else -> c.packageName
   } + if (session === carSession) " (car session)" else ""
-
-  private fun commandName(c: Int) = when (c) {
-    Player.COMMAND_PLAY_PAUSE -> "play/pause"; Player.COMMAND_PREPARE -> "prepare"; Player.COMMAND_STOP -> "stop"
-    Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM -> "seek"; Player.COMMAND_SEEK_TO_MEDIA_ITEM -> "seek to file"
-    Player.COMMAND_SEEK_BACK -> "back"; Player.COMMAND_SEEK_FORWARD -> "forward"
-    Player.COMMAND_SEEK_TO_NEXT, Player.COMMAND_SEEK_TO_NEXT_MEDIA_ITEM -> "next"
-    Player.COMMAND_SEEK_TO_PREVIOUS, Player.COMMAND_SEEK_TO_PREVIOUS_MEDIA_ITEM -> "previous"
-    Player.COMMAND_SET_SPEED_AND_PITCH -> "speed"; Player.COMMAND_SET_MEDIA_ITEM, Player.COMMAND_CHANGE_MEDIA_ITEMS -> "set book"
-    Player.COMMAND_SET_VOLUME, Player.COMMAND_SET_DEVICE_VOLUME_WITH_FLAGS, Player.COMMAND_ADJUST_DEVICE_VOLUME_WITH_FLAGS -> "volume"
-    Player.COMMAND_RELEASE -> "release"
-    else -> "command $c"
-  }
 
   /** Listening since playback last started (counted by the saver, a second at a time). */
   private var heardSinceResume = 0L
@@ -426,7 +390,7 @@ class PlaybackService : MediaLibraryService() {
     val idx = player.currentMediaItemIndex
     // Only once it has played or moved: the car may just have it ready.
     if (!moved && !finished) return
-    app.settings.lastBookId = id
+    settings.lastBookId = id
     val pos = if (finished) 0L else player.currentPosition.coerceAtLeast(0)
     db.savePosition(id, if (finished) 0 else idx, pos, finished)
   }
@@ -445,7 +409,7 @@ class PlaybackService : MediaLibraryService() {
         // Back to the start of a sentence, not into the middle of a word.
         val idx = player.currentMediaItemIndex
         val target = (player.currentPosition - back).coerceAtLeast(0)
-        player.seekTo(idx, pausesOf(idx)?.let { PauseMaps.sentenceStart(it, target, 4_000) } ?: target)
+        player.seekTo(idx, sentenceStart(idx, target, 4_000))
       }
     }
     if (sleep.isRunning) sleep.noteInteraction()
@@ -580,30 +544,17 @@ class PlaybackService : MediaLibraryService() {
     Trail.i(TAG, "Sleep timer stopped playback; last activity at file ${track + 1} ${time(positionMs)}")
     val id = currentBookId() ?: return
     // The furthest "go back" lands at the start of the sentence the listener was last awake for.
-    val at = pausesOf(track)?.let { PauseMaps.sentenceStart(it, positionMs, 15_000) } ?: positionMs
+    val at = sentenceStart(track, positionMs, 15_000)
     scope.launch { db.setAsleep(id, track, at) }
   }
 
-  /**
-   * While the sleep timer runs: the book, and where the listener last did something, kept on disk.
-   * Android sometimes closes the app while it plays (for memory, mostly), and the timer never ends.
-   */
-  private val awake by lazy { getSharedPreferences("sleep", MODE_PRIVATE) }
+  private val awake by lazy { AwakePoint(this) }
 
-  private fun keepAwakePoint(at: Pair<Int, Long>?) {
-    val id = currentBookId()
-    awake.edit().apply {
-      if (at == null || id == null) clear() else putLong("book", id).putInt("track", at.first).putLong("ms", at.second)
-    }.apply()
-  }
+  private fun keepAwakePoint(at: Pair<Int, Long>?) = awake.keep(currentBookId(), at)
 
   /** At start: if the app was closed while the sleep timer ran, the "fell asleep?" offer comes as if the timer had ended. */
   private fun closedWhileTimerRan() {
-    if (!awake.contains("book")) return
-    val id = awake.getLong("book", 0)
-    val track = awake.getInt("track", 0)
-    val ms = awake.getLong("ms", 0)
-    awake.edit().clear().apply()
+    val (id, track, ms) = awake.takeLeftOver() ?: return
     Trail.i(TAG, "The app was closed while the sleep timer ran: offering to go back to book $id, file ${track + 1} ${time(ms)}")
     scope.launch { db.setAsleep(id, track, ms) }
   }
@@ -630,6 +581,10 @@ class PlaybackService : MediaLibraryService() {
   private fun pausesOf(track: Int): List<Pause>? =
     tracksNow.getOrNull(track)?.let { PauseMaps.cached(this, it.uri) }
 
+  /** Where the sentence at [atMs] starts (looking back up to [lookBackMs]); [atMs] itself without a pause map. */
+  private fun sentenceStart(track: Int, atMs: Long, lookBackMs: Long): Long =
+    pausesOf(track)?.let { PauseMaps.sentenceStart(it, atMs, lookBackMs) } ?: atMs
+
   /** Makes the pause maps of a book's files on the phone, the one playing first (under a second an hour). */
   private fun preparePauses(tracks: List<Track>, from: Int) {
     scope.launch(Dispatchers.IO) {
@@ -649,7 +604,8 @@ class PlaybackService : MediaLibraryService() {
     val book = db.book(bookId) ?: return null
     val tracks = db.tracks(bookId)
     if (tracks.isEmpty()) return null
-    tracks[book.trackIndex.coerceIn(0, tracks.size - 1)].let { if (it.localUri == null) Shares.confirm(it.uri) }
+    val idx = book.trackIndex.coerceIn(0, tracks.size - 1)
+    tracks[idx].let { if (it.localUri == null) Shares.confirm(it.uri) }
     val chapters = db.chapters(bookId)
     // The last wait is over: from here on nothing else runs before the player has the book.
     if (unless()) {
@@ -658,10 +614,9 @@ class PlaybackService : MediaLibraryService() {
     }
     val away = if (book.lastPlayedAt > 0) System.currentTimeMillis() - book.lastPlayedAt else 0
     val back = if (settings.smartRewind) smartRewindMs(away) else RESUME_REWIND_MS
-    val idx = book.trackIndex.coerceIn(0, tracks.size - 1)
     tracksNow = tracks
     val target = (book.positionMs - back).coerceAtLeast(0)
-    val start = if (back > 0) PauseMaps.cached(this, tracks[idx].uri)?.let { PauseMaps.sentenceStart(it, target, 4_000) } ?: target else target
+    val start = if (back > 0) sentenceStart(idx, target, 4_000) else target
     preparePauses(tracks, idx)
     pausedAt = 0
     moved = false
@@ -749,11 +704,10 @@ class PlaybackService : MediaLibraryService() {
   /** Starts the sleep timer with the user's settings. */
   private fun startSleep(durationMs: Long) {
     Trail.i(TAG, "Sleep timer: ${if (durationMs == SleepTimer.END_OF_CHAPTER) "end of chapter" else time(durationMs)}")
-    val s = app.settings
-    s.sleepDurationMs = durationMs
-    sleep.fadeMs = s.sleepFadeMs
-    sleep.rewindMs = s.sleepRewindMs
-    sleep.shakeToExtend = s.shakeToExtend
+    settings.sleepDurationMs = durationMs
+    sleep.fadeMs = settings.sleepFadeMs
+    sleep.rewindMs = settings.sleepRewindMs
+    sleep.shakeToExtend = settings.shakeToExtend
     sleep.start(durationMs)
   }
 
@@ -774,7 +728,6 @@ class PlaybackService : MediaLibraryService() {
       }
     })
   }
-
 
   private fun phoneButtons() = phoneButtons(this, settings, sleep.takeIf { ::sleep.isInitialized && it.isRunning }?.remainingMs)
 
@@ -823,8 +776,8 @@ class PlaybackService : MediaLibraryService() {
     ): ListenableFuture<SessionResult> {
       Trail.i(TAG, "${command.customAction} from ${who(session, controller)}")
       when (command.customAction) {
-        CMD_SLEEP_TOGGLE -> if (sleep.isRunning) sleep.extend() else startSleep(app.settings.sleepDurationMs)
-        CMD_SLEEP_SET -> startSleep(args.getLong(EXTRA_SLEEP_DURATION, app.settings.sleepDurationMs))
+        CMD_SLEEP_TOGGLE -> if (sleep.isRunning) sleep.extend() else startSleep(settings.sleepDurationMs)
+        CMD_SLEEP_SET -> startSleep(args.getLong(EXTRA_SLEEP_DURATION, settings.sleepDurationMs))
         CMD_SLEEP_OFF -> sleep.cancel()
         // The book's own sound (JSON of levels), or none: the defaults again.
         CMD_SOUND_SET -> {
@@ -905,7 +858,7 @@ class PlaybackService : MediaLibraryService() {
       val first = mediaItems.firstOrNull()
       val query = first?.requestMetadata?.searchQuery
       val id = first?.mediaId?.let { parseBookId(it) }
-        ?: query?.let { q -> if (q.isBlank()) app.settings.lastBookId.takeIf { it > 0 } else (car.search(q).firstOrNull() ?: searchBooks(db.books(), q).firstOrNull())?.id }
+        ?: query?.let { q -> if (q.isBlank()) settings.lastBookId.takeIf { it > 0 } else (car.search(q).firstOrNull() ?: searchBooks(db.books(), q).firstOrNull())?.id }
       Trail.i(TAG, "Book asked for by ${who(mediaSession, controller)}: ${first?.mediaId ?: "?"}${query?.let { " (search \"$it\")" } ?: ""} → ${id ?: "none"}; was ${where()}")
       // Should loading fail, the book asked for is still set (and the player says it can't play
       // it): a failed request would leave the one before in the player, for the play that follows.
@@ -925,12 +878,11 @@ class PlaybackService : MediaLibraryService() {
     ): ListenableFuture<MediaItemsWithStartPosition> = scope.future {
       if (isForPlayback) asked = true
       picks++
-      val id = app.settings.lastBookId.takeIf { it > 0 } ?: db.recent(1).firstOrNull()?.id
+      val id = settings.lastBookId.takeIf { it > 0 } ?: db.recent(1).firstOrNull()?.id
       Trail.i(TAG, "Resume asked by ${who(mediaSession, controller)}${if (isForPlayback) " to play" else ""}: book ${id ?: "none"}")
       id?.let { queueFor(it) } ?: throw UnsupportedOperationException("Nothing to resume")
     }
   }
-
 
   companion object {
     private const val TAG = "Player"

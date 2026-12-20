@@ -40,29 +40,20 @@ fun partStarts(pauses: List<Pause>, durationMs: Long): List<Long> {
  */
 suspend fun addParts(context: Context, book: Book): Int {
   val dao = context.app.db.books()
-  if (hasChapters(dao.chapters(book.id))) return 0
+  if (dao.chapters(book.id).isNotEmpty()) return 0
   val tracks = dao.tracks(book.id)
   val starts = tracks.map { t ->
     if (t.durationMs < WhisperChapterWorker.MIN_TRACK_MS) emptyList()
-    else {
-      val src = streamUrl(t.playUri)
-      val headers = context.app.settings.authFor(src)?.let { mapOf("Authorization" to it) }
-      val pauses = PauseMaps.cached(context, t.uri)
-        ?: findPausesIn(context, src, headers, t.durationMs, PauseMaps.SENTENCE_MS).also { PauseMaps.save(context, t.uri, it) }
-      partStarts(pauses, t.durationMs)
-    }
+    else partStarts(PauseMaps.find(context, t), t.durationMs)
   }
   if (starts.all { it.isEmpty() }) return 0
   var n = 0
   val chapters = tracks.zip(starts).flatMap { (t, inFile) ->
-    if (t.durationMs < WhisperChapterWorker.MIN_TRACK_MS) listOf(t.idx to (0L to t.title))
-    else (listOf(0L) + inFile).map { t.idx to (it to context.getString(R.string.part_n, ++n)) }
-  }.mapIndexed { i, (track, at) -> Chapter(book.id, i, track, at.first, at.second, "parts") }
-  if (hasChapters(dao.chapters(book.id))) return 0  // found meanwhile
+    if (t.durationMs < WhisperChapterWorker.MIN_TRACK_MS) listOf(Triple(t.idx, 0L, t.title))
+    else (listOf(0L) + inFile).map { Triple(t.idx, it, context.getString(R.string.part_n, ++n)) }
+  }.mapIndexed { i, (track, at, title) -> Chapter(book.id, i, track, at, title, "parts") }
+  if (dao.chapters(book.id).isNotEmpty()) return 0  // found meanwhile
   dao.replaceChapters(book.id, chapters)
   Trail.i("Parts", "${book.title}: ${chapters.size} parts of 20–30 minutes")
   return chapters.size
 }
-
-/** Chapters of its own (from its files, or announced); scenes from an earlier test build don't count. */
-private fun hasChapters(chapters: List<Chapter>) = chapters.any { it.source != "scenes" }

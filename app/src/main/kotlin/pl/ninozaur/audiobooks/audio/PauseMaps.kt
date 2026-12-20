@@ -2,8 +2,10 @@ package pl.ninozaur.audiobooks.audio
 
 import android.content.Context
 import pl.ninozaur.audiobooks.Trail
+import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.Track
 import pl.ninozaur.audiobooks.remote.isShareUri
+import pl.ninozaur.audiobooks.remote.streamUrl
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
@@ -53,6 +55,13 @@ object PauseMaps {
     val pauses = pausesFromFrames(context, local, null, track.durationMs, SENTENCE_MS) ?: return null
     save(context, track.uri, pauses)
     return pauses
+  }
+
+  /** A track's map, saved or found now wherever the file is (a share's is read over the network) and saved. */
+  fun find(context: Context, track: Track): List<Pause> {
+    cached(context, track.uri)?.let { return it }
+    val src = streamUrl(track.playUri)
+    return findPausesIn(context, src, context.app.settings.authHeaders(src), track.durationMs, SENTENCE_MS).also { save(context, track.uri, it) }
   }
 
   /** Where speech starts again after the last pause at or before [ms], if one is within [lookBackMs]. */

@@ -35,7 +35,7 @@ class AudioFiles(private val context: Context, private val settings: Settings) {
     val ex = MediaExtractor()
     return try {
       val src = streamUrl(uri)
-      ex.setDataSource(context, Uri.parse(src), settings.authFor(src)?.let { mapOf("Authorization" to it) })
+      ex.setDataSource(context, Uri.parse(src), settings.authHeaders(src))
       (0 until ex.trackCount).map { ex.getTrackFormat(it) }
         .firstOrNull { it.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true }
         ?.getString(MediaFormat.KEY_LANGUAGE).let(::normalizeLanguage)
@@ -107,7 +107,7 @@ class AudioFiles(private val context: Context, private val settings: Settings) {
     val uri = streamUrl(address)
     val ex = MediaExtractor()
     return try {
-      ex.setDataSource(context, Uri.parse(uri), settings.authFor(uri)?.let { mapOf("Authorization" to it) })
+      ex.setDataSource(context, Uri.parse(uri), settings.authHeaders(uri))
       (0 until ex.trackCount).maxOfOrNull { ex.getTrackFormat(it).let { f -> if (f.containsKey(MediaFormat.KEY_DURATION)) f.getLong(MediaFormat.KEY_DURATION) / 1000 else 0L } } ?: 0L
     } catch (e: Exception) {
       Trail.w(TAG, "Can't get the length of $uri", e)
@@ -123,7 +123,7 @@ class AudioFiles(private val context: Context, private val settings: Settings) {
     val u = Uri.parse(uri)
     when (u.scheme) {
       "file" -> retriever.setDataSource(u.path)
-      "http", "https" -> retriever.setDataSource(uri, settings.authFor(uri)?.let { mapOf("Authorization" to it) } ?: emptyMap())
+      "http", "https" -> retriever.setDataSource(uri, settings.authHeaders(uri) ?: emptyMap())
       else -> retriever.setDataSource(context, u)
     }
   }

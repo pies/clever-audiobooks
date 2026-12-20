@@ -107,7 +107,7 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
       status(applicationContext.getString(R.string.listening_chapters, book.title + part))
       if (t.durationMs >= 20 * 60_000L) {
         val src = streamUrl(t.playUri)
-        val headers = app.settings.authFor(src)?.let { mapOf("Authorization" to it) }
+        val headers = app.settings.authHeaders(src)
         // The pauses are found once (down to the short ones between sentences, kept for playback)
         // and the ones to listen after saved; then each one is saved as it's done.
         val candidates = progress.candidates ?: run {
@@ -178,9 +178,8 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
         val from = if (t.idx == x.track) x.ms + 15_000 else 0
         val to = if (t.idx == y.track) y.ms - 15_000 else t.durationMs
         val src = streamUrl(t.playUri)
-        val headers = app.settings.authFor(src)?.let { mapOf("Authorization" to it) }
-        val pauses = PauseMaps.cached(applicationContext, t.uri)
-          ?: findPausesIn(applicationContext, src, headers, t.durationMs, PauseMaps.SENTENCE_MS).also { PauseMaps.save(applicationContext, t.uri, it) }
+        val headers = app.settings.authHeaders(src)
+        val pauses = PauseMaps.find(applicationContext, t)
         val near = pauses.filter { it.endMs in from..to && it.lengthMs >= 1_200 }
           .sortedBy { p -> typical?.let { abs(p.lengthMs - it) } ?: -p.lengthMs }
         for (p in near) {
