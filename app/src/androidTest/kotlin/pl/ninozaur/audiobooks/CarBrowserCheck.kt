@@ -8,10 +8,10 @@ import androidx.media3.session.MediaConstants
 import androidx.media3.session.SessionToken
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import java.util.concurrent.TimeUnit
 import org.junit.Test
 import org.junit.runner.RunWith
 import pl.ninozaur.audiobooks.playback.PlaybackService
+import java.util.concurrent.TimeUnit
 
 /**
  * Not a test: browses the library the way Android Auto does and logs what it sees (tag CarBrowser).

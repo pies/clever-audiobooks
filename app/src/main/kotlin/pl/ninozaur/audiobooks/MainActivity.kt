@@ -1,16 +1,7 @@
 package pl.ninozaur.audiobooks
 
-import pl.ninozaur.audiobooks.sync.Sync
-
-import pl.ninozaur.audiobooks.playback.playWhenReady
-import pl.ninozaur.audiobooks.data.Book
-import pl.ninozaur.audiobooks.ui.HiddenBooksScreen
-import pl.ninozaur.audiobooks.ui.SettingsScreen
-import pl.ninozaur.audiobooks.ui.StatsScreen
-import pl.ninozaur.audiobooks.ui.WelcomeScreen
-import pl.ninozaur.audiobooks.ui.WorkScreen
-
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -26,40 +17,52 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.IntentCompat
-import java.io.File
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.library.ZipImportWorker
-import pl.ninozaur.audiobooks.remote.lanAllowed
-import pl.ninozaur.audiobooks.remote.needsLanAccess
 import pl.ninozaur.audiobooks.playback.PlaybackService
 import pl.ninozaur.audiobooks.playback.playBook
+import pl.ninozaur.audiobooks.playback.playWhenReady
 import pl.ninozaur.audiobooks.playback.rememberPlayer
+import pl.ninozaur.audiobooks.remote.lanAllowed
+import pl.ninozaur.audiobooks.remote.needsLanAccess
+import pl.ninozaur.audiobooks.sync.Sync
 import pl.ninozaur.audiobooks.ui.ComputerScreen
+import pl.ninozaur.audiobooks.ui.HiddenBooksScreen
 import pl.ninozaur.audiobooks.ui.HomeScreen
 import pl.ninozaur.audiobooks.ui.LibraryScreen
 import pl.ninozaur.audiobooks.ui.PlayerScreen
+import pl.ninozaur.audiobooks.ui.SettingsScreen
 import pl.ninozaur.audiobooks.ui.SourcesScreen
+import pl.ninozaur.audiobooks.ui.StatsScreen
+import pl.ninozaur.audiobooks.ui.WelcomeScreen
+import pl.ninozaur.audiobooks.ui.WorkScreen
 import pl.ninozaur.audiobooks.ui.rememberFolderPicker
 import pl.ninozaur.audiobooks.ui.theme.AudiobooksTheme
+import java.io.File
 
 class MainActivity : ComponentActivity() {
   /** A zip opened or shared from another app (a browser's downloads, Files). */
   private var incomingZip by mutableStateOf<Uri?>(null)
 
-  override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(AppLanguage.wrap(base))
+  override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLanguage.wrap(base))
 
   // Synced when opened (to carry on where another device left off) and when left.
   override fun onStart() {
@@ -105,7 +108,7 @@ class MainActivity : ComponentActivity() {
     else -> null
   }
 
-  @androidx.compose.runtime.Composable
+  @Composable
   private fun Content() {
     val settings = app.settings
     val scope = rememberCoroutineScope()
@@ -165,9 +168,9 @@ class MainActivity : ComponentActivity() {
     // A book touched before the player is connected (it can take a few seconds after the app
     // starts, more during a scan) is played once it is, instead of the touch being lost.
     var pendingPlay by remember { mutableStateOf<Long?>(null) }
-    fun start(c: androidx.media3.session.MediaController, id: Long) {
+    fun start(c: MediaController, id: Long) {
       val current = c.currentMediaItem?.mediaId?.let { PlaybackService.parseBookId(it) }
-      val load = current != id || c.playbackState == androidx.media3.common.Player.STATE_IDLE
+      val load = current != id || c.playbackState == Player.STATE_IDLE
       Trail.i("UI", "Play book $id: ${if (load) "loading it" else "already loaded, playing"} (player had ${current ?: "nothing"}, state ${c.playbackState})")
       if (load) c.playBook(id) else c.play()
     }
@@ -181,7 +184,7 @@ class MainActivity : ComponentActivity() {
       } else if (c.mediaItemCount == 0 && settings.lastBookId > 0) {
         // A fresh start: have the last book ready (paused), so the player and its play button work.
         Trail.i("UI", "Getting the last book ready: ${settings.lastBookId}")
-        c.setMediaItem(androidx.media3.common.MediaItem.Builder().setMediaId("book:${settings.lastBookId}").build())
+        c.setMediaItem(MediaItem.Builder().setMediaId("book:${settings.lastBookId}").build())
         c.prepare()
       }
       // Play pressed before the player was ready.

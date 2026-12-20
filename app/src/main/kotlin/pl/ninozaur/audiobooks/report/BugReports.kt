@@ -1,23 +1,8 @@
 package pl.ninozaur.audiobooks.report
 
-import pl.ninozaur.audiobooks.BuildConfig
-
-import pl.ninozaur.audiobooks.App
-import pl.ninozaur.audiobooks.AppLanguage
-import pl.ninozaur.audiobooks.Settings
-import pl.ninozaur.audiobooks.Trail
-import pl.ninozaur.audiobooks.app
-import pl.ninozaur.audiobooks.metadata.LookupApi
-import pl.ninozaur.audiobooks.metadata.authors
-
-import pl.ninozaur.audiobooks.data.Chapter
-import pl.ninozaur.audiobooks.playback.SoundOption
-import pl.ninozaur.audiobooks.remote.WebDav
-
+import android.content.Context
 import android.os.Build
-import java.io.ByteArrayOutputStream
-import java.util.concurrent.TimeUnit
-import java.util.zip.GZIPOutputStream
+import android.util.Base64
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -25,7 +10,23 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import android.content.Context
+import pl.ninozaur.audiobooks.App
+import pl.ninozaur.audiobooks.AppLanguage
+import pl.ninozaur.audiobooks.BuildConfig
+import pl.ninozaur.audiobooks.Settings
+import pl.ninozaur.audiobooks.Trail
+import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.data.Chapter
+import pl.ninozaur.audiobooks.metadata.LookupApi
+import pl.ninozaur.audiobooks.metadata.authors
+import pl.ninozaur.audiobooks.playback.SoundOption
+import pl.ninozaur.audiobooks.remote.WebDav
+import java.io.ByteArrayOutputStream
+import java.time.OffsetDateTime
+import java.time.ZonedDateTime
+import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPOutputStream
+
 /**
  * Bug reports, sent only when the listener taps Send: what they wrote, the app and phone, the
  * settings and diagnostics, the last crash if there's one, and the library if they put it in. The
@@ -45,7 +46,7 @@ object BugReports {
     appendLine("App: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}, ${BuildConfig.FLAVOR}${BuildConfig.BUILD_TYPE.takeIf { it != "release" }?.let { " $it" } ?: ""}${BuildConfig.GIT_COMMIT.takeIf { it.isNotEmpty() }?.let { ", $it" } ?: ""})")
     appendLine("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
     appendLine("Phone: ${Build.MANUFACTURER} ${Build.MODEL}")
-    appendLine("Time zone: ${java.time.ZonedDateTime.now().let { "${it.zone.id} (${it.offset.id})" }}")
+    appendLine("Time zone: ${ZonedDateTime.now().let { "${it.zone.id} (${it.offset.id})" }}")
   }
 
   /**
@@ -157,8 +158,8 @@ object BugReports {
   /** This install's secret for name codes (made the first time; it never leaves the phone). */
   private fun secret(context: Context): ByteArray {
     val prefs = context.getSharedPreferences("report", Context.MODE_PRIVATE)
-    prefs.getString("secret", null)?.let { return android.util.Base64.decode(it, android.util.Base64.NO_WRAP) }
-    return Anonymiser.newSecret().also { prefs.edit().putString("secret", android.util.Base64.encodeToString(it, android.util.Base64.NO_WRAP)).apply() }
+    prefs.getString("secret", null)?.let { return Base64.decode(it, Base64.NO_WRAP) }
+    return Anonymiser.newSecret().also { prefs.edit().putString("secret", Base64.encodeToString(it, Base64.NO_WRAP)).apply() }
   }
 
   /**
@@ -188,7 +189,7 @@ object BugReports {
       JSONObject()
         .put("text", text.trim())
         .put("about", about())
-        .put("sentAt", java.time.OffsetDateTime.now().toString())
+        .put("sentAt", OffsetDateTime.now().toString())
         .put("names", withNames)
         .also { out -> anonymised.keys().forEach { k -> out.put(k, anonymised.get(k)) } }
     }

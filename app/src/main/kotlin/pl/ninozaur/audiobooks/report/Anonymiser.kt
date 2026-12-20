@@ -1,20 +1,18 @@
 package pl.ninozaur.audiobooks.report
 
-import pl.ninozaur.audiobooks.library.matches
-
-import pl.ninozaur.audiobooks.app
-import pl.ninozaur.audiobooks.metadata.authorKey
-import pl.ninozaur.audiobooks.metadata.authors
-
-import pl.ninozaur.audiobooks.library.Node
-import pl.ninozaur.audiobooks.library.normalizeTitle
-
-import java.net.URLDecoder
-import java.net.URLEncoder
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 import org.json.JSONArray
 import org.json.JSONObject
+import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.library.Node
+import pl.ninozaur.audiobooks.library.matches
+import pl.ninozaur.audiobooks.library.normalizeTitle
+import pl.ninozaur.audiobooks.metadata.authorKey
+import pl.ninozaur.audiobooks.metadata.authors
+import java.net.URLDecoder
+import java.net.URLEncoder
+import java.security.SecureRandom
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * Takes the names out of a bug report: book titles, authors and series, file and folder names,
@@ -143,6 +141,6 @@ class Anonymiser(secret: ByteArray, names: List<Pair<String, String>>) {
     fun host(url: String): String? = url.substringAfter("://", "").substringBefore('/').substringAfter('@').takeIf { it.isNotEmpty() }
 
     /** A new install's secret. */
-    fun newSecret(): ByteArray = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+    fun newSecret(): ByteArray = ByteArray(32).also { SecureRandom().nextBytes(it) }
   }
 }

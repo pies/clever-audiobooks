@@ -1,11 +1,20 @@
 package pl.ninozaur.audiobooks.library
 
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.audio.findPauseRuns
 import pl.ninozaur.audiobooks.chapters.Bytes
 import pl.ninozaur.audiobooks.chapters.ChapterReader
 import pl.ninozaur.audiobooks.chapters.FileChapter
 import pl.ninozaur.audiobooks.chapters.bookChapters
 import pl.ninozaur.audiobooks.chapters.parseAnnouncement
+import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.data.BookProgress
+import pl.ninozaur.audiobooks.data.Chapter
+import pl.ninozaur.audiobooks.data.Track
 import pl.ninozaur.audiobooks.metadata.MissingNext
 import pl.ninozaur.audiobooks.metadata.SeriesTitle
 import pl.ninozaur.audiobooks.metadata.authorKey
@@ -29,25 +38,16 @@ import pl.ninozaur.audiobooks.metadata.shelves
 import pl.ninozaur.audiobooks.metadata.surnameFirst
 import pl.ninozaur.audiobooks.metadata.titleAndAuthor
 import pl.ninozaur.audiobooks.metadata.titleNameKey
-
-import pl.ninozaur.audiobooks.R
-import pl.ninozaur.audiobooks.data.Book
-import pl.ninozaur.audiobooks.data.BookProgress
-import pl.ninozaur.audiobooks.data.Chapter
-import pl.ninozaur.audiobooks.data.Track
 import pl.ninozaur.audiobooks.playback.Sound
 import pl.ninozaur.audiobooks.playback.SoundOption
 import pl.ninozaur.audiobooks.playback.inNight
-
 import java.io.File
+import java.io.RandomAccessFile
 import java.nio.charset.Charset
 import java.nio.file.Files
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
-import org.junit.Test
 
 class BookImporterTest {
   @Test fun naturalOrderSortsNumbersByValue() {
@@ -78,7 +78,7 @@ class BookImporterTest {
   @Test fun realZip() {
     val z = File(System.getProperty("user.home"), "Downloads/Kolor_magii.zip")
     if (!z.exists()) return
-    val names = java.util.zip.ZipFile(z).use { f -> f.entries().toList().map { it.name } }.sortedWith(naturalOrder)
+    val names = ZipFile(z).use { f -> f.entries().toList().map { it.name } }.sortedWith(naturalOrder)
     println(names.take(3) + "…" + names.takeLast(2))
   }
 }
@@ -387,8 +387,8 @@ class LanguageTest {
 }
 
 class ChapterReaderTest {
-  private class FileBytes(f: java.io.File) : Bytes {
-    private val raf = java.io.RandomAccessFile(f, "r")
+  private class FileBytes(f: File) : Bytes {
+    private val raf = RandomAccessFile(f, "r")
     override val size = raf.length()
     override fun read(offset: Long, length: Int): ByteArray {
       raf.seek(offset)
@@ -398,7 +398,7 @@ class ChapterReaderTest {
     override fun close() = raf.close()
   }
 
-  private fun libation(ext: String) = java.io.File(System.getProperty("user.home"), "Music/Libation/Books")
+  private fun libation(ext: String) = File(System.getProperty("user.home"), "Music/Libation/Books")
     .listFiles()?.sortedBy { it.name }?.flatMap { it.listFiles()?.toList().orEmpty() }?.firstOrNull { it.extension == ext }
 
   @Test fun mp3Chap() {

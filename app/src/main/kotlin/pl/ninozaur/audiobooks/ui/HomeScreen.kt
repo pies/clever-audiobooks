@@ -1,14 +1,5 @@
 package pl.ninozaur.audiobooks.ui
 
-import pl.ninozaur.audiobooks.metadata.firstAuthor
-import pl.ninozaur.audiobooks.metadata.missingNext
-import pl.ninozaur.audiobooks.report.BugReports
-import pl.ninozaur.audiobooks.report.CrashReports
-
-import androidx.compose.ui.res.pluralStringResource
-import pl.ninozaur.audiobooks.BuildConfig
-import pl.ninozaur.audiobooks.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,20 +14,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,15 +38,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.media3.session.MediaController
 import kotlinx.coroutines.launch
+import pl.ninozaur.audiobooks.BuildConfig
+import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.app
-import pl.ninozaur.audiobooks.needsAccess
 import pl.ninozaur.audiobooks.data.BookProgress
 import pl.ninozaur.audiobooks.library.naturalOrder
-import androidx.compose.material.icons.filled.Close
+import pl.ninozaur.audiobooks.metadata.firstAuthor
+import pl.ninozaur.audiobooks.metadata.missingNext
+import pl.ninozaur.audiobooks.needsAccess
 import pl.ninozaur.audiobooks.playback.PlayerUi
+import pl.ninozaur.audiobooks.report.BugReports
+import pl.ninozaur.audiobooks.report.CrashReports
 
 /**
  * The bedside table: starred books (a book you start is starred for you), most recently played

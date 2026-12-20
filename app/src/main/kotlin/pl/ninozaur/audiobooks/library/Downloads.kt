@@ -1,10 +1,8 @@
 package pl.ninozaur.audiobooks.library
 
-import pl.ninozaur.audiobooks.remote.Server
-
-import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.net.Uri
+import android.os.StatFs
 import android.provider.DocumentsContract
 import android.webkit.MimeTypeMap
 import androidx.documentfile.provider.DocumentFile
@@ -18,21 +16,26 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import java.io.File
-import java.io.IOException
-import java.nio.charset.Charset
-import java.util.concurrent.TimeUnit
-import java.util.zip.ZipFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Request
 import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.Settings
+import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.AppDatabase
 import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.remote.Server
 import pl.ninozaur.audiobooks.remote.WebDav
 import pl.ninozaur.audiobooks.remote.streamUrl
+import java.io.File
+import java.io.FileOutputStream
+import java.io.IOException
+import java.io.InputStream
+import java.nio.charset.Charset
+import java.util.concurrent.TimeUnit
+import java.util.zip.ZipException
+import java.util.zip.ZipFile
 
 /** Books copied to the phone: downloads from shares, unpacked zips, and taking a copy off again. */
 class Downloads(private val context: Context, private val db: AppDatabase, private val settings: Settings) {
@@ -63,12 +66,12 @@ class Downloads(private val context: Context, private val db: AppDatabase, priva
     if (!part.renameTo(out)) throw IOException("Can't save ${out.name}")
   }
 
-  private suspend fun copy(input: java.io.InputStream, part: File, append: Boolean, start: Long, progress: suspend (Long) -> Unit) {
+  private suspend fun copy(input: InputStream, part: File, append: Boolean, start: Long, progress: suspend (Long) -> Unit) {
     val buf = ByteArray(256 * 1024)
     var written = start
     var lastReport = 0L
     input.use { i ->
-      java.io.FileOutputStream(part, append).use { o ->
+      FileOutputStream(part, append).use { o ->
         while (true) {
           val n = i.read(buf)
           if (n < 0) break
@@ -126,12 +129,12 @@ class Downloads(private val context: Context, private val db: AppDatabase, priva
      * Polish zips made on Windows often store names in CP852 instead of UTF-8, so that is tried
      * when UTF-8 fails.
      */
-    fun unzipEntries(zip: File, write: (String, java.io.InputStream) -> Unit) {
+    fun unzipEntries(zip: File, write: (String, InputStream) -> Unit) {
       val zf = listOf(Charsets.UTF_8, Charset.forName("CP852")).firstNotNullOfOrNull { cs ->
         // A wrong charset fails either when opening (JVM) or when reading names (some Androids).
         val z = try {
           ZipFile(zip, cs)
-        } catch (e: java.util.zip.ZipException) {
+        } catch (e: ZipException) {
           return@firstNotNullOfOrNull null
         }
         try {
@@ -305,7 +308,7 @@ class AutoDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
     }
     if (s.autoDownload) {
       val keep = 2L * 1024 * 1024 * 1024
-      var free = runCatching { android.os.StatFs(app.downloads.booksDir.path).availableBytes }.getOrDefault(0L)
+      var free = runCatching { StatFs(app.downloads.booksDir.path).availableBytes }.getOrDefault(0L)
       for (b in dao.books().filter { it.starred && it.isRemote && !it.isDownloaded && !it.finished }) {
         val size = dao.tracks(b.id).sumOf { it.size }
         if (free - size < keep) continue

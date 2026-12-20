@@ -1,13 +1,13 @@
 package pl.ninozaur.audiobooks.audio
 
-import pl.ninozaur.audiobooks.chapters.Bytes
-
-import java.io.File
-import java.io.RandomAccessFile
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume
 import org.junit.Test
+import pl.ninozaur.audiobooks.chapters.Bytes
+import java.io.File
+import java.io.RandomAccessFile
+import kotlin.math.abs
 
 class AacFramesTest {
   private class FileBytes(f: File) : Bytes {
@@ -39,7 +39,7 @@ class AacFramesTest {
     val index = FileBytes(f).use { readAacIndex(it) }!!
     val found = f.inputStream().buffered(1 shl 16).use { aacPauses(index, it) }.filter { it.lengthMs >= 2_000 && it.endMs < 3_600_000 }.map { it.endMs / 1000 }
     println("${f.name}: ${index.sizes.size} frames in ${System.currentTimeMillis() - t} ms; pauses ${found.size}")
-    val hit = real.count { r -> found.any { kotlin.math.abs(it - r) <= 1 } }
+    val hit = real.count { r -> found.any { abs(it - r) <= 1 } }
     assertTrue("found $hit of ${real.size}", hit >= atLeast)
   }
 

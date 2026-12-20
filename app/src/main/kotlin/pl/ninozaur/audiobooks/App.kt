@@ -1,42 +1,47 @@
 package pl.ninozaur.audiobooks
 
-import pl.ninozaur.audiobooks.audio.AudioFiles
-import pl.ninozaur.audiobooks.audio.Whisper
-import pl.ninozaur.audiobooks.metadata.LibrarySort
-import pl.ninozaur.audiobooks.metadata.relookWrongPolish
-import pl.ninozaur.audiobooks.report.BugReports
-import pl.ninozaur.audiobooks.report.CrashReports
-import pl.ninozaur.audiobooks.sync.Sync
-
-import pl.ninozaur.audiobooks.data.Book
-import pl.ninozaur.audiobooks.data.BookProgress
-import pl.ninozaur.audiobooks.library.AutoDownloadWorker
-import pl.ninozaur.audiobooks.library.LibraryFilter
-import pl.ninozaur.audiobooks.library.matches
-import pl.ninozaur.audiobooks.library.mergeCopies
-import pl.ninozaur.audiobooks.playback.Sound
-import pl.ninozaur.audiobooks.playback.SoundOption
-import pl.ninozaur.audiobooks.remote.Shares
-import pl.ninozaur.audiobooks.remote.SmbProxy
-import pl.ninozaur.audiobooks.remote.isShareUri
-
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
-
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import okhttp3.Credentials
 import org.json.JSONArray
 import org.json.JSONObject
+import pl.ninozaur.audiobooks.audio.AudioFiles
+import pl.ninozaur.audiobooks.audio.Whisper
 import pl.ninozaur.audiobooks.data.AppDatabase
+import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.data.BookProgress
+import pl.ninozaur.audiobooks.library.AutoDownloadWorker
 import pl.ninozaur.audiobooks.library.BookImporter
 import pl.ninozaur.audiobooks.library.Downloads
+import pl.ninozaur.audiobooks.library.LibraryFilter
 import pl.ninozaur.audiobooks.library.LibraryScanWorker
+import pl.ninozaur.audiobooks.library.matches
+import pl.ninozaur.audiobooks.library.mergeCopies
+import pl.ninozaur.audiobooks.metadata.LibrarySort
+import pl.ninozaur.audiobooks.metadata.relookWrongPolish
+import pl.ninozaur.audiobooks.playback.Sound
+import pl.ninozaur.audiobooks.playback.SoundOption
 import pl.ninozaur.audiobooks.remote.Server
+import pl.ninozaur.audiobooks.remote.Shares
+import pl.ninozaur.audiobooks.remote.SmbProxy
+import pl.ninozaur.audiobooks.remote.isShareUri
+import pl.ninozaur.audiobooks.report.BugReports
+import pl.ninozaur.audiobooks.report.CrashReports
+import pl.ninozaur.audiobooks.sync.Sync
+import java.io.File
+import kotlin.properties.ReadWriteProperty
+import kotlin.reflect.KProperty
 
 class App : Application() {
   lateinit var db: AppDatabase
@@ -50,32 +55,32 @@ class App : Application() {
    * straight away instead of an empty bedside table ("0 books") until their own read finishes.
    * Null until the first read.
    */
-  lateinit var library: kotlinx.coroutines.flow.StateFlow<List<BookProgress>?>
+  lateinit var library: StateFlow<List<BookProgress>?>
   /** For work that must finish even when the screen that started it goes away. */
-  val scope = kotlinx.coroutines.MainScope()
+  val scope = MainScope()
 
   /** Books all of whose files are on the phone (they play without the network). */
-  val fullyLocal: kotlinx.coroutines.flow.StateFlow<Set<Long>> by lazy {
-    db.books().observeFullyLocal().map { it.toSet() }.stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptySet())
+  val fullyLocal: StateFlow<Set<Long>> by lazy {
+    db.books().observeFullyLocal().map { it.toSet() }.stateIn(scope, SharingStarted.Eagerly, emptySet())
   }
 
   /** Whether a book can play right now: on the phone, or its share answers (a book on a share that's out of reach can't). */
   fun playableNow(book: Book): Boolean =
     !book.isRemote || book.id in fullyLocal.value || Shares.isReachable(book.sourceKey)
 
-  override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(AppLanguage.wrap(base))
+  override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLanguage.wrap(base))
 
   override fun onCreate() {
     super.onCreate()
     CrashReports.install(this)
     AppLanguage.apply(this)
     db = AppDatabase.create(this)
-    library = db.books().observeLibrary().stateIn(scope, kotlinx.coroutines.flow.SharingStarted.Eagerly, null)
+    library = db.books().observeLibrary().stateIn(scope, SharingStarted.Eagerly, null)
     settings = Settings(getSharedPreferences("settings", MODE_PRIVATE))
     Trail.init(filesDir, settings.activityLog)
     Trail.i("App", "Started: " + BugReports.about().lines().filter { it.isNotBlank() }.joinToString("; "))
-    scope.launch(kotlinx.coroutines.Dispatchers.IO) { CrashReports.check(this@App, settings) }
-    scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { relookWrongPolish(this@App) }.onFailure { Trail.w("Lookup", "Can't correct languages", it) } }
+    scope.launch(Dispatchers.IO) { CrashReports.check(this@App, settings) }
+    scope.launch(Dispatchers.IO) { runCatching { relookWrongPolish(this@App) }.onFailure { Trail.w("Lookup", "Can't correct languages", it) } }
     // SMB files are played and read through a local proxy, which needs each share's login.
     SmbProxy.serverFor = { settings.serverFor(it) }
     // Which shares answer now, and by which address; checked again whenever the network changes.
@@ -93,9 +98,9 @@ class App : Application() {
     )
     // After a restore from backup, covers other than chosen ones are missing: forget them, so the
     // scan and the lookup bring them back.
-    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+    scope.launch(Dispatchers.IO) {
       db.books().allCopies().filter { b ->
-        b.coverUri?.startsWith("file:") == true && !java.io.File(android.net.Uri.parse(b.coverUri).path!!).exists()
+        b.coverUri?.startsWith("file:") == true && !File(Uri.parse(b.coverUri).path!!).exists()
       }.forEach { db.books().forgetCover(it.id) }
       // Copies of one book shown as one now, not at the next scan (after an update that matches them better).
       runCatching { mergeCopies(db) }.onFailure { Trail.w("App", "Merging copies", it) }
@@ -130,9 +135,9 @@ data class Source(val uri: String, val name: String) {
 /** Small settings kept in SharedPreferences. */
 class Settings(private val prefs: SharedPreferences) {
   private fun <T> pref(get: (String, T) -> T, put: SharedPreferences.Editor.(String, T) -> Unit, key: String, default: T) =
-    object : kotlin.properties.ReadWriteProperty<Any?, T> {
-      override fun getValue(thisRef: Any?, property: kotlin.reflect.KProperty<*>) = get(key, default)
-      override fun setValue(thisRef: Any?, property: kotlin.reflect.KProperty<*>, value: T) = prefs.edit().apply { put(key, value) }.apply()
+    object : ReadWriteProperty<Any?, T> {
+      override fun getValue(thisRef: Any?, property: KProperty<*>) = get(key, default)
+      override fun setValue(thisRef: Any?, property: KProperty<*>, value: T) = prefs.edit().apply { put(key, value) }.apply()
     }
   private fun bool(key: String, default: Boolean) = pref(prefs::getBoolean, { k, v -> putBoolean(k, v) }, key, default)
   private fun long(key: String, default: Long) = pref(prefs::getLong, { k, v -> putLong(k, v) }, key, default)

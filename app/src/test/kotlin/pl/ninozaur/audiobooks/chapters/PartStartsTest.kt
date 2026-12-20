@@ -1,10 +1,9 @@
 package pl.ninozaur.audiobooks.chapters
 
-import pl.ninozaur.audiobooks.audio.Pause
-
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.ninozaur.audiobooks.audio.Pause
 
 class PartStartsTest {
   private val min = 60_000L

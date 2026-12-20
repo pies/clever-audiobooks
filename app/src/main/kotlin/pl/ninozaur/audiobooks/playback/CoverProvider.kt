@@ -3,11 +3,11 @@ package pl.ninozaur.audiobooks.playback
 import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
-import java.io.File
 import kotlinx.coroutines.runBlocking
-import pl.ninozaur.libs.media.ReadOnlyFileProvider
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.libs.media.ReadOnlyFileProvider
+import java.io.File
 
 /**
  * Serves book covers as content://<package>.covers/<bookId>, read-only. Android Auto and the

@@ -1,18 +1,16 @@
 package pl.ninozaur.audiobooks.data
 
-import pl.ninozaur.audiobooks.audio.Whisper
-
-import pl.ninozaur.audiobooks.Settings
-import pl.ninozaur.audiobooks.app
-import pl.ninozaur.audiobooks.playback.Sound
-import pl.ninozaur.audiobooks.remote.isShareUri
-
 import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
+import pl.ninozaur.audiobooks.Settings
+import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.audio.Whisper
+import pl.ninozaur.audiobooks.playback.Sound
+import pl.ninozaur.audiobooks.remote.isShareUri
 
 /**
  * One audiobook.

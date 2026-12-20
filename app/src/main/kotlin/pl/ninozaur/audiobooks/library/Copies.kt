@@ -1,13 +1,12 @@
 package pl.ninozaur.audiobooks.library
 
-import pl.ninozaur.audiobooks.metadata.authorKey
-import pl.ninozaur.audiobooks.metadata.authors
-
-import java.text.Normalizer
-import kotlin.math.abs
 import pl.ninozaur.audiobooks.data.AppDatabase
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.Track
+import pl.ninozaur.audiobooks.metadata.authorKey
+import pl.ninozaur.audiobooks.metadata.authors
+import java.text.Normalizer
+import kotlin.math.abs
 
 /**
  * A title reduced to what identifies the book: no "(Unabridged)", "[B008646FZ6]" or

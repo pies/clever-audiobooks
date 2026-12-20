@@ -1,16 +1,19 @@
 package pl.ninozaur.audiobooks.audio
 
-import pl.ninozaur.audiobooks.remote.WebDav
-
-import pl.ninozaur.audiobooks.Trail
 import android.content.Context
+import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.net.Uri
-import java.io.File
-import java.nio.ByteOrder
+import okhttp3.Request
+import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.remote.WebDav
+import java.io.File
+import java.io.InputStream
+import java.nio.ByteOrder
+import java.util.concurrent.Executors
 
 /**
  * Where speech starts again after a long pause ([minPauseMs] or longer), decoding the whole file:
@@ -33,7 +36,7 @@ fun pausesParallel(context: Context, uri: String, headers: Map<String, String>?,
         ?.takeIf { it.containsKey(MediaFormat.KEY_DURATION) }?.getLong(MediaFormat.KEY_DURATION)
     } catch (e: Exception) { null } finally { release() }
   } ?: return pausesFast(context, uri, headers, minPauseMs)
-  val pool = java.util.concurrent.Executors.newFixedThreadPool(parts)
+  val pool = Executors.newFixedThreadPool(parts)
   try {
     val pieces = (0 until parts).map { k ->
       pool.submit<Pair<Long, FloatArray>?> { levelsBetween(context, uri, headers, durationUs * k / parts, durationUs * (k + 1) / parts) }
@@ -93,7 +96,7 @@ private fun levelsBetween(context: Context, uri: String, headers: Map<String, St
       if (o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
         val f = codec.outputFormat
         rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE); channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT); window = rate / 20 / step
-        floatPcm = f.containsKey(MediaFormat.KEY_PCM_ENCODING) && f.getInteger(MediaFormat.KEY_PCM_ENCODING) == android.media.AudioFormat.ENCODING_PCM_FLOAT
+        floatPcm = f.containsKey(MediaFormat.KEY_PCM_ENCODING) && f.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
       } else if (o >= 0) {
         if (firstUs < 0 && info.size > 0) firstUs = info.presentationTimeUs
         val buf = codec.getOutputBuffer(o)!!.order(ByteOrder.nativeOrder())
@@ -152,15 +155,15 @@ fun pausesFromFrames(context: Context, uri: String, headers: Map<String, String>
 }
 
 /** A file's bytes from the phone, a phone folder or a share (http://, with its login). */
-private fun openAudio(context: Context, uri: String, headers: Map<String, String>?): java.io.InputStream? {
+private fun openAudio(context: Context, uri: String, headers: Map<String, String>?): InputStream? {
   val u = Uri.parse(uri)
   return when (u.scheme) {
     "http", "https" -> {
-      val req = okhttp3.Request.Builder().url(uri).apply { headers?.forEach { (k, v) -> header(k, v) } }.build()
+      val req = Request.Builder().url(uri).apply { headers?.forEach { (k, v) -> header(k, v) } }.build()
       val resp = WebDav.client.newCall(req).execute()
       if (resp.isSuccessful) resp.body.byteStream() else { resp.close(); null }
     }
-    "file" -> java.io.File(u.path!!).inputStream()
+    "file" -> File(u.path!!).inputStream()
     else -> context.contentResolver.openInputStream(u)
   }
 }

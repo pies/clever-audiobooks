@@ -1,11 +1,5 @@
 package pl.ninozaur.audiobooks.ui
 
-import pl.ninozaur.audiobooks.metadata.firstAuthor
-
-import pl.ninozaur.audiobooks.App
-import pl.ninozaur.audiobooks.Settings
-import pl.ninozaur.audiobooks.data.Book
-
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -13,13 +7,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Hearing
-import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -40,18 +35,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import pl.ninozaur.audiobooks.App
 import pl.ninozaur.audiobooks.BuildConfig
 import pl.ninozaur.audiobooks.R
+import pl.ninozaur.audiobooks.Settings
 import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.BookProgress
 import pl.ninozaur.audiobooks.library.DownloadWorker
+import pl.ninozaur.audiobooks.metadata.firstAuthor
+
 /** Says a book was hidden, with Undo, which shows it again. */
-fun undoHide(scope: kotlinx.coroutines.CoroutineScope, snackbar: SnackbarHostState, app: App, book: Book) {
+fun undoHide(scope: CoroutineScope, snackbar: SnackbarHostState, app: App, book: Book) {
   scope.launch {
     val r = snackbar.showSnackbar(app.getString(R.string.hidden_snack, book.title), actionLabel = app.getString(R.string.undo), duration = SnackbarDuration.Long)
     if (r == SnackbarResult.ActionPerformed) app.db.books().setHidden(book.id, false)
@@ -115,9 +117,9 @@ fun BookActions(item: BookProgress, downloading: Map<Long, Float>, onDismiss: ()
 
 /** One choice in a book's menu: an icon and what it does. */
 @Composable
-internal fun MenuRow(icon: androidx.compose.ui.graphics.vector.ImageVector, text: String, onClick: () -> Unit) {
+internal fun MenuRow(icon: ImageVector, text: String, onClick: () -> Unit) {
   Row(
-    Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(vertical = 12.dp, horizontal = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -1,9 +1,5 @@
 package pl.ninozaur.audiobooks.ui
 
-import pl.ninozaur.audiobooks.sync.Backup
-
-import pl.ninozaur.audiobooks.library.LibraryScanWorker
-
 import android.Manifest
 import android.app.Activity
 import android.os.Build
@@ -53,10 +49,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import pl.ninozaur.audiobooks.AppLanguage
 import pl.ninozaur.audiobooks.BuildConfig
-import pl.ninozaur.audiobooks.remote.lanAllowed
-import pl.ninozaur.audiobooks.remote.needsLanAccess
 import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.library.LibraryScanWorker
+import pl.ninozaur.audiobooks.remote.lanAllowed
+import pl.ninozaur.audiobooks.remote.needsLanAccess
+import pl.ninozaur.audiobooks.sync.Backup
+
 /**
  * The first start: the language, where books come from, and what the app does by itself
  * (what goes online, what stays on the phone). Notifications are asked for at the end, with a

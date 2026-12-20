@@ -1,9 +1,7 @@
 package pl.ninozaur.audiobooks.playback
 
-import pl.ninozaur.audiobooks.Settings
-
-import pl.ninozaur.audiobooks.app
 import android.content.ComponentName
+import android.os.Bundle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -15,8 +13,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
+import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import kotlinx.coroutines.delay
+import pl.ninozaur.audiobooks.Settings
+import pl.ninozaur.audiobooks.app
 
 /** What the UI shows about playback; refreshed from the MediaController. */
 data class PlayerUi(
@@ -65,8 +66,8 @@ fun rememberPlayer(): Pair<MediaController?, PlayerUi> {
   // Changes straight away (a book loaded, play, pause), and the position ticking while playing.
   DisposableEffect(controller) {
     val c = controller ?: return@DisposableEffect onDispose {}
-    val listener = object : androidx.media3.common.Player.Listener {
-      override fun onEvents(player: androidx.media3.common.Player, events: androidx.media3.common.Player.Events) = update(c)
+    val listener = object : Player.Listener {
+      override fun onEvents(player: Player, events: Player.Events) = update(c)
     }
     c.addListener(listener)
     onDispose { c.removeListener(listener) }
@@ -103,26 +104,26 @@ private fun MediaController.snapshot() = PlayerUi(
 /** The current book's own sound; null: back to the defaults. */
 fun MediaController.setBookSound(sound: Sound?) {
   sendCustomCommand(
-    androidx.media3.session.SessionCommand(PlaybackService.CMD_SOUND_SET, android.os.Bundle.EMPTY),
-    android.os.Bundle().apply { putString(PlaybackService.EXTRA_SOUND, sound?.toJson()) },
+    SessionCommand(PlaybackService.CMD_SOUND_SET, Bundle.EMPTY),
+    Bundle().apply { putString(PlaybackService.EXTRA_SOUND, sound?.toJson()) },
   )
 }
 
 /** Settings or a book's sound changed: the player applies them again. */
 fun MediaController.refreshAudio() {
-  sendCustomCommand(androidx.media3.session.SessionCommand(PlaybackService.CMD_AUDIO_REFRESH, android.os.Bundle.EMPTY), android.os.Bundle.EMPTY)
+  sendCustomCommand(SessionCommand(PlaybackService.CMD_AUDIO_REFRESH, Bundle.EMPTY), Bundle.EMPTY)
 }
 
 /** Sets the sleep timer ([SleepTimer.END_OF_CHAPTER] for the end of the current file). */
 fun MediaController.setSleep(durationMs: Long) {
   sendCustomCommand(
-    androidx.media3.session.SessionCommand(PlaybackService.CMD_SLEEP_SET, android.os.Bundle.EMPTY),
-    android.os.Bundle().apply { putLong(PlaybackService.EXTRA_SLEEP_DURATION, durationMs) },
+    SessionCommand(PlaybackService.CMD_SLEEP_SET, Bundle.EMPTY),
+    Bundle().apply { putLong(PlaybackService.EXTRA_SLEEP_DURATION, durationMs) },
   )
 }
 
 fun MediaController.sleepOff() {
-  sendCustomCommand(androidx.media3.session.SessionCommand(PlaybackService.CMD_SLEEP_OFF, android.os.Bundle.EMPTY), android.os.Bundle.EMPTY)
+  sendCustomCommand(SessionCommand(PlaybackService.CMD_SLEEP_OFF, Bundle.EMPTY), Bundle.EMPTY)
 }
 
 /** Starts a book from its saved position (the service expands the id into tracks). */
@@ -137,7 +138,7 @@ fun MediaController.playBook(bookId: Long) {
  * Play pressed before the player was ready (just after the app opened): kept, and the player
  * starts as soon as it can. Pressed again before that, it's let go.
  */
-val playWhenReady = androidx.compose.runtime.mutableStateOf(false)
+val playWhenReady = mutableStateOf(false)
 
 /** Play or pause; before the player is ready, remembered for when it is. */
 fun playOrPause(controller: MediaController?, ui: PlayerUi) {

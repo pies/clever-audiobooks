@@ -1,33 +1,16 @@
 package pl.ninozaur.audiobooks.ui
 
-import pl.ninozaur.audiobooks.chapters.WhisperChapterWorker
-import pl.ninozaur.audiobooks.report.BugReports
-import pl.ninozaur.audiobooks.report.CrashReports
-import pl.ninozaur.audiobooks.sync.Backup
-import pl.ninozaur.audiobooks.sync.Drive
-import pl.ninozaur.audiobooks.sync.Sync
-
-import pl.ninozaur.audiobooks.AppLanguage
-import pl.ninozaur.audiobooks.BuildConfig
-import pl.ninozaur.audiobooks.Trail
-import pl.ninozaur.audiobooks.library.AutoDownloadWorker
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.BugReport
-import pl.ninozaur.audiobooks.R
-import androidx.compose.ui.res.stringResource
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Upload
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.runtime.collectAsState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.launch
-import android.widget.Toast
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.compose.rememberLauncherForActivityResult
+import android.app.Activity
 import android.app.TimePickerDialog
+import android.net.Uri
 import android.os.StatFs
+import android.text.format.DateUtils
 import android.text.format.Formatter
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,11 +28,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Insights
+import androidx.compose.material.icons.filled.Sync
+import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,23 +54,42 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.media3.session.MediaController
+import com.google.android.gms.auth.api.identity.Identity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import pl.ninozaur.audiobooks.AppLanguage
+import pl.ninozaur.audiobooks.BuildConfig
+import pl.ninozaur.audiobooks.R
+import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.chapters.WhisperChapterWorker
+import pl.ninozaur.audiobooks.library.AutoDownloadWorker
 import pl.ninozaur.audiobooks.playback.SoundOption
 import pl.ninozaur.audiobooks.playback.refreshAudio
+import pl.ninozaur.audiobooks.report.BugReports
+import pl.ninozaur.audiobooks.report.CrashReports
+import pl.ninozaur.audiobooks.sync.Backup
+import pl.ninozaur.audiobooks.sync.Drive
+import pl.ninozaur.audiobooks.sync.Sync
+import java.time.LocalDate
 
 /**
  * Everything that isn't needed while listening: where books come from, how playback behaves, the
@@ -138,7 +146,7 @@ fun SettingsScreen(
   ) { padding ->
     Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll).padding(bottom = 24.dp)) {
       // Language: the two choices by their own names, chosen on first start from the phone's.
-      val activity = context as? android.app.Activity
+      val activity = context as? Activity
       val lang = remember { AppLanguage.current(context) }
       Column(Modifier.padding(16.dp, 10.dp)) {
         Text(stringResource(R.string.language), style = MaterialTheme.typography.bodyLarge)
@@ -160,7 +168,7 @@ fun SettingsScreen(
       LinkRow(Icons.Default.Insights, stringResource(R.string.statistics), stringResource(R.string.settings_stats_sub), onStats)
       LinkRow(Icons.Default.VisibilityOff, stringResource(R.string.hidden_books), stringResource(R.string.settings_hidden_sub), onHidden)
       // Places, stars, statistics and settings as a file: for a new phone, or the Play Store edition.
-      val scope = androidx.compose.runtime.rememberCoroutineScope()
+      val scope = rememberCoroutineScope()
       val exportTo = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         scope.launch {
@@ -186,7 +194,7 @@ fun SettingsScreen(
         }
       }
       LinkRow(Icons.Default.Upload, stringResource(R.string.export_backup), stringResource(R.string.export_backup_sub)) {
-        exportTo.launch("clever-audiobooks-${java.time.LocalDate.now()}.json")
+        exportTo.launch("clever-audiobooks-${LocalDate.now()}.json")
       }
       LinkRow(Icons.Default.Download, stringResource(R.string.import_backup), stringResource(R.string.import_backup_sub)) {
         importFrom.launch(arrayOf("application/json", "application/octet-stream", "text/plain"))
@@ -270,7 +278,7 @@ fun SettingsScreen(
       }
 
       Section(stringResource(R.string.settings_about))
-      fun open(url: String) = androidx.browser.customtabs.CustomTabsIntent.Builder().build().launchUrl(context, android.net.Uri.parse(url))
+      fun open(url: String) = CustomTabsIntent.Builder().build().launchUrl(context, Uri.parse(url))
       var reporting by remember { mutableStateOf(false) }
       LinkRow(Icons.Default.BugReport, stringResource(R.string.settings_report), stringResource(R.string.settings_report_sub)) { reporting = true }
       if (reporting) {
@@ -278,7 +286,7 @@ fun SettingsScreen(
         val sent = stringResource(R.string.report_sent)
         ReportDialog(crash) { ok ->
           reporting = false
-          if (ok && BugReports.toService) android.widget.Toast.makeText(context, sent, android.widget.Toast.LENGTH_SHORT).show()
+          if (ok && BugReports.toService) Toast.makeText(context, sent, Toast.LENGTH_SHORT).show()
         }
       }
       var activityLog by remember { mutableStateOf(s.activityLog) }
@@ -353,12 +361,12 @@ private fun ChipRow(title: String, values: List<Long>, selected: Long, label: @C
 @Composable
 private fun SyncRow() {
   val context = LocalContext.current
-  val scope = androidx.compose.runtime.rememberCoroutineScope()
+  val scope = rememberCoroutineScope()
   val status by Sync.status.collectAsState()
   var asking by remember { mutableStateOf(false) }
   fun failed(e: Throwable) = Toast.makeText(context, context.getString(R.string.could_not_sign_in, e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
   val signIn = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
-    runCatching { com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(r.data) }
+    runCatching { Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(r.data) }
       .onSuccess { res -> res.accessToken?.let { t -> scope.launch { Sync.turnOn(context, t) } } }
       .onFailure(::failed)
   }
@@ -367,7 +375,7 @@ private fun SyncRow() {
       runCatching { Drive.authorize(context, null) }
         .onSuccess { res ->
           val pending = res.pendingIntent
-          if (res.hasResolution() && pending != null) signIn.launch(androidx.activity.result.IntentSenderRequest.Builder(pending.intentSender).build())
+          if (res.hasResolution() && pending != null) signIn.launch(IntentSenderRequest.Builder(pending.intentSender).build())
           else res.accessToken?.let { Sync.turnOn(context, it) }
         }
         .onFailure(::failed)
@@ -378,7 +386,7 @@ private fun SyncRow() {
     status.signInNeeded -> stringResource(R.string.sync_sign_in_again)
     else -> {
       val whenText = if (status.syncedAt == 0L) stringResource(R.string.sync_never)
-        else stringResource(R.string.sync_last, android.text.format.DateUtils.getRelativeTimeSpanString(status.syncedAt).toString())
+        else stringResource(R.string.sync_last, DateUtils.getRelativeTimeSpanString(status.syncedAt).toString())
       val line = status.account?.let { stringResource(R.string.sync_on_sub, it, whenText) } ?: stringResource(R.string.sync_on_sub_plain, whenText)
       status.problem?.let { line + "\n" + stringResource(R.string.sync_problem, it) } ?: line
     }
@@ -390,7 +398,7 @@ private fun SyncRow() {
     }
   }
   if (asking) {
-    androidx.compose.material3.AlertDialog(
+    AlertDialog(
       onDismissRequest = { asking = false },
       title = { Text(stringResource(R.string.sync_title)) },
       text = {

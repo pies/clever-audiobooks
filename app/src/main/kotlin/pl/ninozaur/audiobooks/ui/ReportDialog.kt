@@ -1,10 +1,8 @@
 package pl.ninozaur.audiobooks.ui
 
-import pl.ninozaur.audiobooks.metadata.authors
-import pl.ninozaur.audiobooks.report.BugReports
-import pl.ninozaur.audiobooks.report.CrashReports
-
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,7 +17,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -41,9 +38,12 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.Trail
-import org.json.JSONObject
+import pl.ninozaur.audiobooks.metadata.authors
+import pl.ninozaur.audiobooks.report.BugReports
+import pl.ninozaur.audiobooks.report.CrashReports
 
 /**
  * A bug report: what happened, in the listener's words, and a list of everything else that goes
@@ -96,7 +96,7 @@ fun ReportDialog(crash: String?, onDone: (sent: Boolean) -> Unit) {
         enabled = !sending && (text.isNotBlank() || crash != null),
         onClick = {
           if (!toService) {
-            androidx.browser.customtabs.CustomTabsIntent.Builder().build().launchUrl(context, CrashReports.issueUrl(text, crash))
+            CustomTabsIntent.Builder().build().launchUrl(context, CrashReports.issueUrl(text, crash))
             if (crash != null) CrashReports.dismiss(context)
             onDone(true)
             return@TextButton

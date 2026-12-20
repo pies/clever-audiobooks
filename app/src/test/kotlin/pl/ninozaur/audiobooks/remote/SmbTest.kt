@@ -1,12 +1,12 @@
 package pl.ninozaur.audiobooks.remote
 
-import kotlin.random.Random
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import kotlin.random.Random
 
 class SmbPathTest {
   @Test fun parseAndBack() {

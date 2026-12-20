@@ -1,14 +1,13 @@
 package pl.ninozaur.audiobooks.data
 
-import pl.ninozaur.audiobooks.sync.Backup
-
-import pl.ninozaur.audiobooks.Trail
 import android.app.backup.BackupAgent
 import android.app.backup.BackupDataInput
 import android.app.backup.BackupDataOutput
 import android.app.backup.FullBackupDataOutput
 import android.os.ParcelFileDescriptor
+import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.sync.Backup
 
 /**
  * Android's daily backup to the Google account (Auto Backup; what is in it: res/xml/backup_rules.xml and data_extraction_rules.xml).

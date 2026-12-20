@@ -1,11 +1,10 @@
 package pl.ninozaur.audiobooks.metadata
 
 import pl.ninozaur.audiobooks.app
-
+import pl.ninozaur.audiobooks.data.Book
 import java.io.DataInputStream
 import java.io.EOFException
 import java.io.InputStream
-import pl.ninozaur.audiobooks.data.Book
 
 /**
  * The language of a book: from its tags when they say ([Book.language], read by the scan), else

@@ -4,9 +4,6 @@ import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.util.Xml
-import java.io.IOException
-import java.net.URLDecoder
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -19,6 +16,9 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.xmlpull.v1.XmlPullParser
+import java.io.IOException
+import java.net.URLDecoder
+import java.util.concurrent.TimeUnit
 
 /**
  * A shared folder on the network: WebDAV (`http://…`, such as this project's server/ scripts) or

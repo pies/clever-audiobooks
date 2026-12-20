@@ -1,7 +1,5 @@
 package pl.ninozaur.audiobooks.sync
 
-import pl.ninozaur.audiobooks.app
-
 import android.accounts.Account
 import android.content.Context
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
@@ -9,8 +7,6 @@ import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.ClearTokenRequest
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
-import java.io.IOException
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
@@ -19,7 +15,11 @@ import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
 import org.json.JSONObject
+import pl.ninozaur.audiobooks.app
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 /**
  * The app's own hidden folder in the listener's Google Drive ("appDataFolder"): only this app can
@@ -56,7 +56,7 @@ class Drive(private val token: String) {
   suspend fun write(id: String?, name: String, json: String): String {
     val body = json.toRequestBody(JSON)
     val req = if (id == null) {
-      val meta = JSONObject().put("name", name).put("parents", org.json.JSONArray().put("appDataFolder")).toString().toRequestBody(JSON)
+      val meta = JSONObject().put("name", name).put("parents", JSONArray().put("appDataFolder")).toString().toRequestBody(JSON)
       val multipart = MultipartBody.Builder().setType("multipart/related".toMediaType()).addPart(meta).addPart(body).build()
       get("$UPLOAD/files?uploadType=multipart&fields=id").post(multipart).build()
     } else {

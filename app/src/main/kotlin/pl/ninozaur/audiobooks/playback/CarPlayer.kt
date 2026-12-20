@@ -1,12 +1,11 @@
 package pl.ninozaur.audiobooks.playback
 
-import pl.ninozaur.audiobooks.data.Chapter
-
 import android.content.Context
 import androidx.media3.common.C
-import pl.ninozaur.libs.media.PauseOnStopPlayer
 import androidx.media3.common.MediaMetadata
 import pl.ninozaur.audiobooks.R
+import pl.ninozaur.audiobooks.data.Chapter
+import pl.ninozaur.libs.media.PauseOnStopPlayer
 
 /**
  * The player as the car sees it. Its bar is the chapter playing (the part of it in the current

@@ -1,7 +1,5 @@
 package pl.ninozaur.audiobooks.ui
 
-import pl.ninozaur.audiobooks.R
-import androidx.compose.ui.res.stringResource
 import android.Manifest
 import android.os.Build
 import android.widget.Toast
@@ -45,9 +43,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.emptyFlow
+import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.Source
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.library.LibraryScanWorker
@@ -58,8 +58,8 @@ import pl.ninozaur.audiobooks.remote.FoundServer
 import pl.ninozaur.audiobooks.remote.RemoteEntry
 import pl.ninozaur.audiobooks.remote.Server
 import pl.ninozaur.audiobooks.remote.SmbPath
-import pl.ninozaur.audiobooks.remote.remoteFolders
 import pl.ninozaur.audiobooks.remote.discoverServers
+import pl.ninozaur.audiobooks.remote.remoteFolders
 
 /** Finds shares on the WiFi (WebDAV, or SMB from Windows, macOS and NAS boxes) and lets the user add one of their folders to the library. */
 @OptIn(ExperimentalMaterial3Api::class)

@@ -1,10 +1,9 @@
 package pl.ninozaur.audiobooks.library
 
-import pl.ninozaur.audiobooks.metadata.notSeries
-
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.ninozaur.audiobooks.metadata.notSeries
 
 class SeriesCollectionsTest {
   @Test fun collectionsAndAuthorsAreNotSeries() {

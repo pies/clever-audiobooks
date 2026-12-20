@@ -1,10 +1,5 @@
 package pl.ninozaur.audiobooks.sync
 
-import pl.ninozaur.audiobooks.Settings
-import pl.ninozaur.audiobooks.data.Book
-import pl.ninozaur.audiobooks.data.Listening
-
-import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.os.Build
 import androidx.work.Constraints
@@ -16,10 +11,6 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import java.io.File
-import java.io.IOException
-import java.util.UUID
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,7 +18,15 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
+import pl.ninozaur.audiobooks.Settings
+import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.data.Listening
+import java.io.File
+import java.io.IOException
+import java.util.UUID
+import java.util.concurrent.TimeUnit
 
 /**
  * Keeps the listener's devices in step through their Google Drive: where each book is up to, stars,

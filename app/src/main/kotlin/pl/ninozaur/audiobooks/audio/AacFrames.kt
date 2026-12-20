@@ -1,7 +1,7 @@
 package pl.ninozaur.audiobooks.audio
 
 import pl.ninozaur.audiobooks.chapters.Bytes
-
+import java.io.EOFException
 import java.io.InputStream
 import java.nio.ByteBuffer
 
@@ -183,7 +183,7 @@ private fun skipFully(input: InputStream, n: Long) {
   var left = n
   while (left > 0) {
     val k = input.skip(left)
-    if (k > 0) left -= k else if (input.read() < 0) throw java.io.EOFException() else left--
+    if (k > 0) left -= k else if (input.read() < 0) throw EOFException() else left--
   }
 }
 

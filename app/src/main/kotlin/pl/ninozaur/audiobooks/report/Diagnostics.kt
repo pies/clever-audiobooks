@@ -1,32 +1,35 @@
 package pl.ninozaur.audiobooks.report
 
-import pl.ninozaur.audiobooks.needsAccess
-
-import pl.ninozaur.audiobooks.Trail
-import pl.ninozaur.audiobooks.app
-import pl.ninozaur.audiobooks.sync.Sync
-
+import android.Manifest
 import android.app.ActivityManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
+import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
 import android.os.PowerManager
+import android.os.Process
 import android.os.StatFs
+import androidx.core.app.NotificationManagerCompat
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkQuery
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
+import pl.ninozaur.audiobooks.Trail
+import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.needsAccess
 import pl.ninozaur.audiobooks.playback.PlaybackService
 import pl.ninozaur.audiobooks.remote.Shares
+import pl.ninozaur.audiobooks.sync.Sync
+import java.io.File
 
 /**
  * The app as it is when a bug report is sent: the player, the network and shares, background work,
@@ -52,7 +55,7 @@ object Diagnostics {
 
   private fun network(context: Context): JSONObject {
     val cm = context.getSystemService(ConnectivityManager::class.java)
-    fun describe(n: android.net.Network): JSONObject {
+    fun describe(n: Network): JSONObject {
       val c = cm.getNetworkCapabilities(n) ?: return JSONObject().put("capabilities", "none")
       val kinds = listOf(
         NetworkCapabilities.TRANSPORT_WIFI to "wifi", NetworkCapabilities.TRANSPORT_CELLULAR to "mobile",
@@ -75,7 +78,7 @@ object Diagnostics {
   private fun shares(context: Context): JSONObject = JSONObject()
     .put("checkedAt", Shares.checkedAt)
     // Android 17: without it, every share looks down.
-    .put("localNetworkAllowed", if (Build.VERSION.SDK_INT >= 37) context.checkSelfPermission(android.Manifest.permission.ACCESS_LOCAL_NETWORK) == android.content.pm.PackageManager.PERMISSION_GRANTED else "not asked before Android 17")
+    .put("localNetworkAllowed", if (Build.VERSION.SDK_INT >= 37) context.checkSelfPermission(Manifest.permission.ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED else "not asked before Android 17")
     .put("addresses", JSONArray(Shares.reachable.value.map { (address, up) -> JSONObject().put("address", Trail.scrub(address)).put("answers", up) }))
 
   private suspend fun work(context: Context): JSONArray = withContext(Dispatchers.IO) {
@@ -118,7 +121,7 @@ object Diagnostics {
           })
         }
       }
-      .put("notificationsAllowed", androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled())
+      .put("notificationsAllowed", NotificationManagerCompat.from(context).areNotificationsEnabled())
   }
 
   /** Which library folders the app can still read (phone folders lose access after a restore). */
@@ -144,7 +147,7 @@ object Diagnostics {
    * the libraries it uses say, which the activity log doesn't hold. The newest [lines].
    */
   fun logcat(lines: Int = 5_000): String = runCatching {
-    val p = ProcessBuilder("logcat", "-d", "-v", "threadtime", "-t", "$lines", "--pid", "${android.os.Process.myPid()}")
+    val p = ProcessBuilder("logcat", "-d", "-v", "threadtime", "-t", "$lines", "--pid", "${Process.myPid()}")
       .redirectErrorStream(true).start()
     p.inputStream.bufferedReader().use { it.readText() }.also { p.waitFor() }
   }.map { Trail.scrub(it) }.getOrElse { "can't read: $it" }

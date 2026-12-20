@@ -1,16 +1,18 @@
 package pl.ninozaur.audiobooks.library
 
-import pl.ninozaur.audiobooks.app
-
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
-import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.remote.RemoteEntry
 import pl.ninozaur.audiobooks.remote.RemoteFolders
+import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 // The folders a scan walks: phone folders (with their listings saved between scans) and shares.
 
@@ -87,12 +89,12 @@ class SafNode(
 class SafListings(private val file: File, private val reuse: Boolean = true) {
   data class Row(val docId: String, val name: String, val isDir: Boolean, val size: Long, val modified: Long)
 
-  private val old = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<Row>>>()
-  private val seen = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, List<Row>>>()
+  private val old = ConcurrentHashMap<String, Pair<Long, List<Row>>>()
+  private val seen = ConcurrentHashMap<String, Pair<Long, List<Row>>>()
 
   init {
     runCatching {
-      val o = org.json.JSONObject(file.readText())
+      val o = JSONObject(file.readText())
       for (k in o.keys()) {
         val e = o.getJSONObject(k)
         val a = e.getJSONArray("rows")
@@ -111,10 +113,10 @@ class SafListings(private val file: File, private val reuse: Boolean = true) {
   }
 
   fun save() {
-    val o = org.json.JSONObject()
+    val o = JSONObject()
     seen.forEach { (k, v) ->
-      o.put(k, org.json.JSONObject().put("t", v.first).put("rows", org.json.JSONArray().apply {
-        v.second.forEach { r -> put(org.json.JSONArray().put(r.docId).put(r.name).put(r.isDir).put(r.size).put(r.modified)) }
+      o.put(k, JSONObject().put("t", v.first).put("rows", JSONArray().apply {
+        v.second.forEach { r -> put(JSONArray().put(r.docId).put(r.name).put(r.isDir).put(r.size).put(r.modified)) }
       }))
     }
     file.writeText(o.toString())

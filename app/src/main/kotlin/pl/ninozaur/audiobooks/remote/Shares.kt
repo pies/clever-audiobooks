@@ -1,17 +1,12 @@
 package pl.ninozaur.audiobooks.remote
 
-import pl.ninozaur.audiobooks.library.LibraryScanWorker
-
-import pl.ninozaur.audiobooks.Trail
-import pl.ninozaur.audiobooks.app
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
-import android.os.Build
 import android.net.ConnectivityManager
 import android.net.Network
-import java.net.InetSocketAddress
-import java.net.Socket
+import android.net.NetworkCapabilities
+import android.os.Build
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -22,6 +17,11 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import pl.ninozaur.audiobooks.Trail
+import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.library.LibraryScanWorker
+import java.net.InetSocketAddress
+import java.net.Socket
 
 /**
  * Whether the app must still be allowed to reach the home network (Android 17 asks): only once
@@ -70,7 +70,7 @@ object Shares {
     context.getSystemService(ConnectivityManager::class.java).registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
       override fun onAvailable(network: Network) = recheck()
       override fun onLost(network: Network) = recheck()
-      override fun onCapabilitiesChanged(network: Network, caps: android.net.NetworkCapabilities) = recheck()
+      override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) = recheck()
     })
     recheck()
   }

@@ -1,9 +1,8 @@
 package pl.ninozaur.audiobooks.library
 
-import pl.ninozaur.audiobooks.metadata.authorSortKey
-
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import pl.ninozaur.audiobooks.metadata.authorSortKey
 
 class SortTest {
   private val names = listOf("Olga Tokarczuk", "Ewelina Ślotała", "Andrzej Sapkowski", "Wisława Szymborska", "Stanisław Lem", "Zofia Łuczak")

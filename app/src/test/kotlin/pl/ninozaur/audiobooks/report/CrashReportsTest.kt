@@ -1,12 +1,11 @@
 package pl.ninozaur.audiobooks.report
 
-import pl.ninozaur.audiobooks.BuildConfig
-
-import pl.ninozaur.audiobooks.App
-
+import android.os.Looper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import pl.ninozaur.audiobooks.App
+import pl.ninozaur.audiobooks.BuildConfig
 
 class CrashReportsTest {
   @Test fun reportSaysWhereItFailed() {
@@ -25,13 +24,13 @@ class CrashReportsTest {
 
       "main" prio=5 tid=1 Blocked
         at X.wait(X.kt:1)
-        at android.os.Looper.loop(Looper.java:2)
+        at Looper.loop(Looper.java:2)
 
       "worker" prio=5 tid=3
         at q.r(s)
     """.trimIndent()
     assertEquals(
-      listOf("\"main\" prio=5 tid=1 Blocked", "  at X.wait(X.kt:1)", "  at android.os.Looper.loop(Looper.java:2)"),
+      listOf("\"main\" prio=5 tid=1 Blocked", "  at X.wait(X.kt:1)", "  at Looper.loop(Looper.java:2)"),
       CrashReports.mainThread(trace).lines(),
     )
   }

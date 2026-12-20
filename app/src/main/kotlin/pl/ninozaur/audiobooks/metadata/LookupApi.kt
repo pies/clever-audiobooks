@@ -1,17 +1,17 @@
 package pl.ninozaur.audiobooks.metadata
 
-import pl.ninozaur.audiobooks.ui.Cover
-
-import pl.ninozaur.audiobooks.Trail
-import java.io.IOException
-import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
+import org.json.JSONException
 import org.json.JSONObject
 import pl.ninozaur.audiobooks.BuildConfig
+import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.remote.WebDav
+import pl.ninozaur.audiobooks.ui.Cover
+import java.io.IOException
+import java.util.concurrent.TimeUnit
 
 /**
  * The lookup service (a separate server): one request answers a book's series, number, language
@@ -61,7 +61,7 @@ object LookupApi {
       } catch (e: IOException) {
         Trail.w("LookupApi", "Unreachable: ${e.message}")
         null
-      } catch (e: org.json.JSONException) {
+      } catch (e: JSONException) {
         Trail.w("LookupApi", "Bad answer: ${e.message}")
         null
       }

@@ -1,5 +1,6 @@
 package pl.ninozaur.audiobooks
 
+import android.util.Log
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -49,8 +50,8 @@ object Trail {
   private fun log(level: Char, tag: String, message: String, error: Throwable?) {
     // (Not in JVM tests, which have no logcat.)
     runCatching {
-      val priority = when (level) { 'E' -> android.util.Log.ERROR; 'W' -> android.util.Log.WARN; else -> android.util.Log.INFO }
-      android.util.Log.println(priority, tag, message + (error?.let { "\n" + android.util.Log.getStackTraceString(it) } ?: ""))
+      val priority = when (level) { 'E' -> Log.ERROR; 'W' -> Log.WARN; else -> Log.INFO }
+      Log.println(priority, tag, message + (error?.let { "\n" + Log.getStackTraceString(it) } ?: ""))
     }
     if (!enabled || dir == null) return
     val at = System.currentTimeMillis()

@@ -1,9 +1,8 @@
 package pl.ninozaur.audiobooks.chapters
 
-import pl.ninozaur.audiobooks.data.Chapter
-
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import pl.ninozaur.audiobooks.data.Chapter
 
 class PartTitlesTest {
   @Test fun sharedNameDropped() =

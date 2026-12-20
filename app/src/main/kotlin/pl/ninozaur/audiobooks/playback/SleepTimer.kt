@@ -1,25 +1,28 @@
 package pl.ninozaur.audiobooks.playback
 
-import pl.ninozaur.audiobooks.R
-import pl.ninozaur.audiobooks.app
-
-import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.AudioAttributes
+import android.media.SoundPool
+import android.os.Build
+import android.os.PowerManager
 import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.VibratorManager
 import androidx.media3.common.Player
-import kotlin.math.pow
-import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import pl.ninozaur.audiobooks.R
+import pl.ninozaur.audiobooks.Trail
+import pl.ninozaur.audiobooks.app
+import kotlin.math.pow
+import kotlin.math.sqrt
 
 /**
  * A sleep timer in the manner of Smart AudioBook Player:
@@ -80,8 +83,8 @@ class SleepTimer(
 
   // Shakes must reach us with the screen off and the app in the background: a wake-up sensor where
   // the phone has one, and the CPU kept awake while listening.
-  private val wakeLock = context.getSystemService(android.os.PowerManager::class.java)
-    ?.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "audiobooks:sleep-shake")?.apply { setReferenceCounted(false) }
+  private val wakeLock = context.getSystemService(PowerManager::class.java)
+    ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "audiobooks:sleep-shake")?.apply { setReferenceCounted(false) }
 
   // The end has been moved to the next pause (done once, as the fade begins).
   private var endPlanned = false
@@ -236,9 +239,9 @@ class SleepTimer(
   override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 
   // A soft piano chord (C and E, high), played where the book is heard: earphones, the car.
-  private val sounds = android.media.SoundPool.Builder().setMaxStreams(1).setAudioAttributes(
-    android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-      .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+  private val sounds = SoundPool.Builder().setMaxStreams(1).setAudioAttributes(
+    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+      .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
   ).build()
   private val extendedSound = sounds.load(context, R.raw.sleep_extended, 1)
 
@@ -248,7 +251,7 @@ class SleepTimer(
   }
 
   private fun buzz() {
-    if (android.os.Build.VERSION.SDK_INT < 31) return
+    if (Build.VERSION.SDK_INT < 31) return
     val vm = context.getSystemService(VibratorManager::class.java) ?: return
     vm.defaultVibrator.vibrate(VibrationEffect.createOneShot(80, VibrationEffect.DEFAULT_AMPLITUDE))
   }

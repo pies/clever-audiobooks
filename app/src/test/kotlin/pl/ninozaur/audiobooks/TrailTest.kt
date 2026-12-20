@@ -1,12 +1,12 @@
 package pl.ninozaur.audiobooks
 
-import java.io.File
-import java.nio.file.Files
-import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+import java.time.LocalDate
 
 class TrailTest {
   @Test fun logsLinesKeepsAWeekAndForgetsWhenOff() {

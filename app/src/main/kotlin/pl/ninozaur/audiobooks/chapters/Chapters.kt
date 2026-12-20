@@ -2,13 +2,12 @@ package pl.ninozaur.audiobooks.chapters
 
 import pl.ninozaur.audiobooks.audio.Mp4Atom
 import pl.ninozaur.audiobooks.audio.mp4Atoms
+import pl.ninozaur.audiobooks.data.Chapter
 import pl.ninozaur.audiobooks.library.extension
 import pl.ninozaur.audiobooks.metadata.id3Text
-
-import pl.ninozaur.audiobooks.data.Chapter
-
 import java.io.IOException
 import java.nio.ByteBuffer
+import kotlin.math.abs
 
 /** Random access to a file's bytes: on the phone, downloaded, or on a share (HTTP ranges). */
 interface Bytes : AutoCloseable {
@@ -165,7 +164,7 @@ object ChapterReader {
     // CHAP frames may carry no titles (Libation's don't); the cue sheet has them, by start time.
     return chaps.map { c ->
       if (c.title.isNotEmpty()) c
-      else c.copy(title = cued.minByOrNull { kotlin.math.abs(it.startMs - c.startMs) }?.takeIf { kotlin.math.abs(it.startMs - c.startMs) < 1_000 }?.title.orEmpty())
+      else c.copy(title = cued.minByOrNull { abs(it.startMs - c.startMs) }?.takeIf { abs(it.startMs - c.startMs) < 1_000 }?.title.orEmpty())
     }
   }
 

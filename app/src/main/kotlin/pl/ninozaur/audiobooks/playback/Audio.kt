@@ -1,10 +1,10 @@
 package pl.ninozaur.audiobooks.playback
 
-import pl.ninozaur.audiobooks.Trail
-import pl.ninozaur.audiobooks.R
 import androidx.annotation.StringRes
 import org.json.JSONObject
+import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.Settings
+import pl.ninozaur.audiobooks.Trail
 
 /**
  * The sound options, which can be combined: each is off (level 0) or on at a level from 1 to

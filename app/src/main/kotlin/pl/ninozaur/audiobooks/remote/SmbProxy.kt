@@ -1,18 +1,18 @@
 package pl.ninozaur.audiobooks.remote
 
-import pl.ninozaur.audiobooks.audio.Whisper
-
-import pl.ninozaur.audiobooks.app
-import pl.ninozaur.audiobooks.library.extension
-
 import pl.ninozaur.audiobooks.Trail
+import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.audio.Whisper
+import pl.ninozaur.audiobooks.library.extension
 import java.io.BufferedInputStream
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.SocketException
 import java.security.SecureRandom
+import java.util.Base64
 import java.util.concurrent.Executors
 
 /**
@@ -42,7 +42,7 @@ object SmbProxy {
 
   /** The local http:// address for an smb:// file; the file's name stays at the end for its extension. */
   fun url(smbUri: String): String {
-    val id = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(smbUri.toByteArray())
+    val id = Base64.getUrlEncoder().withoutPadding().encodeToString(smbUri.toByteArray())
     val name = smbUri.substringAfterLast('/').ifEmpty { "file" }
     return "http://127.0.0.1:${socket.localPort}/$token/$id/$name"
   }
@@ -51,7 +51,7 @@ object SmbProxy {
   fun original(url: String): String? {
     val parts = url.removePrefix("http://127.0.0.1:").takeIf { it != url }?.split('/') ?: return null
     if (parts.size < 3 || parts[1] != token) return null
-    return runCatching { String(java.util.Base64.getUrlDecoder().decode(parts[2])) }.getOrNull()
+    return runCatching { String(Base64.getUrlDecoder().decode(parts[2])) }.getOrNull()
   }
 
   private fun serve(client: Socket): Unit = client.use { c -> serveOn(c) }
@@ -66,7 +66,7 @@ object SmbProxy {
     val (method, target) = requestLine.split(' ').let { (it.getOrNull(0) ?: "") to (it.getOrNull(1) ?: "") }
     val parts = target.split('/')
     if (parts.size < 3 || parts[1] != token) return respond(out, 404, "Not Found")
-    val smbUri = runCatching { String(java.util.Base64.getUrlDecoder().decode(parts[2])) }.getOrNull()
+    val smbUri = runCatching { String(Base64.getUrlDecoder().decode(parts[2])) }.getOrNull()
       ?: return respond(out, 404, "Not Found")
     val server = serverFor(smbUri) ?: return respond(out, 404, "Not Found")
     try {
@@ -111,7 +111,7 @@ object SmbProxy {
       }
     } catch (e: AuthException) {
       respond(out, 401, "Unauthorized")
-    } catch (e: java.net.SocketException) {
+    } catch (e: SocketException) {
       // The player stopped reading (a seek or a pause): nothing to report.
     } catch (e: Exception) {
       runCatching { Trail.w(TAG, "Can't serve ${smbUri.substringAfterLast('/')}", e) } // (no Log in JVM tests)

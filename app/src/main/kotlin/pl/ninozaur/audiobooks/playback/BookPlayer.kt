@@ -1,14 +1,14 @@
 package pl.ninozaur.audiobooks.playback
 
-import pl.ninozaur.audiobooks.app
-
 import androidx.media3.common.C
 import androidx.media3.common.FlagSet
 import androidx.media3.common.ForwardingPlayer
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.Timeline
 import pl.ninozaur.audiobooks.Settings
+import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.Chapter
 
 /**
@@ -96,7 +96,7 @@ class BookPlayer(player: Player, private val settings: Settings) : ForwardingPla
 
   // Skips by the lengths in Settings; back across the start of a file goes on into the one before.
   override fun seekBack() {
-    val window = androidx.media3.common.Timeline.Window()
+    val window = Timeline.Window()
     val timeline = currentTimeline
     // The player's length of a file if it has one, else the library's.
     fun length(i: Int): Long? = timeline.takeIf { i < it.windowCount }?.getWindow(i, window)?.durationMs?.takeIf { it != C.TIME_UNSET && it > 0 }

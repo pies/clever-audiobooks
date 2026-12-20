@@ -2,6 +2,9 @@ package pl.ninozaur.audiobooks.library
 
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.Chapter
+import java.text.CollationKey
+import java.text.Collator
+import java.util.Locale
 
 // File names: which are audio and covers and how they sort; and a book's author from its tags.
 
@@ -43,14 +46,14 @@ internal fun coverRank(name: String) =
  * otherwise mattering only to break ties. One collator per thread: they aren't thread-safe.
  */
 private val polishCollator = ThreadLocal.withInitial {
-  java.text.Collator.getInstance(java.util.Locale.forLanguageTag("pl")).apply { strength = java.text.Collator.SECONDARY }
+  Collator.getInstance(Locale.forLanguageTag("pl")).apply { strength = Collator.SECONDARY }
 }
 
 /**
  * [alphabetical]'s sort key, worked out once: comparing two keys is far quicker than comparing the
  * texts again (which the collator does slowly), for sorting long lists.
  */
-fun alphabeticalKey(s: String): java.text.CollationKey = polishCollator.get()!!.getCollationKey(s)
+fun alphabeticalKey(s: String): CollationKey = polishCollator.get()!!.getCollationKey(s)
 
 /** Polish alphabetical order, then the exact text, so different texts never count as equal. */
 val alphabetical: Comparator<String> = Comparator { a, b -> polishCollator.get()!!.compare(a, b).takeIf { it != 0 } ?: a.compareTo(b) }

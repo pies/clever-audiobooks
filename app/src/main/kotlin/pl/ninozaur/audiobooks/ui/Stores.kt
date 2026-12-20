@@ -1,12 +1,10 @@
 package pl.ninozaur.audiobooks.ui
 
-import pl.ninozaur.audiobooks.app
-
-import pl.ninozaur.audiobooks.R
-import androidx.compose.ui.res.stringResource
 import android.content.Context
 import android.net.Uri
+import androidx.annotation.StringRes
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -24,17 +22,20 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.clickable
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import pl.ninozaur.audiobooks.R
+import pl.ninozaur.audiobooks.app
+import java.util.Locale
 
 /**
  * A store's search page. The app doesn't read store pages (upolujebooka.pl is behind a bot check,
  * and others have no API); it opens them in a browser tab where you compare prices and buy, then
  * open or share the downloaded zip with the app.
  */
-data class Store(val name: String, @androidx.annotation.StringRes val note: Int, val searchUrl: (String) -> String)
+data class Store(val name: String, @StringRes val note: Int, val searchUrl: (String) -> String)
 
 private val ALL_STORES = listOf(
   Store("upolujebooka.pl", R.string.store_upoluj) { q ->
@@ -46,7 +47,7 @@ private val ALL_STORES = listOf(
 
 /** The stores, the Polish one first on a phone in Polish, else last. */
 val STORES: List<Store>
-  get() = if (java.util.Locale.getDefault().language == "pl") ALL_STORES else ALL_STORES.reversed()
+  get() = if (Locale.getDefault().language == "pl") ALL_STORES else ALL_STORES.reversed()
 
 fun openStore(context: Context, store: Store, query: String) {
   CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, Uri.parse(store.searchUrl(query)))

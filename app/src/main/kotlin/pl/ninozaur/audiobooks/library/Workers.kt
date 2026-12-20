@@ -1,16 +1,9 @@
 package pl.ninozaur.audiobooks.library
 
-import pl.ninozaur.audiobooks.audio.LanguageWorker
-import pl.ninozaur.audiobooks.audio.Whisper
-import pl.ninozaur.audiobooks.chapters.WhisperChapterWorker
-import pl.ninozaur.audiobooks.metadata.LookupWorker
-import pl.ninozaur.audiobooks.metadata.authors
-import pl.ninozaur.audiobooks.sync.Backup
-
-import pl.ninozaur.audiobooks.Trail
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -22,14 +15,24 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import java.io.IOException
-import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import pl.ninozaur.audiobooks.App
 import pl.ninozaur.audiobooks.R
+import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.audio.LanguageWorker
+import pl.ninozaur.audiobooks.audio.Whisper
+import pl.ninozaur.audiobooks.chapters.WhisperChapterWorker
+import pl.ninozaur.audiobooks.metadata.LookupWorker
+import pl.ninozaur.audiobooks.metadata.authors
+import pl.ninozaur.audiobooks.sync.Backup
+import java.io.IOException
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 
 internal fun Context.progressNotification(id: Int, title: String, text: String, done: Long = 0, total: Long = 0) =
   ForegroundInfo(
@@ -70,9 +73,9 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
     // Android may refuse a foreground notification for a scan started in the background (the
     // periodic one); it then runs as ordinary background work.
     // Not for the first second: a quick scan doesn't flash a notification.
-    val startedAt = android.os.SystemClock.elapsedRealtime()
+    val startedAt = SystemClock.elapsedRealtime()
     suspend fun show(status: String) {
-      if (android.os.SystemClock.elapsedRealtime() - startedAt < 1_000) return
+      if (SystemClock.elapsedRealtime() - startedAt < 1_000) return
       runCatching { setForeground(applicationContext.progressNotification(NOTIFICATION, applicationContext.getString(R.string.notif_updating), status)) }
     }
     show(applicationContext.getString(R.string.looking_for_books))
@@ -83,17 +86,17 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
     if (reread) app.db.books().resetSeries()
     // All sources at once: the phone folder and the shares wait on different things. Progress is
     // the books of all of them together ("book 40 of 211").
-    val counts = java.util.concurrent.ConcurrentHashMap<Int, Pair<Int, Int>>()
+    val counts = ConcurrentHashMap<Int, Pair<Int, Int>>()
     val statusLock = Mutex()
     var shownAt = 0L
-    kotlinx.coroutines.coroutineScope {
+    coroutineScope {
       sources.mapIndexed { k, s ->
         launch {
           try {
             app.importer.scanSource(s, reread, fresh) { done, total ->
               counts[k] = done to total
               // Four times a second at most: each update is a notification, and slow.
-              val now = android.os.SystemClock.elapsedRealtime()
+              val now = SystemClock.elapsedRealtime()
               if (now - shownAt < 250 && done < total) return@scanSource
               shownAt = now
               statusLock.withLock {
@@ -103,7 +106,7 @@ class LibraryScanWorker(context: Context, params: WorkerParameters) : CoroutineW
               }
             }
           } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
+            if (e is CancellationException) throw e
             // A share that's off, or a folder that was removed: keep its books and try next time.
             Trail.w("LibraryScan", "Can't scan ${s.uri}", e)
             failed = true

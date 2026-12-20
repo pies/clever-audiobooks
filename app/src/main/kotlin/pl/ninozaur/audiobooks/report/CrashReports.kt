@@ -1,21 +1,22 @@
 package pl.ninozaur.audiobooks.report
 
-import pl.ninozaur.audiobooks.Settings
-import pl.ninozaur.audiobooks.Trail
-import pl.ninozaur.audiobooks.app
-
-import pl.ninozaur.audiobooks.ui.Store
-
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import androidx.annotation.RequiresApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import pl.ninozaur.audiobooks.Settings
+import pl.ninozaur.audiobooks.Trail
+import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.ui.Store
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import java.time.Instant
+import java.time.ZoneId
 
 /**
  * Crashes and freezes, kept on the phone and sent only when the listener chooses: the next start
@@ -67,7 +68,7 @@ object CrashReports {
     _last.value = f?.takeIf { it.exists() }?.readText()
   }
 
-  @androidx.annotation.RequiresApi(30)
+  @RequiresApi(30)
   private fun exits(context: Context, settings: Settings, updated: Long) {
     val am = context.getSystemService(ActivityManager::class.java)
     val seen = settings.exitsSeenAt
@@ -93,7 +94,7 @@ object CrashReports {
     }
   }
 
-  private fun at(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime().withNano(0).toString().replace('T', ' ')
+  private fun at(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()).toLocalDateTime().withNano(0).toString().replace('T', ' ')
 
   /** The main thread's stack from a "not responding" trace: where the app was stuck. */
   internal fun mainThread(trace: String): String {

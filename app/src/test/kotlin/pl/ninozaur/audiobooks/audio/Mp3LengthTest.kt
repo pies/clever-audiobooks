@@ -1,14 +1,15 @@
 package pl.ninozaur.audiobooks.audio
 
-import java.io.ByteArrayInputStream
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 
 class Mp3LengthTest {
   /** An MPEG-1 Layer III frame at 32 kHz, with [tag] ("Xing", "Info", "VBRI") at its place. */
   private fun mp3(mono: Boolean, tag: String?, frames: Int, id3: Int = 0, headerAt44k: Boolean = false): ByteArray {
-    val out = java.io.ByteArrayOutputStream()
+    val out = ByteArrayOutputStream()
     if (id3 > 0) {
       out.write("ID3".toByteArray()); out.write(byteArrayOf(4, 0, 0))
       out.write(byteArrayOf(((id3 shr 21) and 0x7f).toByte(), ((id3 shr 14) and 0x7f).toByte(), ((id3 shr 7) and 0x7f).toByte(), (id3 and 0x7f).toByte()))

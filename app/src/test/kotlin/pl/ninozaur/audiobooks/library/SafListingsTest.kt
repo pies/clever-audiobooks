@@ -1,9 +1,9 @@
 package pl.ninozaur.audiobooks.library
 
-import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import java.io.File
 
 class SafListingsTest {
   private val rows = listOf(SafListings.Row("primary:A/Jingo/01.mp3", "01.mp3", false, 1000, 5))

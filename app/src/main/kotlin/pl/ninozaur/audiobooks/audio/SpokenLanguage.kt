@@ -1,11 +1,7 @@
 package pl.ninozaur.audiobooks.audio
 
-import pl.ninozaur.audiobooks.metadata.LookupWorker
-
-import pl.ninozaur.audiobooks.remote.streamUrl
-
-import pl.ninozaur.audiobooks.Trail
 import android.content.Context
+import android.media.AudioFormat
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -18,13 +14,16 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import java.io.File
-import java.io.IOException
-import java.nio.ByteOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import pl.ninozaur.audiobooks.R
+import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.metadata.LookupWorker
+import pl.ninozaur.audiobooks.remote.streamUrl
+import java.io.File
+import java.io.IOException
+import java.nio.ByteOrder
 
 /** whisper.cpp through JNI (app/src/main/cpp/langid.cpp). */
 object Whisper {
@@ -114,7 +113,7 @@ class SpokenLanguage(private val context: Context) {
           o == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> codec.outputFormat.let { f ->
             rate = f.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             channels = f.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            floatPcm = f.containsKey(MediaFormat.KEY_PCM_ENCODING) && f.getInteger(MediaFormat.KEY_PCM_ENCODING) == android.media.AudioFormat.ENCODING_PCM_FLOAT
+            floatPcm = f.containsKey(MediaFormat.KEY_PCM_ENCODING) && f.getInteger(MediaFormat.KEY_PCM_ENCODING) == AudioFormat.ENCODING_PCM_FLOAT
           }
           o >= 0 -> {
             val buf = codec.getOutputBuffer(o)!!.order(ByteOrder.nativeOrder())

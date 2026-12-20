@@ -18,7 +18,6 @@ package pl.ninozaur.audiobooks.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-
 //Light Colors
 val primaryLight = Color(0xFF00506E)
 val primaryContainerLight = Color(0xFF23759B)

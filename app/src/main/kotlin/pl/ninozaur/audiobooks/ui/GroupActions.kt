@@ -1,7 +1,5 @@
 package pl.ninozaur.audiobooks.ui
 
-import pl.ninozaur.audiobooks.data.Book
-
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
@@ -32,6 +30,7 @@ import kotlinx.coroutines.launch
 import pl.ninozaur.audiobooks.BuildConfig
 import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.BookProgress
 import pl.ninozaur.audiobooks.library.DownloadWorker
 

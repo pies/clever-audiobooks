@@ -1,15 +1,13 @@
 package pl.ninozaur.audiobooks.sync
 
+import org.json.JSONArray
+import org.json.JSONObject
+import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.data.Listening
 import pl.ninozaur.audiobooks.library.normalizeTitle
 import pl.ninozaur.audiobooks.metadata.authorKey
 import pl.ninozaur.audiobooks.metadata.firstAuthor
-
-import pl.ninozaur.audiobooks.app
-import pl.ninozaur.audiobooks.data.Listening
-
-import org.json.JSONArray
-import org.json.JSONObject
-import pl.ninozaur.audiobooks.data.Book
 
 /**
  * How devices agree, without a server: each device keeps its own file in the listener's Drive and

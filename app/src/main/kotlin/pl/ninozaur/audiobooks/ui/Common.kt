@@ -1,8 +1,5 @@
 package pl.ninozaur.audiobooks.ui
 
-import pl.ninozaur.audiobooks.metadata.firstAuthor
-import pl.ninozaur.audiobooks.metadata.formatIndex
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,7 +12,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,6 +31,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.metadata.firstAuthor
+import pl.ninozaur.audiobooks.metadata.formatIndex
+
 /**
  * A book's cover: the picture if it has one, otherwise a drawn cover with the title and author on a
  * colour taken from the series (so a series looks alike), or the book icon when there's no title.
@@ -119,12 +121,12 @@ fun formatLength(ms: Long): String {
 
 /** A faint shape behind player buttons, so they read as buttons without shouting. */
 @Composable
-fun faintIconButtonColors() = androidx.compose.material3.IconButtonDefaults.iconButtonColors(
+fun faintIconButtonColors() = IconButtonDefaults.iconButtonColors(
   containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
   disabledContainerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.04f),
 )
 
 @Composable
-fun faintTextButtonColors() = androidx.compose.material3.ButtonDefaults.textButtonColors(
+fun faintTextButtonColors() = ButtonDefaults.textButtonColors(
   containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
 )

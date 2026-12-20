@@ -1,10 +1,5 @@
 package pl.ninozaur.audiobooks.metadata
 
-import pl.ninozaur.audiobooks.audio.LanguageWorker
-import pl.ninozaur.audiobooks.audio.Whisper
-import pl.ninozaur.audiobooks.library.normalizeTitle
-
-import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -13,9 +8,14 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.audio.LanguageWorker
+import pl.ninozaur.audiobooks.audio.Whisper
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.Name
+import pl.ninozaur.audiobooks.library.normalizeTitle
+import java.util.concurrent.TimeUnit
 
 /**
  * Looks up series, numbers, languages and covers of books not yet looked up, one book at a time,
@@ -123,7 +123,7 @@ class LookupWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         "lookup-later",
         ExistingWorkPolicy.REPLACE,
         OneTimeWorkRequestBuilder<LookupWorker>()
-          .setInitialDelay(delayMs.coerceAtLeast(5_000), java.util.concurrent.TimeUnit.MILLISECONDS)
+          .setInitialDelay(delayMs.coerceAtLeast(5_000), TimeUnit.MILLISECONDS)
           .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
           .build(),
       )

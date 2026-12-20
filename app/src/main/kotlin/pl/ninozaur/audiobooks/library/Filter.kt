@@ -1,7 +1,7 @@
 package pl.ninozaur.audiobooks.library
 
-import pl.ninozaur.audiobooks.R
 import androidx.annotation.StringRes
+import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.BookProgress
 

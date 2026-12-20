@@ -1,13 +1,5 @@
 package pl.ninozaur.audiobooks.ui
 
-import pl.ninozaur.audiobooks.metadata.LibrarySort
-import pl.ninozaur.audiobooks.metadata.UNKNOWN_AUTHOR
-import pl.ninozaur.audiobooks.metadata.authorKey
-import pl.ninozaur.audiobooks.metadata.authors
-import pl.ninozaur.audiobooks.metadata.seriesGaps
-import pl.ninozaur.audiobooks.metadata.shelves
-import pl.ninozaur.audiobooks.metadata.surnameFirst
-
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -26,11 +18,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.RadioButtonChecked
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.FilterAlt
+import androidx.compose.material.icons.filled.RadioButtonChecked
+import androidx.compose.material.icons.filled.RadioButtonUnchecked
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Badge
@@ -83,6 +75,13 @@ import pl.ninozaur.audiobooks.library.LibraryScanWorker
 import pl.ninozaur.audiobooks.library.matches
 import pl.ninozaur.audiobooks.library.normalizeTitle
 import pl.ninozaur.audiobooks.library.sortedNaturally
+import pl.ninozaur.audiobooks.metadata.LibrarySort
+import pl.ninozaur.audiobooks.metadata.UNKNOWN_AUTHOR
+import pl.ninozaur.audiobooks.metadata.authorKey
+import pl.ninozaur.audiobooks.metadata.authors
+import pl.ninozaur.audiobooks.metadata.seriesGaps
+import pl.ninozaur.audiobooks.metadata.shelves
+import pl.ninozaur.audiobooks.metadata.surnameFirst
 import pl.ninozaur.audiobooks.playback.PlayerUi
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)

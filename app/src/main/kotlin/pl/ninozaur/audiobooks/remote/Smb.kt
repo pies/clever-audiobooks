@@ -14,12 +14,13 @@ import com.hierynomus.smbj.session.Session
 import com.hierynomus.smbj.share.DiskShare
 import com.rapid7.client.dcerpc.mssrvs.ServerService
 import com.rapid7.client.dcerpc.transport.SMBTransportFactories
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.IOException
 import java.util.EnumSet
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 /**
  * An SMB address, `smb://host[:port]/share/folder/file`: the file sharing built into Windows and
@@ -76,7 +77,7 @@ fun pctEncode(s: String): String = buildString {
 }
 
 fun pctDecode(s: String): String {
-  val out = java.io.ByteArrayOutputStream()
+  val out = ByteArrayOutputStream()
   var i = 0
   while (i < s.length) {
     val c = s[i]

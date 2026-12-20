@@ -1,24 +1,8 @@
 package pl.ninozaur.audiobooks.library
 
-import pl.ninozaur.audiobooks.audio.AudioFiles
-import pl.ninozaur.audiobooks.audio.mp3HeaderDurationMs
-import pl.ninozaur.audiobooks.chapters.ChapterReader
-import pl.ninozaur.audiobooks.chapters.bookChapters
-import pl.ninozaur.audiobooks.metadata.canonicalAuthor
-import pl.ninozaur.audiobooks.metadata.canonicalTitle
-import pl.ninozaur.audiobooks.metadata.cleanAuthor
-import pl.ninozaur.audiobooks.metadata.isCustomCover
-import pl.ninozaur.audiobooks.metadata.parseSeries
-import pl.ninozaur.audiobooks.metadata.titleAndAuthor
-
-import pl.ninozaur.audiobooks.data.BookDao
-
-import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import java.io.File
-import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -29,15 +13,30 @@ import kotlinx.coroutines.withContext
 import okhttp3.Request
 import pl.ninozaur.audiobooks.Settings
 import pl.ninozaur.audiobooks.Source
+import pl.ninozaur.audiobooks.Trail
+import pl.ninozaur.audiobooks.audio.AudioFiles
+import pl.ninozaur.audiobooks.audio.mp3HeaderDurationMs
+import pl.ninozaur.audiobooks.chapters.ChapterReader
+import pl.ninozaur.audiobooks.chapters.bookChapters
 import pl.ninozaur.audiobooks.data.AppDatabase
 import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.data.BookDao
 import pl.ninozaur.audiobooks.data.Chapter
 import pl.ninozaur.audiobooks.data.Track
+import pl.ninozaur.audiobooks.metadata.canonicalAuthor
+import pl.ninozaur.audiobooks.metadata.canonicalTitle
+import pl.ninozaur.audiobooks.metadata.cleanAuthor
+import pl.ninozaur.audiobooks.metadata.isCustomCover
+import pl.ninozaur.audiobooks.metadata.parseSeries
+import pl.ninozaur.audiobooks.metadata.titleAndAuthor
 import pl.ninozaur.audiobooks.remote.RemoteEntry
 import pl.ninozaur.audiobooks.remote.WebDav
 import pl.ninozaur.audiobooks.remote.isShareUri
 import pl.ninozaur.audiobooks.remote.remoteFolders
 import pl.ninozaur.audiobooks.remote.streamUrl
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicInteger
 
 private const val TAG = "BookImporter"
 
@@ -75,7 +74,7 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
   suspend fun findBooks(root: Node, onFound: (Int) -> Unit = {}): List<FoundBook> = coroutineScope {
     // Sub-folders are listed several at a time: each listing waits on the system or the share.
     val gate = Semaphore(6)
-    val found = java.util.concurrent.atomic.AtomicInteger()
+    val found = AtomicInteger()
     suspend fun list(n: Node) = gate.withPermit { n.children() }.filter { !it.name.startsWith(".") }
     suspend fun visit(dir: Node, children: List<Node>, depth: Int, parent: String?): List<FoundBook> {
       val audio = children.filter { !it.isDir && isAudio(it.name) }

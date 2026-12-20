@@ -1,8 +1,5 @@
 package pl.ninozaur.audiobooks.ui
 
-import androidx.compose.ui.res.pluralStringResource
-import pl.ninozaur.audiobooks.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,9 +31,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import java.time.LocalDate
+import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.app
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** How much and when you listen, and when you'll finish what's on the bedside table. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -57,7 +59,7 @@ fun StatsScreen(onBack: () -> Unit) {
   val avg = (today - 13..today).sumOf { perDay[it] ?: 0L } / 14
   val finished = books.count { it.book.finished }
   val finishedThisYear = books.count { it.book.finished && it.book.finishedAt > 0 &&
-    java.time.Instant.ofEpochMilli(it.book.finishedAt).atZone(java.time.ZoneId.systemDefault()).year == LocalDate.now().year }
+    Instant.ofEpochMilli(it.book.finishedAt).atZone(ZoneId.systemDefault()).year == LocalDate.now().year }
 
   Scaffold(
     topBar = {

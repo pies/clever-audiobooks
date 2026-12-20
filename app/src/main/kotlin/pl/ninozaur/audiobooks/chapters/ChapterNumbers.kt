@@ -1,11 +1,9 @@
 package pl.ninozaur.audiobooks.chapters
 
-import pl.ninozaur.audiobooks.library.matches
-
 import pl.ninozaur.audiobooks.audio.Whisper
-
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.Chapter
+import pl.ninozaur.audiobooks.library.matches
 
 /**
  * Spoken chapter announcements made tidy: "Rozdział trzeci. Bob." → "Rozdział 3. Bob",

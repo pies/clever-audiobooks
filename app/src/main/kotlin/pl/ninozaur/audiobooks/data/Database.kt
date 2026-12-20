@@ -1,11 +1,5 @@
 package pl.ninozaur.audiobooks.data
 
-import pl.ninozaur.audiobooks.metadata.authorKey
-
-import pl.ninozaur.audiobooks.library.normalizeTitle
-import pl.ninozaur.audiobooks.playback.Sound
-import pl.ninozaur.audiobooks.remote.Shares
-
 import android.content.Context
 import androidx.room.Dao
 import androidx.room.Database
@@ -18,6 +12,10 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
+import pl.ninozaur.audiobooks.library.normalizeTitle
+import pl.ninozaur.audiobooks.metadata.authorKey
+import pl.ninozaur.audiobooks.playback.Sound
+import pl.ninozaur.audiobooks.remote.Shares
 
 /**
  * How a book service spells a name: "a:<authorKey>" → "Iain M. Banks", or

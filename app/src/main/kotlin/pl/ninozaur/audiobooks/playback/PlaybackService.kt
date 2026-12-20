@@ -1,29 +1,7 @@
 package pl.ninozaur.audiobooks.playback
 
-import pl.ninozaur.audiobooks.ui.markFinished
-
-import pl.ninozaur.audiobooks.audio.Pause
-import pl.ninozaur.audiobooks.audio.PauseMaps
-import pl.ninozaur.audiobooks.chapters.partTitles
-import pl.ninozaur.audiobooks.metadata.authors
-import pl.ninozaur.audiobooks.metadata.nextInSeries
-import pl.ninozaur.audiobooks.metadata.searchBooks
-import pl.ninozaur.audiobooks.sync.Sync
-
-import pl.ninozaur.audiobooks.AppLanguage
-import pl.ninozaur.audiobooks.Settings
-import pl.ninozaur.audiobooks.data.Listening
-import pl.ninozaur.audiobooks.remote.Shares
-import pl.ninozaur.audiobooks.remote.SmbProxy
-import pl.ninozaur.audiobooks.remote.WebDav
-import pl.ninozaur.audiobooks.remote.streamUrl
-
-import pl.ninozaur.libs.media.CarButtons
-import pl.ninozaur.libs.media.CarSession
-import pl.ninozaur.libs.sound.smartRewindMs
-
-import pl.ninozaur.audiobooks.Trail
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.SystemClock
@@ -31,6 +9,8 @@ import android.view.KeyEvent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -39,6 +19,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaController
 import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSession.MediaItemsWithStartPosition
@@ -47,8 +28,7 @@ import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
-import java.time.LocalDate
-import java.time.LocalTime
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -65,13 +45,38 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
+import org.json.JSONObject
+import pl.ninozaur.audiobooks.AppLanguage
 import pl.ninozaur.audiobooks.MainActivity
 import pl.ninozaur.audiobooks.R
+import pl.ninozaur.audiobooks.Settings
+import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.audio.Pause
+import pl.ninozaur.audiobooks.audio.PauseMaps
+import pl.ninozaur.audiobooks.chapters.partTitles
 import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.data.Listening
 import pl.ninozaur.audiobooks.data.Track
 import pl.ninozaur.audiobooks.library.AutoDownloadWorker
 import pl.ninozaur.audiobooks.library.DownloadWorker
+import pl.ninozaur.audiobooks.metadata.authors
+import pl.ninozaur.audiobooks.metadata.nextInSeries
+import pl.ninozaur.audiobooks.metadata.searchBooks
+import pl.ninozaur.audiobooks.remote.Shares
+import pl.ninozaur.audiobooks.remote.SmbProxy
+import pl.ninozaur.audiobooks.remote.WebDav
+import pl.ninozaur.audiobooks.remote.streamUrl
+import pl.ninozaur.audiobooks.sync.Sync
+import pl.ninozaur.audiobooks.ui.markFinished
+import pl.ninozaur.libs.media.CarButtons
+import pl.ninozaur.libs.media.CarSession
+import pl.ninozaur.libs.sound.smartRewindMs
+import java.io.IOException
+import java.time.LocalDate
+import java.time.LocalTime
+
 /**
  * Plays books. A book is a playlist of its tracks; media ids are "book:<id>" for a whole book
  * (what the app and Android Auto ask to play) and "book:<id>:<track>" for queue items.
@@ -93,7 +98,7 @@ class PlaybackService : MediaLibraryService() {
    * the car reads) the buttons and commands of the session's notification connection, and without
    * one only its defaults. It is recognised by the hint Media3's own notification connects with.
    */
-  private var carStandIn: com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.MediaController>? = null
+  private var carStandIn: ListenableFuture<MediaController>? = null
   private var saver: Job? = null
   private lateinit var sleep: SleepTimer
   private val effects = AudioEffects()
@@ -143,7 +148,7 @@ class PlaybackService : MediaLibraryService() {
   /** Android Auto's connections: while there are any, the car's sound and speed play. */
   private val carControllers = mutableSetOf<MediaSession.ControllerInfo>()
 
-  override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(AppLanguage.wrap(base))
+  override fun attachBaseContext(base: Context) = super.attachBaseContext(AppLanguage.wrap(base))
 
   override fun onCreate() {
     super.onCreate()
@@ -196,7 +201,7 @@ class PlaybackService : MediaLibraryService() {
         downloadAhead()
       }
 
-      override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+      override fun onPlayerError(error: PlaybackException) {
         Trail.w(TAG, "Player error ${error.errorCodeName}${if (error === player.explained) " (explained)" else ""}: ${where()}", error)
         if (error !== player.explained) playbackFailed(error)
       }
@@ -223,7 +228,7 @@ class PlaybackService : MediaLibraryService() {
         }
       }
 
-      override fun onPlaybackParametersChanged(params: androidx.media3.common.PlaybackParameters) {
+      override fun onPlaybackParametersChanged(params: PlaybackParameters) {
         val id = currentBookId() ?: return
         val speed = params.speed
         val inCar = inCar()
@@ -303,7 +308,7 @@ class PlaybackService : MediaLibraryService() {
     countListening()
     runBlocking { savePositionNow() }
     effects.release()
-    carStandIn?.let { androidx.media3.session.MediaController.releaseFuture(it) }
+    carStandIn?.let { MediaController.releaseFuture(it) }
     carSession.release()
     session.release()
     exo.release()
@@ -315,7 +320,7 @@ class PlaybackService : MediaLibraryService() {
 
   // ---------- activity log ----------
   /** The player as it is now, for a bug report (on the main thread). */
-  private fun describe(): org.json.JSONObject = org.json.JSONObject()
+  private fun describe(): JSONObject = JSONObject()
     .put("now", where())
     .put("bookId", currentBookId()).put("loadedBook", loadedBook?.id)
     .put("file", player.currentMediaItemIndex).put("files", player.mediaItemCount)
@@ -327,10 +332,10 @@ class PlaybackService : MediaLibraryService() {
     .put("playingFrom", player.currentMediaItem?.localConfiguration?.uri?.toString()?.let { Trail.scrub(it) })
     .put("speed", player.playbackParameters.speed.toDouble()).put("volume", player.volume.toDouble())
     .put("chapters", player.chapterCount)
-    .put("sleep", org.json.JSONObject().put("running", sleep.isRunning).put("durationMs", sleep.durationMs)
+    .put("sleep", JSONObject().put("running", sleep.isRunning).put("durationMs", sleep.durationMs)
       .put("leftMs", sleep.remainingMs).put("inGrace", sleep.inGrace))
     .put("inCar", inCar())
-    .put("connected", org.json.JSONArray(
+    .put("connected", JSONArray(
       session.connectedControllers.map { who(session, it) } + carSession.connectedControllers.map { who(carSession, it) }
     ))
     .put("picks", picks).put("asked", asked).put("moved", moved)
@@ -457,7 +462,7 @@ class PlaybackService : MediaLibraryService() {
 
   // ---------- books on shares ----------
   /** An address that doesn't answer, as of the last check. */
-  private class OutOfReach : java.io.IOException("Out of reach")
+  private class OutOfReach : IOException("Out of reach")
 
   /** Doesn't keep trying a share that's out of reach; other trouble has the shares checked while it tries again. */
   private class ShareErrors : DefaultLoadErrorHandlingPolicy() {
@@ -476,7 +481,7 @@ class PlaybackService : MediaLibraryService() {
    * other address, playback goes on from the same place; otherwise the phone, lock screen and car
    * say why, and the place is kept.
    */
-  private fun playbackFailed(error: androidx.media3.common.PlaybackException) {
+  private fun playbackFailed(error: PlaybackException) {
     val id = currentBookId() ?: return
     val idx = player.currentMediaItemIndex
     val pos = player.currentPosition.coerceAtLeast(0)
@@ -516,7 +521,7 @@ class PlaybackService : MediaLibraryService() {
       val message = getString(if (onPhone == 0) R.string.cant_reach_share else R.string.cant_reach_share_rest, share)
       Trail.w(TAG, "Book $id can't play: $message")
       player.pause()
-      player.explain(androidx.media3.common.PlaybackException(message, error, androidx.media3.common.PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED))
+      player.explain(PlaybackException(message, error, PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED))
     }
   }
 
@@ -627,7 +632,7 @@ class PlaybackService : MediaLibraryService() {
 
   /** Makes the pause maps of a book's files on the phone, the one playing first (under a second an hour). */
   private fun preparePauses(tracks: List<Track>, from: Int) {
-    scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+    scope.launch(Dispatchers.IO) {
       for (t in tracks.drop(from) + tracks.take(from)) runCatching { PauseMaps.forTrack(this@PlaybackService, t) }
     }
   }
@@ -906,7 +911,7 @@ class PlaybackService : MediaLibraryService() {
       // it): a failed request would leave the one before in the player, for the play that follows.
       try {
         id?.let { queueFor(it) }
-      } catch (e: kotlinx.coroutines.CancellationException) {
+      } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
         Trail.e(TAG, "Loading book $id failed", e)
@@ -930,7 +935,7 @@ class PlaybackService : MediaLibraryService() {
   companion object {
     private const val TAG = "Player"
     /** While the service runs: the player as it is now (call on the main thread), for bug reports. */
-    @Volatile var snapshot: (() -> org.json.JSONObject)? = null
+    @Volatile var snapshot: (() -> JSONObject)? = null
     /** How long the "Fell asleep?" offer stays once listening goes on. */
     private const val ASLEEP_OFFER_MS = 15 * 60_000L
     const val CMD_SLEEP_TOGGLE = "sleep.toggle"

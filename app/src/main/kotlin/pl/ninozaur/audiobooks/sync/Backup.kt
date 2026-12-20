@@ -1,20 +1,18 @@
 package pl.ninozaur.audiobooks.sync
 
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+import pl.ninozaur.audiobooks.Settings
+import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.library.normalizeTitle
 import pl.ninozaur.audiobooks.metadata.authorKey
 import pl.ninozaur.audiobooks.metadata.firstAuthor
-
-import pl.ninozaur.audiobooks.Settings
 import pl.ninozaur.audiobooks.remote.Shares
 import pl.ninozaur.audiobooks.ui.Store
-
-import android.content.Context
-import android.content.SharedPreferences
 import java.io.File
-import org.json.JSONArray
-import org.json.JSONObject
-import pl.ninozaur.audiobooks.app
-import pl.ninozaur.audiobooks.data.Book
 
 /**
  * The listener's own data, as one JSON file: where each book is up to, stars, finished and hidden

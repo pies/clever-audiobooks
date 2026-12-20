@@ -2,7 +2,6 @@ package pl.ninozaur.audiobooks.playback
 
 import android.content.Context
 import android.os.Bundle
-import pl.ninozaur.libs.media.CarButtons
 import androidx.media3.session.CommandButton
 import androidx.media3.session.SessionCommand
 import pl.ninozaur.audiobooks.R
@@ -13,6 +12,7 @@ import pl.ninozaur.audiobooks.playback.PlaybackService.Companion.CMD_LOUDER_CYCL
 import pl.ninozaur.audiobooks.playback.PlaybackService.Companion.CMD_SLEEP_TOGGLE
 import pl.ninozaur.audiobooks.playback.PlaybackService.Companion.CMD_SPEECH_TOGGLE
 import pl.ninozaur.audiobooks.playback.PlaybackService.Companion.CMD_SPEED_CYCLE
+import pl.ninozaur.libs.media.CarButtons
 
 // The buttons of the system's media session: the notification, the lock screen and Android Auto.
 

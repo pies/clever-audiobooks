@@ -1,13 +1,12 @@
 package pl.ninozaur.audiobooks.audio
 
-import pl.ninozaur.audiobooks.remote.isShareUri
-
-import pl.ninozaur.audiobooks.Trail
 import android.content.Context
+import pl.ninozaur.audiobooks.Trail
+import pl.ninozaur.audiobooks.data.Track
+import pl.ninozaur.audiobooks.remote.isShareUri
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
-import pl.ninozaur.audiobooks.data.Track
 
 /**
  * Where a file's pauses are, down to the short ones between sentences (0.35 s and up): read from

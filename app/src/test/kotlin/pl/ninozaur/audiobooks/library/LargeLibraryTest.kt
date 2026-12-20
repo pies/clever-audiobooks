@@ -1,14 +1,13 @@
 package pl.ninozaur.audiobooks.library
 
-import pl.ninozaur.audiobooks.metadata.authorKey
-import pl.ninozaur.audiobooks.metadata.groupAuthors
-import pl.ninozaur.audiobooks.metadata.isPolish
-import pl.ninozaur.audiobooks.metadata.shelves
-
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.BookProgress
+import pl.ninozaur.audiobooks.metadata.authorKey
+import pl.ninozaur.audiobooks.metadata.groupAuthors
+import pl.ninozaur.audiobooks.metadata.isPolish
+import pl.ninozaur.audiobooks.metadata.shelves
 
 /** How the library's grouping and search cope with a very large library (5000 books). */
 class LargeLibraryTest {

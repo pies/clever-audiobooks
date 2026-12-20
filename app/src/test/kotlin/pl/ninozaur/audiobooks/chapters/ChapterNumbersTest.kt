@@ -1,12 +1,10 @@
 package pl.ninozaur.audiobooks.chapters
 
-import pl.ninozaur.audiobooks.audio.Whisper
-
-import pl.ninozaur.audiobooks.data.Chapter
-
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import pl.ninozaur.audiobooks.audio.Whisper
+import pl.ninozaur.audiobooks.data.Chapter
 
 class ChapterNumbersTest {
   private fun t(s: String) = parseAnnouncement(s)?.title

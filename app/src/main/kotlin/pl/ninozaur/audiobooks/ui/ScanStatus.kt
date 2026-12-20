@@ -1,10 +1,5 @@
 package pl.ninozaur.audiobooks.ui
 
-import pl.ninozaur.audiobooks.audio.LanguageWorker
-import pl.ninozaur.audiobooks.chapters.WhisperChapterWorker
-
-import pl.ninozaur.audiobooks.data.Book
-import pl.ninozaur.audiobooks.library.ChapterWorker
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -30,8 +25,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import kotlinx.coroutines.delay
 import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.audio.LanguageWorker
+import pl.ninozaur.audiobooks.chapters.WhisperChapterWorker
+import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.library.ChapterWorker
 import pl.ninozaur.audiobooks.library.DownloadWorker
 import pl.ninozaur.audiobooks.library.LibraryScanWorker
 
@@ -78,7 +78,7 @@ fun ScanStatus(atBottomEdge: Boolean = true, onClick: () -> Unit = {}) {
   // Shown only for work that takes more than a second: a quick scan doesn't flash it.
   var shown by remember { mutableStateOf(false) }
   LaunchedEffect(text != null) {
-    if (text != null) { kotlinx.coroutines.delay(1_000); shown = true } else shown = false
+    if (text != null) { delay(1_000); shown = true } else shown = false
   }
   if (!shown || text == null) return
   // How far along: a scan says "… 12 of 150"; the lookup is books done of all books.

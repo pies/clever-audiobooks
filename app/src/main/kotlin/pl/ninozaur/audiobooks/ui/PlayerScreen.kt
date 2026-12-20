@@ -1,23 +1,6 @@
 package pl.ninozaur.audiobooks.ui
 
-import pl.ninozaur.audiobooks.audio.Pause
-import pl.ninozaur.audiobooks.data.Track
-
-import pl.ninozaur.audiobooks.chapters.partTitles
-import pl.ninozaur.audiobooks.metadata.firstAuthor
-
-import pl.ninozaur.audiobooks.playback.playOrPause
-
-import pl.ninozaur.audiobooks.playback.showsPause
-import pl.ninozaur.audiobooks.BuildConfig
-import pl.ninozaur.audiobooks.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -29,8 +12,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -70,6 +53,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -83,8 +67,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -93,9 +83,17 @@ import androidx.media3.session.MediaController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import pl.ninozaur.audiobooks.BuildConfig
+import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.audio.Pause
+import pl.ninozaur.audiobooks.chapters.partTitles
+import pl.ninozaur.audiobooks.data.Track
+import pl.ninozaur.audiobooks.metadata.firstAuthor
 import pl.ninozaur.audiobooks.playback.PlayerUi
+import pl.ninozaur.audiobooks.playback.playOrPause
 import pl.ninozaur.audiobooks.playback.setSleep
+import pl.ninozaur.audiobooks.playback.showsPause
 import pl.ninozaur.audiobooks.playback.sleepOff
 
 private val SPEEDS = listOf(0.8f, 0.9f, 1f, 1.1f, 1.2f, 1.3f, 1.5f, 1.75f, 2f)
@@ -331,7 +329,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
             dragging = null
           },
           // No dot at the end of the track: the end of the chapter needs no marking.
-          track = { state -> androidx.compose.material3.SliderDefaults.Track(sliderState = state, drawStopIndicator = null) },
+          track = { state -> SliderDefaults.Track(sliderState = state, drawStopIndicator = null) },
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
           val pos = dragging?.let { from + (it * span).toLong() } ?: shown

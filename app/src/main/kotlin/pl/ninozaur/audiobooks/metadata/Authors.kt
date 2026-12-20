@@ -1,13 +1,12 @@
 package pl.ninozaur.audiobooks.metadata
 
-import pl.ninozaur.audiobooks.library.sortedNaturally
-
-import pl.ninozaur.audiobooks.library.alphabeticalKey
-import pl.ninozaur.audiobooks.library.normalizeTitle
-
+import androidx.annotation.StringRes
 import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.BookProgress
+import pl.ninozaur.audiobooks.library.alphabeticalKey
+import pl.ninozaur.audiobooks.library.normalizeTitle
+import pl.ninozaur.audiobooks.library.sortedNaturally
 
 /**
  * The first author of a book, in "First Last" form, for grouping the library.
@@ -113,7 +112,7 @@ fun surnameFirst(name: String): String {
 }
 
 /** How the library is ordered: by author surname or first name (grouped), or by title (one list). */
-enum class LibrarySort(@androidx.annotation.StringRes val label: Int) { SURNAME(R.string.sort_surname), FIRST_NAME(R.string.sort_first_name), TITLE(R.string.sort_title), ADDED(R.string.sort_added) }
+enum class LibrarySort(@StringRes val label: Int) { SURNAME(R.string.sort_surname), FIRST_NAME(R.string.sort_first_name), TITLE(R.string.sort_title), ADDED(R.string.sort_added) }
 
 /** A title split into series, number in it, and the book's own title. */
 data class SeriesTitle(val series: String?, val index: Float?, val title: String)

@@ -1,18 +1,5 @@
 package pl.ninozaur.audiobooks.chapters
 
-import pl.ninozaur.audiobooks.audio.LanguageWorker
-import pl.ninozaur.audiobooks.audio.Pause
-import pl.ninozaur.audiobooks.audio.PauseMaps
-import pl.ninozaur.audiobooks.audio.SpokenLanguage
-import pl.ninozaur.audiobooks.audio.Whisper
-import pl.ninozaur.audiobooks.audio.findPausesIn
-
-import pl.ninozaur.audiobooks.data.Book
-import pl.ninozaur.audiobooks.data.Chapter
-import pl.ninozaur.audiobooks.data.Listening
-import pl.ninozaur.audiobooks.remote.streamUrl
-
-import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
@@ -22,10 +9,24 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
-import java.io.IOException
+import org.json.JSONArray
+import org.json.JSONObject
 import pl.ninozaur.audiobooks.R
+import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.audio.LanguageWorker
+import pl.ninozaur.audiobooks.audio.Pause
+import pl.ninozaur.audiobooks.audio.PauseMaps
+import pl.ninozaur.audiobooks.audio.SpokenLanguage
+import pl.ninozaur.audiobooks.audio.Whisper
+import pl.ninozaur.audiobooks.audio.findPausesIn
+import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.data.Chapter
+import pl.ninozaur.audiobooks.data.Listening
 import pl.ninozaur.audiobooks.data.Track
+import pl.ninozaur.audiobooks.remote.streamUrl
+import java.io.IOException
+import kotlin.math.abs
 
 /**
  * Where to listen for a chapter announcement in a file: after its longest pauses only (chapter
@@ -43,13 +44,13 @@ fun chapterCandidates(pauses: List<Pause>, durationMs: Long, learned: List<Long>
     val lo = learned.min() * 7 / 10
     val hi = learned.max() * 14 / 10
     val typical = learned.sorted()[learned.size / 2]
-    usable.filter { it.lengthMs in lo..hi }.sortedBy { kotlin.math.abs(it.lengthMs - typical) } +
+    usable.filter { it.lengthMs in lo..hi }.sortedBy { abs(it.lengthMs - typical) } +
       usable.filter { it.lengthMs > hi }.sortedByDescending { it.lengthMs }.take(2)
   } else usable.sortedByDescending { it.lengthMs }
   val chosen = mutableListOf<Pause>()
   for (p in ranked) {
     if (chosen.size >= most) break
-    if (chosen.none { kotlin.math.abs(it.endMs - p.endMs) < 15_000 }) chosen += p
+    if (chosen.none { abs(it.endMs - p.endMs) < 15_000 }) chosen += p
   }
   return chosen.sortedBy { it.endMs }
 }
@@ -181,7 +182,7 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
         val pauses = PauseMaps.cached(applicationContext, t.uri)
           ?: findPausesIn(applicationContext, src, headers, t.durationMs, PauseMaps.SENTENCE_MS).also { PauseMaps.save(applicationContext, t.uri, it) }
         val near = pauses.filter { it.endMs in from..to && it.lengthMs >= 1_200 }
-          .sortedBy { p -> typical?.let { kotlin.math.abs(p.lengthMs - it) } ?: -p.lengthMs }
+          .sortedBy { p -> typical?.let { abs(p.lengthMs - it) } ?: -p.lengthMs }
         for (p in near) {
           if (missing.isEmpty() || budget-- <= 0) break
           val a = hear(src, headers, p.endMs, lang) ?: continue
@@ -247,13 +248,13 @@ class WhisperProgress(
   var gapsDone: Boolean = false,
 ) {
   fun save(context: Context, bookId: Long) {
-    val f = org.json.JSONObject()
+    val f = JSONObject()
     found.forEach { (track, list) ->
-      f.put(track.toString(), org.json.JSONArray().apply { list.forEach { put(org.json.JSONArray().put(it.startMs).put(it.title)) } })
+      f.put(track.toString(), JSONArray().apply { list.forEach { put(JSONArray().put(it.startMs).put(it.title)) } })
     }
-    val o = org.json.JSONObject().put("next", next).put("heard", heardMs).put("found", f).put("checked", checked)
-      .put("learned", org.json.JSONArray().apply { learned.forEach { put(it) } }).put("gapsDone", gapsDone)
-    candidates?.let { c -> o.put("pauses", org.json.JSONArray().apply { c.forEach { put(org.json.JSONArray().put(it.endMs).put(it.lengthMs)) } }) }
+    val o = JSONObject().put("next", next).put("heard", heardMs).put("found", f).put("checked", checked)
+      .put("learned", JSONArray().apply { learned.forEach { put(it) } }).put("gapsDone", gapsDone)
+    candidates?.let { c -> o.put("pauses", JSONArray().apply { c.forEach { put(JSONArray().put(it.endMs).put(it.lengthMs)) } }) }
     prefs(context).edit().putString(bookId.toString(), o.toString()).apply()
   }
 
@@ -263,7 +264,7 @@ class WhisperProgress(
     fun load(context: Context, bookId: Long): WhisperProgress {
       val json = prefs(context).getString(bookId.toString(), null) ?: return WhisperProgress()
       return runCatching {
-        val o = org.json.JSONObject(json)
+        val o = JSONObject(json)
         val f = o.getJSONObject("found")
         WhisperProgress(
           o.getInt("next"), o.getLong("heard"),

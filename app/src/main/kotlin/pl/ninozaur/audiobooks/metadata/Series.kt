@@ -1,9 +1,9 @@
 package pl.ninozaur.audiobooks.metadata
 
-import pl.ninozaur.audiobooks.library.normalizeTitle
-
 import pl.ninozaur.audiobooks.data.AppDatabase
 import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.library.normalizeTitle
+import kotlin.math.floor
 
 /** Books of one series: the same series name, language and first author. */
 private fun seriesKey(b: Book): String? {
@@ -21,7 +21,7 @@ suspend fun nextInSeries(db: AppDatabase, book: Book): Book? {
   val next = db.books().books()
     .filter { it.id != book.id && !it.finished && seriesKey(it) == key && (it.seriesIndex ?: -1f) > idx }
     .minByOrNull { it.seriesIndex!! } ?: return null
-  return next.takeIf { it.seriesIndex!! <= kotlin.math.floor(idx) + 1 }
+  return next.takeIf { it.seriesIndex!! <= floor(idx) + 1 }
 }
 
 /** A book the listener would read next in a series but doesn't have. */
@@ -36,7 +36,7 @@ fun missingNext(books: List<Book>): List<MissingNext> =
     val done = list.filter { it.finished }.maxOfOrNull { it.seriesIndex!! } ?: return@mapNotNull null
     // Something unfinished after it: the listener has the next book already.
     if (list.any { !it.finished && it.seriesIndex!! > done }) return@mapNotNull null
-    val n = kotlin.math.floor(done).toInt() + 1
+    val n = floor(done).toInt() + 1
     val b = list.first()
     MissingNext(list.groupingBy { it.series!! }.eachCount().maxBy { it.value }.key, b.author, n, "$key|$n")
   }
