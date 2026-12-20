@@ -302,6 +302,7 @@
     <string name="spoken_chapters">Find spoken chapters</string>
     <string name="spoken_chapters_sub">Listen for “Chapter 12” in long books without chapters, while charging</string>
     <string name="starting">Starting…</string>
+    <string name="megabytes_of">%1$s of %2$s MB</string>
     <string name="statistics">Statistics</string>
     <string name="stats_about_a_day">, about a day</string>
     <string name="stats_average">On average %1$s a day.</string>

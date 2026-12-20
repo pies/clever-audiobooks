@@ -55,9 +55,14 @@ class Downloads(private val context: Context, private val db: AppDatabase, priva
         .apply { if (have > 0) header("Range", "bytes=$have-") }
         .build()
       WebDav.client.newCall(req).execute().use { resp ->
-        if (!resp.isSuccessful) throw IOException("Server answered ${resp.code} for ${out.name}")
-        val append = resp.code == 206
-        copy(resp.body.byteStream(), part, append, if (append) have else 0, progress)
+        // Nothing past the end: the ".part" is the whole file already (the app was closed before
+        // it was renamed), if the server says the file is that long.
+        val whole = resp.code == 416 && have > 0 && resp.header("Content-Range") == "bytes */$have"
+        if (!whole) {
+          if (!resp.isSuccessful) throw IOException("Server answered ${resp.code} for ${out.name}")
+          val append = resp.code == 206
+          copy(resp.body.byteStream(), part, append, if (append) have else 0, progress)
+        }
       }
     } else {
       val input = context.contentResolver.openInputStream(u) ?: throw IOException("Can't open $uri")
@@ -249,7 +254,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val out = File(dir, fileName)
         app.downloads.fetch(t.uri, out) { bytes ->
           setProgress(workDataOf(KEY_DONE to done + bytes, KEY_TOTAL to total))
-          setForeground(applicationContext.progressNotification(nid, book.title, "%.0f of %.0f MB".format((done + bytes) / 1e6, total / 1e6), done + bytes, total))
+          setForeground(applicationContext.progressNotification(nid, book.title, applicationContext.getString(R.string.megabytes_of, "%.0f".format((done + bytes) / 1e6), "%.0f".format(total / 1e6)), done + bytes, total))
         }
         done += t.size
         // Saved per file, so playback switches to the local copy as soon as each one is there.
