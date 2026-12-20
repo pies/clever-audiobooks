@@ -1,8 +1,5 @@
 package pl.ninozaur.audiobooks.chapters
 
-import pl.ninozaur.audiobooks.audio.Whisper
-import pl.ninozaur.audiobooks.data.Book
-import pl.ninozaur.audiobooks.data.Chapter
 import pl.ninozaur.audiobooks.library.matches
 
 /**

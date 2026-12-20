@@ -5,7 +5,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.ninozaur.audiobooks.audio.Pause
 import pl.ninozaur.audiobooks.audio.findPauseRuns
-import pl.ninozaur.audiobooks.data.Chapter
 
 class ChapterCandidatesTest {
   @Test fun onlyTheLongestPausesApart() {

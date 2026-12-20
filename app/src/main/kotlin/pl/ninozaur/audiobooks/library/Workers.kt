@@ -25,10 +25,8 @@ import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.audio.LanguageWorker
-import pl.ninozaur.audiobooks.audio.Whisper
 import pl.ninozaur.audiobooks.chapters.WhisperChapterWorker
 import pl.ninozaur.audiobooks.metadata.LookupWorker
-import pl.ninozaur.audiobooks.metadata.authors
 import pl.ninozaur.audiobooks.sync.Backup
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap

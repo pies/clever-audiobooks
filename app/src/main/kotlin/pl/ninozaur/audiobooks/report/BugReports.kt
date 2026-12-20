@@ -10,13 +10,11 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import pl.ninozaur.audiobooks.App
 import pl.ninozaur.audiobooks.AppLanguage
 import pl.ninozaur.audiobooks.BuildConfig
 import pl.ninozaur.audiobooks.Settings
 import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
-import pl.ninozaur.audiobooks.data.Chapter
 import pl.ninozaur.audiobooks.metadata.LookupApi
 import pl.ninozaur.audiobooks.metadata.authors
 import pl.ninozaur.audiobooks.playback.SoundOption

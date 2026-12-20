@@ -78,7 +78,6 @@ import pl.ninozaur.audiobooks.library.sortedNaturally
 import pl.ninozaur.audiobooks.metadata.LibrarySort
 import pl.ninozaur.audiobooks.metadata.UNKNOWN_AUTHOR
 import pl.ninozaur.audiobooks.metadata.authorKey
-import pl.ninozaur.audiobooks.metadata.authors
 import pl.ninozaur.audiobooks.metadata.seriesGaps
 import pl.ninozaur.audiobooks.metadata.shelves
 import pl.ninozaur.audiobooks.metadata.surnameFirst

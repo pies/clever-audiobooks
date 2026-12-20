@@ -20,7 +20,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.Trail
-import pl.ninozaur.audiobooks.app
 import kotlin.math.pow
 import kotlin.math.sqrt
 

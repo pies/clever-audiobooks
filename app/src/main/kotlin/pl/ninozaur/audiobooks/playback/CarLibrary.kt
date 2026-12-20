@@ -11,7 +11,6 @@ import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.Track
 import pl.ninozaur.audiobooks.metadata.authorKey
-import pl.ninozaur.audiobooks.metadata.authors
 import pl.ninozaur.audiobooks.metadata.formatIndex
 import pl.ninozaur.audiobooks.metadata.searchBooks
 import pl.ninozaur.audiobooks.metadata.shelves

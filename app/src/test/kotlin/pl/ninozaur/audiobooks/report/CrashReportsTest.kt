@@ -4,7 +4,6 @@ import android.os.Looper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import pl.ninozaur.audiobooks.App
 import pl.ninozaur.audiobooks.BuildConfig
 
 class CrashReportsTest {

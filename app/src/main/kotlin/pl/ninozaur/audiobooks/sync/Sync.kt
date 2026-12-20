@@ -18,11 +18,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
-import pl.ninozaur.audiobooks.Settings
 import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
-import pl.ninozaur.audiobooks.data.Book
-import pl.ninozaur.audiobooks.data.Listening
 import java.io.File
 import java.io.IOException
 import java.util.UUID

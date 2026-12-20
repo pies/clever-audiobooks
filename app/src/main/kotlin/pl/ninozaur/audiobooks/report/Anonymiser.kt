@@ -2,12 +2,10 @@ package pl.ninozaur.audiobooks.report
 
 import org.json.JSONArray
 import org.json.JSONObject
-import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.library.Node
 import pl.ninozaur.audiobooks.library.matches
 import pl.ninozaur.audiobooks.library.normalizeTitle
 import pl.ninozaur.audiobooks.metadata.authorKey
-import pl.ninozaur.audiobooks.metadata.authors
 import java.net.URLDecoder
 import java.net.URLEncoder
 import java.security.SecureRandom

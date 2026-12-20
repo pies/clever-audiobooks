@@ -45,7 +45,6 @@ import kotlinx.coroutines.launch
 import pl.ninozaur.audiobooks.App
 import pl.ninozaur.audiobooks.BuildConfig
 import pl.ninozaur.audiobooks.R
-import pl.ninozaur.audiobooks.Settings
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.BookProgress

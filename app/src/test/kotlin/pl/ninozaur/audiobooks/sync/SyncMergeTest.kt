@@ -5,7 +5,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.sync.SyncMerge.Day
 

@@ -1,6 +1,5 @@
 package pl.ninozaur.audiobooks.metadata
 
-import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.Book
 import java.io.DataInputStream
 import java.io.EOFException

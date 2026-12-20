@@ -13,14 +13,12 @@ import pl.ninozaur.audiobooks.chapters.bookChapters
 import pl.ninozaur.audiobooks.chapters.parseAnnouncement
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.BookProgress
-import pl.ninozaur.audiobooks.data.Chapter
 import pl.ninozaur.audiobooks.data.Track
 import pl.ninozaur.audiobooks.metadata.MissingNext
 import pl.ninozaur.audiobooks.metadata.SeriesTitle
 import pl.ninozaur.audiobooks.metadata.authorKey
 import pl.ninozaur.audiobooks.metadata.authorNameKey
 import pl.ninozaur.audiobooks.metadata.authorSortKey
-import pl.ninozaur.audiobooks.metadata.authors
 import pl.ninozaur.audiobooks.metadata.canonicalAuthor
 import pl.ninozaur.audiobooks.metadata.canonicalTitle
 import pl.ninozaur.audiobooks.metadata.cleanAuthor

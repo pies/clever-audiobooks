@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.media3.common.C
 import androidx.media3.common.MediaMetadata
 import pl.ninozaur.audiobooks.R
-import pl.ninozaur.audiobooks.data.Chapter
 import pl.ninozaur.libs.media.PauseOnStopPlayer
 
 /**

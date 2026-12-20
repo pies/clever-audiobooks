@@ -8,7 +8,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.remote.RemoteEntry
 import pl.ninozaur.audiobooks.remote.RemoteFolders
 import java.io.File

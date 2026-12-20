@@ -2,7 +2,6 @@ package pl.ninozaur.audiobooks.metadata
 
 import androidx.annotation.StringRes
 import pl.ninozaur.audiobooks.R
-import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.BookProgress
 import pl.ninozaur.audiobooks.library.alphabeticalKey
 import pl.ninozaur.audiobooks.library.normalizeTitle

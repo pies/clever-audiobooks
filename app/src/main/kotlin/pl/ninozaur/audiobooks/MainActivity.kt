@@ -35,7 +35,6 @@ import androidx.media3.session.MediaController
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.library.ZipImportWorker
 import pl.ninozaur.audiobooks.playback.PlaybackService
 import pl.ninozaur.audiobooks.playback.playBook

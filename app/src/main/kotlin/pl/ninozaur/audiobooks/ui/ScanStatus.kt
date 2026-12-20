@@ -30,7 +30,6 @@ import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.audio.LanguageWorker
 import pl.ninozaur.audiobooks.chapters.WhisperChapterWorker
-import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.library.ChapterWorker
 import pl.ninozaur.audiobooks.library.DownloadWorker
 import pl.ninozaur.audiobooks.library.LibraryScanWorker

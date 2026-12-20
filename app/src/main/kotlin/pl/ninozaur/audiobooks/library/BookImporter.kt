@@ -21,7 +21,6 @@ import pl.ninozaur.audiobooks.chapters.ChapterReader
 import pl.ninozaur.audiobooks.chapters.bookChapters
 import pl.ninozaur.audiobooks.data.AppDatabase
 import pl.ninozaur.audiobooks.data.Book
-import pl.ninozaur.audiobooks.data.BookDao
 import pl.ninozaur.audiobooks.data.Chapter
 import pl.ninozaur.audiobooks.data.Track
 import pl.ninozaur.audiobooks.metadata.canonicalAuthor

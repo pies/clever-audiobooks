@@ -8,7 +8,6 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Timeline
 import pl.ninozaur.audiobooks.Settings
-import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.Chapter
 
 /**

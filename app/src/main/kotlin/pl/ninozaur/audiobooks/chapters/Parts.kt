@@ -6,11 +6,8 @@ import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.audio.Pause
 import pl.ninozaur.audiobooks.audio.PauseMaps
-import pl.ninozaur.audiobooks.audio.Whisper
-import pl.ninozaur.audiobooks.audio.findPausesIn
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.Chapter
-import pl.ninozaur.audiobooks.remote.streamUrl
 
 /**
  * Where parts start in a long file that has no chapters: about every 20–30 minutes, each after

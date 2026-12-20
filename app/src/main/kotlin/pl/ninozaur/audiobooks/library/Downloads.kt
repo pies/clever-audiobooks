@@ -25,7 +25,6 @@ import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.AppDatabase
 import pl.ninozaur.audiobooks.data.Book
-import pl.ninozaur.audiobooks.remote.Server
 import pl.ninozaur.audiobooks.remote.WebDav
 import pl.ninozaur.audiobooks.remote.streamUrl
 import java.io.File

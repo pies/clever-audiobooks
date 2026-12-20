@@ -1,7 +1,5 @@
 package pl.ninozaur.audiobooks.library
 
-import pl.ninozaur.audiobooks.data.Book
-import pl.ninozaur.audiobooks.data.Chapter
 import java.text.CollationKey
 import java.text.Collator
 import java.util.Locale

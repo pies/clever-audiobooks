@@ -41,7 +41,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.Trail
-import pl.ninozaur.audiobooks.metadata.authors
 import pl.ninozaur.audiobooks.report.BugReports
 import pl.ninozaur.audiobooks.report.CrashReports
 

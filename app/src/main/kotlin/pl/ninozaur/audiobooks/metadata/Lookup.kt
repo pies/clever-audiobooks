@@ -11,7 +11,6 @@ import androidx.work.WorkerParameters
 import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.audio.LanguageWorker
-import pl.ninozaur.audiobooks.audio.Whisper
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.Name
 import pl.ninozaur.audiobooks.library.normalizeTitle

@@ -22,7 +22,6 @@ import pl.ninozaur.audiobooks.audio.Whisper
 import pl.ninozaur.audiobooks.audio.findPausesIn
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.Chapter
-import pl.ninozaur.audiobooks.data.Listening
 import pl.ninozaur.audiobooks.data.Track
 import pl.ninozaur.audiobooks.remote.streamUrl
 import java.io.IOException

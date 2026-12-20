@@ -16,7 +16,6 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionToken
 import kotlinx.coroutines.delay
-import pl.ninozaur.audiobooks.Settings
 import pl.ninozaur.audiobooks.app
 
 /** What the UI shows about playback; refreshed from the MediaController. */

@@ -2,7 +2,6 @@ package pl.ninozaur.audiobooks.chapters
 
 import pl.ninozaur.audiobooks.audio.Mp4Atom
 import pl.ninozaur.audiobooks.audio.mp4Atoms
-import pl.ninozaur.audiobooks.data.Chapter
 import pl.ninozaur.audiobooks.library.extension
 import pl.ninozaur.audiobooks.metadata.id3Text
 import java.io.IOException
