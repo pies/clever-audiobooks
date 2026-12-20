@@ -21,7 +21,8 @@ import kotlinx.coroutines.launch
 /**
  * A sleep timer in the manner of Smart AudioBook Player:
  * - it counts down only while the book plays;
- * - over the last [fadeMs] the volume fades out, slowly at first;
+ * - over the last [fadeMs] the volume fades out, slowly at first (not when it stops at the end
+ *   of the chapter);
  * - at the end playback pauses, the volume comes back, and the book steps back [rewindMs];
  * - shaking the phone while it runs starts it over (with a short buzz), and shaking it within
  *   [graceMs] after it stopped plays on with a fresh timer.
@@ -165,8 +166,10 @@ class SleepTimer(
         }
       }
       remainingMs = left
-      // A curve, not a line: most of the drop comes at the end, like falling asleep.
-      player.volume = if (left < fadeMs) (left.toFloat() / fadeMs).coerceIn(0f, 1f).pow(1.5f) else 1f
+      // A curve, not a line: most of the drop comes at the end, like falling asleep. Not at the end
+      // of a chapter: that ends by itself, and its last words shouldn't be lost in a fade.
+      val fades = durationMs != END_OF_CHAPTER
+      player.volume = if (fades && left < fadeMs) (left.toFloat() / fadeMs).coerceIn(0f, 1f).pow(1.5f) else 1f
       val chapterOver = durationMs == END_OF_CHAPTER && player.currentMediaItemIndex != chapterIndex
       if (left <= 0 || chapterOver) {
         finish()
