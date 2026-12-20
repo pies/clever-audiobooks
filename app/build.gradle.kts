@@ -19,7 +19,7 @@ android {
     applicationId = "pl.ninozaur.audiobooks"
     minSdk = 26
     targetSdk = 37
-    versionCode = 5
+    versionCode = 6
     versionName = "1.0"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     // The lookup service: address and key from local.properties (not in git). Without them the
