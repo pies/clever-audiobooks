@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.data.Chapter
+
 import java.io.IOException
 import java.nio.ByteBuffer
 

@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.data.Chapter
+
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

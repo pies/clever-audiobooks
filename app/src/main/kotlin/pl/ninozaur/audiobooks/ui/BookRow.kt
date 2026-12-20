@@ -1,5 +1,8 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.playback.playOrPause
+import pl.ninozaur.audiobooks.remote.Shares
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,7 +69,7 @@ fun BookRow(
   val b = item.book
   // A book on a share that's out of reach, and not on the phone, can't play now: dimmed.
   val app = LocalContext.current.app
-  val reach by pl.ninozaur.audiobooks.remote.Shares.reachable.collectAsState()
+  val reach by Shares.reachable.collectAsState()
   val onPhone by app.fullyLocal.collectAsState()
   val playable = remember(reach, onPhone, b) { app.playableNow(b) }
   Row(
@@ -149,7 +152,7 @@ fun MiniPlayer(item: BookProgress, ui: PlayerUi, controller: MediaController?, o
         Text(item.book.title, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(ui.trackTitle, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
       }
-      IconButton(onClick = { pl.ninozaur.audiobooks.playback.playOrPause(controller, ui) }, colors = faintIconButtonColors()) {
+      IconButton(onClick = { playOrPause(controller, ui) }, colors = faintIconButtonColors()) {
         val pause = ui.showsPause()
         Icon(if (pause) Icons.Default.Pause else Icons.Default.PlayArrow, if (pause) stringResource(R.string.pause) else stringResource(R.string.play))
       }

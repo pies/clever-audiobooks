@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.playback
 
+import pl.ninozaur.audiobooks.Settings
+
 import pl.ninozaur.audiobooks.app
 import android.content.ComponentName
 import androidx.compose.runtime.Composable

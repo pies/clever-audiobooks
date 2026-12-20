@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.app
+
 import java.io.DataInputStream
 import java.io.EOFException
 import java.io.InputStream

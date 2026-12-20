@@ -1,5 +1,16 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.AppLanguage
+import pl.ninozaur.audiobooks.BugReports
+import pl.ninozaur.audiobooks.BuildConfig
+import pl.ninozaur.audiobooks.CrashReports
+import pl.ninozaur.audiobooks.Trail
+import pl.ninozaur.audiobooks.library.AutoDownloadWorker
+import pl.ninozaur.audiobooks.library.Backup
+import pl.ninozaur.audiobooks.library.Drive
+import pl.ninozaur.audiobooks.library.Sync
+import pl.ninozaur.audiobooks.library.WhisperChapterWorker
+
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.BugReport
 import pl.ninozaur.audiobooks.R
@@ -128,15 +139,15 @@ fun SettingsScreen(
     Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll).padding(bottom = 24.dp)) {
       // Language: the two choices by their own names, chosen on first start from the phone's.
       val activity = context as? android.app.Activity
-      val lang = remember { pl.ninozaur.audiobooks.AppLanguage.current(context) }
+      val lang = remember { AppLanguage.current(context) }
       Column(Modifier.padding(16.dp, 10.dp)) {
         Text(stringResource(R.string.language), style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          pl.ninozaur.audiobooks.AppLanguage.CHOICES.forEach { (tag, name) ->
+          AppLanguage.CHOICES.forEach { (tag, name) ->
             FilterChip(
               selected = tag == lang,
-              onClick = { if (tag != lang && activity != null) pl.ninozaur.audiobooks.AppLanguage.set(activity, tag) },
+              onClick = { if (tag != lang && activity != null) AppLanguage.set(activity, tag) },
               label = { Text(name) },
             )
           }
@@ -154,7 +165,7 @@ fun SettingsScreen(
         uri ?: return@rememberLauncherForActivityResult
         scope.launch {
           val result = runCatching {
-            val json = pl.ninozaur.audiobooks.library.Backup.export(context)
+            val json = Backup.export(context)
             withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri)?.use { it.write(json.toByteArray()) } }
           }
           Toast.makeText(context, if (result.isSuccess) context.getString(R.string.saved) else context.getString(R.string.could_not_save, result.exceptionOrNull()?.message ?: ""), Toast.LENGTH_LONG).show()
@@ -165,7 +176,7 @@ fun SettingsScreen(
         scope.launch {
           val result = runCatching {
             val json = withContext(Dispatchers.IO) { context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } } ?: error(context.getString(R.string.cannot_read))
-            pl.ninozaur.audiobooks.library.Backup.import(context, json)
+            Backup.import(context, json)
           }
           val msg = result.fold(
             { r -> context.resources.getQuantityString(R.plurals.imported_updated, r.updated, r.updated) + if (r.waiting > 0) context.resources.getQuantityString(R.plurals.imported_waiting, r.waiting, r.waiting) else "" },
@@ -239,7 +250,7 @@ fun SettingsScreen(
       }
       SwitchRow(stringResource(R.string.auto_download), stringResource(R.string.auto_download_sub), autoDownload) {
         autoDownload = it; s.autoDownload = it
-        if (it) pl.ninozaur.audiobooks.library.AutoDownloadWorker.start(context)
+        if (it) AutoDownloadWorker.start(context)
       }
       SwitchRow(stringResource(R.string.remove_finished), stringResource(R.string.remove_finished_sub), removeFinished) { removeFinished = it; s.removeFinishedDownloads = it }
       val used = remember { app.downloads.booksDir.walkTopDown().filter { it.isFile }.sumOf { it.length() } }
@@ -255,7 +266,7 @@ fun SettingsScreen(
       SwitchRow(stringResource(R.string.detect_language), stringResource(R.string.detect_language_sub), language) { language = it; s.languageDetection = it }
       SwitchRow(stringResource(R.string.spoken_chapters), stringResource(R.string.spoken_chapters_sub), whisperChapters) {
         whisperChapters = it; s.whisperChapters = it
-        if (it) pl.ninozaur.audiobooks.library.WhisperChapterWorker.start(context)
+        if (it) WhisperChapterWorker.start(context)
       }
 
       Section(stringResource(R.string.settings_about))
@@ -263,16 +274,16 @@ fun SettingsScreen(
       var reporting by remember { mutableStateOf(false) }
       LinkRow(Icons.Default.BugReport, stringResource(R.string.settings_report), stringResource(R.string.settings_report_sub)) { reporting = true }
       if (reporting) {
-        val crash by pl.ninozaur.audiobooks.CrashReports.last.collectAsState()
+        val crash by CrashReports.last.collectAsState()
         val sent = stringResource(R.string.report_sent)
         ReportDialog(crash) { ok ->
           reporting = false
-          if (ok && pl.ninozaur.audiobooks.BugReports.toService) android.widget.Toast.makeText(context, sent, android.widget.Toast.LENGTH_SHORT).show()
+          if (ok && BugReports.toService) android.widget.Toast.makeText(context, sent, android.widget.Toast.LENGTH_SHORT).show()
         }
       }
       var activityLog by remember { mutableStateOf(s.activityLog) }
       SwitchRow(stringResource(R.string.activity_log), stringResource(R.string.activity_log_sub), activityLog) {
-        activityLog = it; s.activityLog = it; pl.ninozaur.audiobooks.Trail.setEnabled(it)
+        activityLog = it; s.activityLog = it; Trail.setEnabled(it)
       }
       LinkRow(Icons.Default.Info, stringResource(R.string.privacy_policy), stringResource(R.string.privacy_policy_sub)) {
         open("https://github.com/pies/clever-audiobooks/blob/main/PRIVACY.md")
@@ -281,7 +292,7 @@ fun SettingsScreen(
         open("https://github.com/pies/clever-audiobooks")
       }
       Text(
-        stringResource(R.string.version, pl.ninozaur.audiobooks.BuildConfig.VERSION_NAME),
+        stringResource(R.string.version, BuildConfig.VERSION_NAME),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
@@ -343,21 +354,21 @@ private fun ChipRow(title: String, values: List<Long>, selected: Long, label: @C
 private fun SyncRow() {
   val context = LocalContext.current
   val scope = androidx.compose.runtime.rememberCoroutineScope()
-  val status by pl.ninozaur.audiobooks.library.Sync.status.collectAsState()
+  val status by Sync.status.collectAsState()
   var asking by remember { mutableStateOf(false) }
   fun failed(e: Throwable) = Toast.makeText(context, context.getString(R.string.could_not_sign_in, e.message ?: e.javaClass.simpleName), Toast.LENGTH_LONG).show()
   val signIn = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { r ->
     runCatching { com.google.android.gms.auth.api.identity.Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(r.data) }
-      .onSuccess { res -> res.accessToken?.let { t -> scope.launch { pl.ninozaur.audiobooks.library.Sync.turnOn(context, t) } } }
+      .onSuccess { res -> res.accessToken?.let { t -> scope.launch { Sync.turnOn(context, t) } } }
       .onFailure(::failed)
   }
   fun startSignIn() {
     scope.launch {
-      runCatching { pl.ninozaur.audiobooks.library.Drive.authorize(context, null) }
+      runCatching { Drive.authorize(context, null) }
         .onSuccess { res ->
           val pending = res.pendingIntent
           if (res.hasResolution() && pending != null) signIn.launch(androidx.activity.result.IntentSenderRequest.Builder(pending.intentSender).build())
-          else res.accessToken?.let { pl.ninozaur.audiobooks.library.Sync.turnOn(context, it) }
+          else res.accessToken?.let { Sync.turnOn(context, it) }
         }
         .onFailure(::failed)
     }
@@ -390,10 +401,10 @@ private fun SyncRow() {
         }
       },
       confirmButton = {
-        TextButton(onClick = { asking = false; pl.ninozaur.audiobooks.library.Sync.soon(context, 0) }) { Text(stringResource(R.string.sync_now)) }
+        TextButton(onClick = { asking = false; Sync.soon(context, 0) }) { Text(stringResource(R.string.sync_now)) }
       },
       dismissButton = {
-        TextButton(onClick = { asking = false; scope.launch { pl.ninozaur.audiobooks.library.Sync.turnOff(context) } }) { Text(stringResource(R.string.sync_stop)) }
+        TextButton(onClick = { asking = false; scope.launch { Sync.turnOff(context) } }) { Text(stringResource(R.string.sync_stop)) }
       },
     )
   }

@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.library.authors
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box

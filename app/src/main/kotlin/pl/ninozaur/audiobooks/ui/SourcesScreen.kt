@@ -1,5 +1,9 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.remote.Server
+import pl.ninozaur.audiobooks.remote.Shares
+import pl.ninozaur.audiobooks.remote.SmbPath
+
 import pl.ninozaur.audiobooks.R
 import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.height
@@ -77,8 +81,8 @@ fun SourcesScreen(onBack: () -> Unit, onAddShare: () -> Unit) {
   val scope = rememberCoroutineScope()
   var sources by remember { mutableStateOf(settings.sources) }
   var libraryFolder by remember { mutableStateOf(settings.libraryFolder) }
-  var editing by remember { mutableStateOf<pl.ninozaur.audiobooks.remote.Server?>(null) }
-  val reach by pl.ninozaur.audiobooks.remote.Shares.reachable.collectAsState()
+  var editing by remember { mutableStateOf<Server?>(null) }
+  val reach by Shares.reachable.collectAsState()
   val addFolder = rememberFolderPicker {
     sources = settings.sources
     libraryFolder = settings.libraryFolder
@@ -121,7 +125,7 @@ fun SourcesScreen(onBack: () -> Unit, onAddShare: () -> Unit) {
               if (lost) Text(stringResource(R.string.needs_access), color = MaterialTheme.colorScheme.error)
               else if (s.isRemote) {
                 val server = settings.serverFor(s.uri)
-                val up = remember(reach, server) { server?.let { pl.ninozaur.audiobooks.remote.Shares.isReachable(it) } ?: true }
+                val up = remember(reach, server) { server?.let { Shares.isReachable(it) } ?: true }
                 val viaAway = server != null && server.altUrl.isNotBlank() && reach[server.baseUrl] == false && reach[server.altUrl] == true
                 Column {
                   Text(s.uri)
@@ -170,7 +174,7 @@ fun SourcesScreen(onBack: () -> Unit, onAddShare: () -> Unit) {
     AwayAddressDialog(server, onDismiss = { editing = null }) { alt ->
       settings.saveServer(server.copy(altUrl = alt))
       editing = null
-      pl.ninozaur.audiobooks.remote.Shares.recheck()
+      Shares.recheck()
     }
   }
 }
@@ -181,9 +185,9 @@ fun SourcesScreen(onBack: () -> Unit, onAddShare: () -> Unit) {
  * addresses, and scanning for new books happens at home.
  */
 @Composable
-private fun AwayAddressDialog(server: pl.ninozaur.audiobooks.remote.Server, onDismiss: () -> Unit, onSave: (String) -> Unit) {
+private fun AwayAddressDialog(server: Server, onDismiss: () -> Unit, onSave: (String) -> Unit) {
   var text by remember { mutableStateOf(server.altUrl) }
-  val address = if (server.isSmb) pl.ninozaur.audiobooks.remote.SmbPath.fromInput(text) ?: text.trim() else text.trim()
+  val address = if (server.isSmb) SmbPath.fromInput(text) ?: text.trim() else text.trim()
   val ok = address.isEmpty() || (if (server.isSmb) address.startsWith("smb://") else address.startsWith("http"))
   AlertDialog(
     onDismissRequest = onDismiss,

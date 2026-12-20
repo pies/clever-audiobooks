@@ -1,5 +1,10 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.library.ChapterWorker
+import pl.ninozaur.audiobooks.library.LanguageWorker
+import pl.ninozaur.audiobooks.library.WhisperChapterWorker
+
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -52,11 +57,11 @@ fun ScanStatus(atBottomEdge: Boolean = true, onClick: () -> Unit = {}) {
   val wm = WorkManager.getInstance(context)
   val scans by remember { wm.getWorkInfosByTagFlow(LibraryScanWorker.TAG) }.collectAsState(initial = emptyList())
   val lookups by remember { wm.getWorkInfosForUniqueWorkFlow("lookup") }.collectAsState(initial = emptyList())
-  val listening by remember { wm.getWorkInfosForUniqueWorkFlow(pl.ninozaur.audiobooks.library.LanguageWorker.NAME) }.collectAsState(initial = emptyList())
-  val listen = listening.firstOrNull { it.state == WorkInfo.State.RUNNING }?.progress?.getString(pl.ninozaur.audiobooks.library.LanguageWorker.KEY_STATUS)
-  val chapterWork by remember { wm.getWorkInfosForUniqueWorkFlow(pl.ninozaur.audiobooks.library.ChapterWorker.NAME) }.collectAsState(initial = emptyList())
-  val whisperWork by remember { wm.getWorkInfosByTagFlow(pl.ninozaur.audiobooks.library.WhisperChapterWorker.TAG) }.collectAsState(initial = emptyList())
-  val chapterStatus = (chapterWork + whisperWork).firstOrNull { it.state == WorkInfo.State.RUNNING }?.progress?.getString(pl.ninozaur.audiobooks.library.ChapterWorker.KEY_STATUS)
+  val listening by remember { wm.getWorkInfosForUniqueWorkFlow(LanguageWorker.NAME) }.collectAsState(initial = emptyList())
+  val listen = listening.firstOrNull { it.state == WorkInfo.State.RUNNING }?.progress?.getString(LanguageWorker.KEY_STATUS)
+  val chapterWork by remember { wm.getWorkInfosForUniqueWorkFlow(ChapterWorker.NAME) }.collectAsState(initial = emptyList())
+  val whisperWork by remember { wm.getWorkInfosByTagFlow(WhisperChapterWorker.TAG) }.collectAsState(initial = emptyList())
+  val chapterStatus = (chapterWork + whisperWork).firstOrNull { it.state == WorkInfo.State.RUNNING }?.progress?.getString(ChapterWorker.KEY_STATUS)
   val toLookUp by remember { context.app.db.books().observeToLookUp() }.collectAsState(initial = 0)
   val scan = scans.firstOrNull { it.state == WorkInfo.State.RUNNING }
   val lookingUp = toLookUp > 0 && lookups.any { it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED }

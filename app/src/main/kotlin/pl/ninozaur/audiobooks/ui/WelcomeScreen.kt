@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.library.LibraryScanWorker
+
 import android.Manifest
 import android.app.Activity
 import android.os.Build
@@ -97,7 +99,7 @@ fun WelcomeScreen(onDone: () -> Unit, onSharedFolder: () -> Unit, startPage: Int
       }
       result.onFailure { Toast.makeText(context, context.getString(R.string.could_not_import, it.message ?: ""), Toast.LENGTH_LONG).show() }
       // The backup's settings may include folders: their books are scanned and placed.
-      if (result.isSuccess) { pl.ninozaur.audiobooks.library.LibraryScanWorker.start(context); sources = context.app.settings.sources }
+      if (result.isSuccess) { LibraryScanWorker.start(context); sources = context.app.settings.sources }
     }
   }
 

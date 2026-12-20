@@ -1,5 +1,11 @@
 package pl.ninozaur.audiobooks.data
 
+import pl.ninozaur.audiobooks.Settings
+import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.library.Whisper
+import pl.ninozaur.audiobooks.playback.Sound
+import pl.ninozaur.audiobooks.remote.isShareUri
+
 import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
@@ -56,7 +62,7 @@ data class Book(
   @ColumnInfo(defaultValue = "0") val whisperChecked: Boolean = false,
   /** When it was finished (0: not finished). */
   @ColumnInfo(defaultValue = "0") val finishedAt: Long = 0,
-  /** The book's own sound options ([pl.ninozaur.audiobooks.playback.Sound] as JSON); null: the defaults. */
+  /** The book's own sound options ([Sound] as JSON); null: the defaults. */
   val audio: String? = null,
   /** Hidden by the user: not in the library, on the bedside table, in the car or in search (Settings lists them). */
   @ColumnInfo(defaultValue = "0") val hidden: Boolean = false,
@@ -66,7 +72,7 @@ data class Book(
   val carSpeed: Float? = null,
 ) {
   val isDownloaded: Boolean get() = localDir != null
-  val isRemote: Boolean get() = pl.ninozaur.audiobooks.remote.isShareUri(sourceKey)
+  val isRemote: Boolean get() = isShareUri(sourceKey)
 }
 
 /** One file of a book. [localUri] is the downloaded copy, played instead of [uri] when present. */

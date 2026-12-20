@@ -1,5 +1,9 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.App
+import pl.ninozaur.audiobooks.Settings
+import pl.ninozaur.audiobooks.data.Book
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -47,7 +51,7 @@ import pl.ninozaur.audiobooks.library.DownloadWorker
 import pl.ninozaur.audiobooks.library.firstAuthor
 
 /** Says a book was hidden, with Undo, which shows it again. */
-fun undoHide(scope: kotlinx.coroutines.CoroutineScope, snackbar: SnackbarHostState, app: pl.ninozaur.audiobooks.App, book: pl.ninozaur.audiobooks.data.Book) {
+fun undoHide(scope: kotlinx.coroutines.CoroutineScope, snackbar: SnackbarHostState, app: App, book: Book) {
   scope.launch {
     val r = snackbar.showSnackbar(app.getString(R.string.hidden_snack, book.title), actionLabel = app.getString(R.string.undo), duration = SnackbarDuration.Long)
     if (r == SnackbarResult.ActionPerformed) app.db.books().setHidden(book.id, false)
@@ -56,7 +60,7 @@ fun undoHide(scope: kotlinx.coroutines.CoroutineScope, snackbar: SnackbarHostSta
 
 /** What can be done with a book: choose a cover; download or remove the download of one on a share. */
 @Composable
-fun BookActions(item: BookProgress, downloading: Map<Long, Float>, onDismiss: () -> Unit, onHide: (pl.ninozaur.audiobooks.data.Book) -> Unit = {}) {
+fun BookActions(item: BookProgress, downloading: Map<Long, Float>, onDismiss: () -> Unit, onHide: (Book) -> Unit = {}) {
   val context = LocalContext.current
   val app = context.app
   val scope = rememberCoroutineScope()

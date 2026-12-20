@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.data.BookDao
+
 import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.media.MediaMetadataRetriever
@@ -189,7 +191,7 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
       // An MP3's own header has its exact length; Android guesses it for files on a share.
       if (uri.extension() == "mp3") runCatching { files.openStream(uri)?.use { mp3HeaderDurationMs(it.buffered()) } }.getOrNull()?.let { duration = it }
       if (duration <= 0) duration = files.extractorDuration(uri)
-      // Or the player learned it ([pl.ninozaur.audiobooks.data.BookDao.setUnknownDuration]).
+      // Or the player learned it ([BookDao.setUnknownDuration]).
       if (duration <= 0) duration = old?.durationMs ?: 0
       Track(bookId = 0, idx = i, uri = uri, title = title, durationMs = duration, size = size)
     }

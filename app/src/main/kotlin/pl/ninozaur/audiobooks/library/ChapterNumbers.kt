@@ -1,5 +1,8 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.data.Chapter
+
 /**
  * Spoken chapter announcements made tidy: "Rozdział trzeci. Bob." → "Rozdział 3. Bob",
  * "chapter twenty-eight. It's been three days." → "Chapter 28". Numbers let the chapter search

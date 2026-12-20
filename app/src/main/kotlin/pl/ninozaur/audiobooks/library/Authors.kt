@@ -1,5 +1,9 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.R
+import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.data.BookProgress
+
 /**
  * The first author of a book, in "First Last" form, for grouping the library.
  *
@@ -29,15 +33,15 @@ fun authors(author: String?): List<String> {
 fun groupAuthors(authorTags: List<String?>): List<String?> {
   // Each name reduced once: a large library has the same few hundred authors many times over.
   val keys = HashMap<String, String>()
-  fun authorKey(name: String) = keys.getOrPut(name) { pl.ninozaur.audiobooks.library.authorKey(name) }
-  val lists = authorTags.map { tag -> authors(tag).distinctBy(::authorKey) }
+  fun key(name: String) = keys.getOrPut(name) { authorKey(name) }
+  val lists = authorTags.map { tag -> authors(tag).distinctBy(::key) }
   // Spellings that differ only in dots, case or a title ("Iain M. Banks", "Professor Brian Cox")
   // are one author, shown in the spelling used most (the shorter one on a tie).
-  val counts = lists.flatten().groupingBy(::authorKey).eachCount()
-  val spelling = lists.flatten().groupBy(::authorKey).mapValues { (_, v) ->
+  val counts = lists.flatten().groupingBy(::key).eachCount()
+  val spelling = lists.flatten().groupBy(::key).mapValues { (_, v) ->
     v.groupingBy { it }.eachCount().entries.sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key.length }).first().key
   }
-  return lists.map { names -> names.maxByOrNull { counts[authorKey(it)] ?: 0 }?.let { spelling[authorKey(it)] } }
+  return lists.map { names -> names.maxByOrNull { counts[key(it)] ?: 0 }?.let { spelling[key(it)] } }
 }
 
 private val HONORIFIC = Regex("^((professor|prof|dr|sir|dame|lord|lady|ks|mgr|inż)\\.?\\s+)+", RegexOption.IGNORE_CASE)
@@ -104,7 +108,7 @@ fun surnameFirst(name: String): String {
 }
 
 /** How the library is ordered: by author surname or first name (grouped), or by title (one list). */
-enum class LibrarySort(@androidx.annotation.StringRes val label: Int) { SURNAME(pl.ninozaur.audiobooks.R.string.sort_surname), FIRST_NAME(pl.ninozaur.audiobooks.R.string.sort_first_name), TITLE(pl.ninozaur.audiobooks.R.string.sort_title), ADDED(pl.ninozaur.audiobooks.R.string.sort_added) }
+enum class LibrarySort(@androidx.annotation.StringRes val label: Int) { SURNAME(R.string.sort_surname), FIRST_NAME(R.string.sort_first_name), TITLE(R.string.sort_title), ADDED(R.string.sort_added) }
 
 /** A title split into series, number in it, and the book's own title. */
 data class SeriesTitle(val series: String?, val index: Float?, val title: String)
@@ -155,14 +159,14 @@ private fun parseSeriesRaw(title: String): SeriesTitle {
 fun formatIndex(i: Float): String = if (i == i.toInt().toFloat()) i.toInt().toString() else i.toString()
 
 /** One author's shelf: series (two books or more) in reading order, then the other books by title. */
-data class AuthorShelf(val author: String, val series: List<Pair<String, List<pl.ninozaur.audiobooks.data.BookProgress>>>, val others: List<pl.ninozaur.audiobooks.data.BookProgress>) {
+data class AuthorShelf(val author: String, val series: List<Pair<String, List<BookProgress>>>, val others: List<BookProgress>) {
   val count get() = series.sumOf { it.second.size } + others.size
 }
 
 const val UNKNOWN_AUTHOR = "Unknown author"
 
 /** Groups books by author (see [groupAuthors]) and, within an author, by series. */
-fun shelves(books: List<pl.ninozaur.audiobooks.data.BookProgress>, bySurname: Boolean = true): List<AuthorShelf> {
+fun shelves(books: List<BookProgress>, bySurname: Boolean = true): List<AuthorShelf> {
   val filedUnder = books.zip(groupAuthors(books.map { it.book.author })).associate { (b, a) -> b.book.id to (a ?: UNKNOWN_AUTHOR) }
   val byAuthor = books.groupBy { filedUnder.getValue(it.book.id) }
   // Each author's sort key worked out once, not at every comparison.

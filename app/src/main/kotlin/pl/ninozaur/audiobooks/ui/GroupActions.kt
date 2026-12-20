@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.data.Book
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
@@ -42,7 +44,7 @@ data class BookGroup(val title: String, val books: List<BookProgress>, val searc
  * where the listener is in each.
  */
 @Composable
-fun GroupActions(group: BookGroup, downloading: Map<Long, Float>, onDismiss: () -> Unit, onHidden: (List<pl.ninozaur.audiobooks.data.Book>) -> Unit) {
+fun GroupActions(group: BookGroup, downloading: Map<Long, Float>, onDismiss: () -> Unit, onHidden: (List<Book>) -> Unit) {
   val context = LocalContext.current
   val app = context.app
   val books = group.books.map { it.book }

@@ -1,5 +1,8 @@
 package pl.ninozaur.audiobooks.playback
 
+import pl.ninozaur.audiobooks.R
+import pl.ninozaur.audiobooks.app
+
 import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.hardware.Sensor
@@ -237,7 +240,7 @@ class SleepTimer(
     android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_MEDIA)
       .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
   ).build()
-  private val extendedSound = sounds.load(context, pl.ninozaur.audiobooks.R.raw.sleep_extended, 1)
+  private val extendedSound = sounds.load(context, R.raw.sleep_extended, 1)
 
   /** Says the timer starts over. */
   private fun chime() {

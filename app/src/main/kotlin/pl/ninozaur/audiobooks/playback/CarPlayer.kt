@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.playback
 
+import pl.ninozaur.audiobooks.data.Chapter
+
 import android.content.Context
 import androidx.media3.common.C
 import pl.ninozaur.libs.media.PauseOnStopPlayer

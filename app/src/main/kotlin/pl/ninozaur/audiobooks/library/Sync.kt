@@ -1,5 +1,9 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.Settings
+import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.data.Listening
+
 import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.os.Build

@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.remote.streamUrl
+
 import android.content.Context
 import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.Trail
@@ -40,7 +42,7 @@ suspend fun addParts(context: Context, book: Book): Int {
   val starts = tracks.map { t ->
     if (t.durationMs < WhisperChapterWorker.MIN_TRACK_MS) emptyList()
     else {
-      val src = pl.ninozaur.audiobooks.remote.streamUrl(t.playUri)
+      val src = streamUrl(t.playUri)
       val headers = context.app.settings.authFor(src)?.let { mapOf("Authorization" to it) }
       val pauses = PauseMaps.cached(context, t.uri)
         ?: findPausesIn(context, src, headers, t.durationMs, PauseMaps.SENTENCE_MS).also { PauseMaps.save(context, t.uri, it) }

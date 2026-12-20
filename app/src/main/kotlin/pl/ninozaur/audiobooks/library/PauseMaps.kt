@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.remote.isShareUri
+
 import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import java.io.DataInputStream
@@ -48,7 +50,7 @@ object PauseMaps {
    */
   fun forTrack(context: Context, track: Track): List<Pause>? {
     cached(context, track.uri)?.let { return it }
-    val local = track.localUri ?: track.uri.takeIf { !pl.ninozaur.audiobooks.remote.isShareUri(it) } ?: return null
+    val local = track.localUri ?: track.uri.takeIf { !isShareUri(it) } ?: return null
     val pauses = pausesFromFrames(context, local, null, track.durationMs, SENTENCE_MS) ?: return null
     save(context, track.uri, pauses)
     return pauses

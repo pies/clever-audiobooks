@@ -1,5 +1,10 @@
 package pl.ninozaur.audiobooks.data
 
+import pl.ninozaur.audiobooks.library.Whisper
+import pl.ninozaur.audiobooks.library.isCustomCover
+import pl.ninozaur.audiobooks.ui.markFinished
+import pl.ninozaur.audiobooks.ui.markNotStarted
+
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Transaction
@@ -297,7 +302,7 @@ interface BookDao {
         chaptersChecked = existing.chaptersChecked && oldTracks.map { it.uri to it.size } == newTracks.map { it.uri to it.size },
         whisperChecked = existing.whisperChecked && oldTracks.map { it.uri to it.size } == newTracks.map { it.uri to it.size },
         // A cover the user picked wins over whatever the files have.
-        coverUri = existing.coverUri?.takeIf { pl.ninozaur.audiobooks.library.isCustomCover(it) } ?: book.coverUri ?: existing.coverUri,
+        coverUri = existing.coverUri?.takeIf { isCustomCover(it) } ?: book.coverUri ?: existing.coverUri,
       )
     )
     deleteTracks(existing.id)

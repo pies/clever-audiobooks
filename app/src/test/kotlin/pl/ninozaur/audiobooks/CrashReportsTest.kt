@@ -20,14 +20,14 @@ class CrashReportsTest {
         at a.b(c)
 
       "main" prio=5 tid=1 Blocked
-        at pl.ninozaur.audiobooks.X.wait(X.kt:1)
+        at X.wait(X.kt:1)
         at android.os.Looper.loop(Looper.java:2)
 
       "worker" prio=5 tid=3
         at q.r(s)
     """.trimIndent()
     assertEquals(
-      listOf("\"main\" prio=5 tid=1 Blocked", "  at pl.ninozaur.audiobooks.X.wait(X.kt:1)", "  at android.os.Looper.loop(Looper.java:2)"),
+      listOf("\"main\" prio=5 tid=1 Blocked", "  at X.wait(X.kt:1)", "  at android.os.Looper.loop(Looper.java:2)"),
       CrashReports.mainThread(trace).lines(),
     )
   }

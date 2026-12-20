@@ -1,5 +1,8 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.BugReports
+import pl.ninozaur.audiobooks.CrashReports
+
 import androidx.compose.ui.res.pluralStringResource
 import pl.ninozaur.audiobooks.BuildConfig
 import pl.ninozaur.audiobooks.R
@@ -71,7 +74,7 @@ fun HomeScreen(
   onWork: () -> Unit,
 ) {
   val context = LocalContext.current
-  val crash by pl.ninozaur.audiobooks.CrashReports.last.collectAsState()
+  val crash by CrashReports.last.collectAsState()
   var reporting by remember { mutableStateOf(false) }
   val app = context.app
   val scope = rememberCoroutineScope()
@@ -133,7 +136,7 @@ fun HomeScreen(
                 Text(stringResource(R.string.crash_title), style = MaterialTheme.typography.titleSmall)
                 Text(stringResource(R.string.crash_text), style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.align(Alignment.End)) {
-                  TextButton(onClick = { pl.ninozaur.audiobooks.CrashReports.dismiss(context) }) { Text(stringResource(R.string.crash_dismiss)) }
+                  TextButton(onClick = { CrashReports.dismiss(context) }) { Text(stringResource(R.string.crash_dismiss)) }
                   TextButton(onClick = { reporting = true }) { Text(stringResource(R.string.crash_send)) }
                 }
               }
@@ -222,7 +225,7 @@ fun HomeScreen(
     val sent = stringResource(R.string.report_sent)
     ReportDialog(crash) { ok ->
       reporting = false
-      if (ok && pl.ninozaur.audiobooks.BugReports.toService) scope.launch { snackbar.showSnackbar(sent) }
+      if (ok && BugReports.toService) scope.launch { snackbar.showSnackbar(sent) }
     }
   }
   actionsFor?.let { item -> BookActions(item, downloading, onDismiss = { actionsFor = null }, onHide = { b -> undoHide(scope, snackbar, app, b) }) }

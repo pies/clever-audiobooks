@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.remote.WebDav
+
 import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.media.MediaCodec
@@ -155,7 +157,7 @@ private fun openAudio(context: Context, uri: String, headers: Map<String, String
   return when (u.scheme) {
     "http", "https" -> {
       val req = okhttp3.Request.Builder().url(uri).apply { headers?.forEach { (k, v) -> header(k, v) } }.build()
-      val resp = pl.ninozaur.audiobooks.remote.WebDav.client.newCall(req).execute()
+      val resp = WebDav.client.newCall(req).execute()
       if (resp.isSuccessful) resp.body.byteStream() else { resp.close(); null }
     }
     "file" -> java.io.File(u.path!!).inputStream()

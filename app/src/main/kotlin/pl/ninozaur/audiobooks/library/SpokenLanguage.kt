@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.remote.streamUrl
+
 import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.media.MediaCodec
@@ -182,7 +184,7 @@ class LanguageWorker(context: Context, params: WorkerParameters) : CoroutineWork
       setProgress(workDataOf(KEY_STATUS to applicationContext.getString(R.string.listening_language, done, total)))
       val track = dao.tracks(book.id).maxByOrNull { it.durationMs.coerceAtMost(60 * 60_000L) } ?: dao.tracks(book.id).firstOrNull()
       val result = try {
-        track?.let { t -> pl.ninozaur.audiobooks.remote.streamUrl(t.playUri).let { u -> spoken.detect(u, t.durationMs, app.settings.authFor(u)?.let { mapOf("Authorization" to it) }) } }
+        track?.let { t -> streamUrl(t.playUri).let { u -> spoken.detect(u, t.durationMs, app.settings.authFor(u)?.let { mapOf("Authorization" to it) }) } }
       } catch (e: IOException) {
         Trail.w("LanguageWorker", "${book.title}: ${e.message}")
         return Result.retry()

@@ -1,5 +1,14 @@
 package pl.ninozaur.audiobooks
 
+import pl.ninozaur.audiobooks.playback.playWhenReady
+import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.library.Sync
+import pl.ninozaur.audiobooks.ui.HiddenBooksScreen
+import pl.ninozaur.audiobooks.ui.SettingsScreen
+import pl.ninozaur.audiobooks.ui.StatsScreen
+import pl.ninozaur.audiobooks.ui.WelcomeScreen
+import pl.ninozaur.audiobooks.ui.WorkScreen
+
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -55,13 +64,13 @@ class MainActivity : ComponentActivity() {
   override fun onStart() {
     super.onStart()
     Trail.i("UI", "App opened")
-    pl.ninozaur.audiobooks.library.Sync.soon(this, 0)
+    Sync.soon(this, 0)
   }
 
   override fun onStop() {
     super.onStop()
     Trail.i("UI", "App left")
-    pl.ninozaur.audiobooks.library.Sync.soon(this, 5)
+    Sync.soon(this, 5)
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -175,8 +184,8 @@ class MainActivity : ComponentActivity() {
         c.prepare()
       }
       // Play pressed before the player was ready.
-      if (pl.ninozaur.audiobooks.playback.playWhenReady.value) {
-        pl.ninozaur.audiobooks.playback.playWhenReady.value = false
+      if (playWhenReady.value) {
+        playWhenReady.value = false
         if (pending == null) c.play()
       }
     }
@@ -214,7 +223,7 @@ class MainActivity : ComponentActivity() {
       }
     }
     when (screen) {
-      "welcome" -> pl.ninozaur.audiobooks.ui.WelcomeScreen(
+      "welcome" -> WelcomeScreen(
         onDone = { computerBack = "sources"; screen = "home" },
         onSharedFolder = { computerBack = "welcome"; screen = "computer" },
         startPage = if (computerBack == "welcome") 1 else 0,
@@ -223,7 +232,7 @@ class MainActivity : ComponentActivity() {
         settingsSection = section; settingsBack = "player"; screen = "settings"
       })
       "sources" -> SourcesScreen(onBack = { screen = "settings" }, onAddShare = { computerBack = "sources"; screen = "computer" })
-      "settings" -> pl.ninozaur.audiobooks.ui.SettingsScreen(
+      "settings" -> SettingsScreen(
         controller = controller,
         scrollTo = settingsSection,
         onBack = { screen = settingsBack },
@@ -232,9 +241,9 @@ class MainActivity : ComponentActivity() {
         onStats = { screen = "stats" },
         onHidden = { screen = "hidden" },
       )
-      "hidden" -> pl.ninozaur.audiobooks.ui.HiddenBooksScreen(onBack = { screen = "settings" })
-      "work" -> pl.ninozaur.audiobooks.ui.WorkScreen(onBack = { screen = workBack })
-      "stats" -> pl.ninozaur.audiobooks.ui.StatsScreen(onBack = { screen = "settings" })
+      "hidden" -> HiddenBooksScreen(onBack = { screen = "settings" })
+      "work" -> WorkScreen(onBack = { screen = workBack })
+      "stats" -> StatsScreen(onBack = { screen = "settings" })
       "computer" -> ComputerScreen(onBack = { screen = computerBack }, onAdded = { screen = if (computerBack == "welcome") "welcome" else "home" })
       "library" -> LibraryScreen(
         ui = ui,

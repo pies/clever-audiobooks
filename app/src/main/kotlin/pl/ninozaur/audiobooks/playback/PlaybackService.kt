@@ -1,5 +1,16 @@
 package pl.ninozaur.audiobooks.playback
 
+import pl.ninozaur.audiobooks.AppLanguage
+import pl.ninozaur.audiobooks.Settings
+import pl.ninozaur.audiobooks.data.Listening
+import pl.ninozaur.audiobooks.library.Pause
+import pl.ninozaur.audiobooks.library.Sync
+import pl.ninozaur.audiobooks.library.authors
+import pl.ninozaur.audiobooks.remote.Shares
+import pl.ninozaur.audiobooks.remote.SmbProxy
+import pl.ninozaur.audiobooks.remote.WebDav
+import pl.ninozaur.audiobooks.remote.streamUrl
+
 import pl.ninozaur.libs.media.CarButtons
 import pl.ninozaur.libs.media.CarSession
 import pl.ninozaur.libs.sound.smartRewindMs
@@ -104,7 +115,7 @@ class PlaybackService : MediaLibraryService() {
   /** Another device moved a book's place: if it's loaded here and paused, it goes there too. */
   private fun followSync() {
     scope.launch {
-      pl.ninozaur.audiobooks.library.Sync.placeMoved.collect { id ->
+      Sync.placeMoved.collect { id ->
         if (currentBookId() != id || player.isPlaying) return@collect
         val book = db.book(id) ?: return@collect
         if (book.trackIndex >= player.mediaItemCount) return@collect
@@ -130,19 +141,19 @@ class PlaybackService : MediaLibraryService() {
   /** Android Auto's connections: while there are any, the car's sound and speed play. */
   private val carControllers = mutableSetOf<MediaSession.ControllerInfo>()
 
-  override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(pl.ninozaur.audiobooks.AppLanguage.wrap(base))
+  override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(AppLanguage.wrap(base))
 
   override fun onCreate() {
     super.onCreate()
     // Shares are streamed over HTTP, with the login if the share has one; files and phone
     // folders go through the default sources.
     val http = OkHttpDataSource.Factory(
-      pl.ninozaur.audiobooks.remote.WebDav.client.newBuilder().addInterceptor { chain ->
+      WebDav.client.newBuilder().addInterceptor { chain ->
         val req = chain.request()
         val auth = app.settings.authFor(req.url.toString())
         // An address known not to answer fails at once, not after a minute of trying.
-        val uri = req.url.toString().let { pl.ninozaur.audiobooks.remote.SmbProxy.original(it) ?: it }
-        if (!pl.ninozaur.audiobooks.remote.Shares.answers(uri)) throw OutOfReach()
+        val uri = req.url.toString().let { SmbProxy.original(it) ?: it }
+        if (!Shares.answers(uri)) throw OutOfReach()
         chain.proceed(if (auth != null) req.newBuilder().header("Authorization", auth).build() else req)
       }.build()
     )
@@ -170,7 +181,7 @@ class PlaybackService : MediaLibraryService() {
 
       override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
         Trail.i(TAG, "${if (playWhenReady) "Play" else "Pause"} (${playWhenReadyReason(reason)})")
-        if (!playWhenReady) { pausedAt = System.currentTimeMillis(); pl.ninozaur.audiobooks.library.Sync.soon(this@PlaybackService); return }
+        if (!playWhenReady) { pausedAt = System.currentTimeMillis(); Sync.soon(this@PlaybackService); return }
         resumed()
       }
 
@@ -255,7 +266,7 @@ class PlaybackService : MediaLibraryService() {
   private fun followAvailable() {
     scope.launch {
       combine(
-        pl.ninozaur.audiobooks.remote.Shares.reachable, db.observeFullyLocal().distinctUntilChanged(), db.observeNextLocal().distinctUntilChanged(),
+        Shares.reachable, db.observeFullyLocal().distinctUntilChanged(), db.observeNextLocal().distinctUntilChanged(),
       ) { _, _, _ -> }.conflate().map { if (inCar()) car.available() else null }.distinctUntilChanged().collect { now ->
         if (now != null) carFolders.toList().forEach { carSession.notifyChildrenChanged(it, Int.MAX_VALUE, null) }
       }
@@ -450,7 +461,7 @@ class PlaybackService : MediaLibraryService() {
   private class ShareErrors : DefaultLoadErrorHandlingPolicy() {
     override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long {
       if (generateSequence<Throwable>(info.exception) { it.cause }.any { it is OutOfReach }) return C.TIME_UNSET
-      pl.ninozaur.audiobooks.remote.Shares.recheck()
+      Shares.recheck()
       return super.getRetryDelayMsFor(info)
     }
   }
@@ -477,7 +488,7 @@ class PlaybackService : MediaLibraryService() {
       // Only network trouble with a share's book; anything else the player reports itself.
       if (!book.isRemote || error.errorCode !in 2000..2999) return@launch
       Trail.i(TAG, "Share trouble with book $id: checking the shares")
-      pl.ninozaur.audiobooks.remote.Shares.check()
+      Shares.check()
       val playedFrom = player.currentMediaItem?.localConfiguration?.uri?.toString()
       val now = SystemClock.elapsedRealtime()
       // Another book was started while the share was checked.
@@ -485,8 +496,8 @@ class PlaybackService : MediaLibraryService() {
         Trail.i(TAG, "Share check for book $id done: ${if (otherPicked()) "another book was picked meanwhile" else "playing again by itself"}")
         return@launch
       }
-      val canTryAgain = pl.ninozaur.audiobooks.remote.streamUrl(track.playUri) != playedFrom ||
-        (track.localUri == null && pl.ninozaur.audiobooks.remote.Shares.isReachable(track.uri))
+      val canTryAgain = streamUrl(track.playUri) != playedFrom ||
+        (track.localUri == null && Shares.isReachable(track.uri))
       if (canTryAgain && !(retriedTrack == idx && now - retriedAt < 60_000)) {
         retriedTrack = idx
         retriedAt = now
@@ -498,7 +509,7 @@ class PlaybackService : MediaLibraryService() {
         player.prepare()
         return@launch
       }
-      val share = pl.ninozaur.audiobooks.remote.Shares.serverFor(track.uri)?.name ?: getString(R.string.the_shared_folder)
+      val share = Shares.serverFor(track.uri)?.name ?: getString(R.string.the_shared_folder)
       val onPhone = tracks.count { it.localUri != null }
       val message = getString(if (onPhone == 0) R.string.cant_reach_share else R.string.cant_reach_share_rest, share)
       Trail.w(TAG, "Book $id can't play: $message")
@@ -609,7 +620,7 @@ class PlaybackService : MediaLibraryService() {
   private var tracksNow: List<Track> = emptyList()
 
   /** The pause map of a file of the book playing, if it has been made. */
-  private fun pausesOf(track: Int): List<pl.ninozaur.audiobooks.library.Pause>? =
+  private fun pausesOf(track: Int): List<Pause>? =
     tracksNow.getOrNull(track)?.let { PauseMaps.cached(this, it.uri) }
 
   /** Makes the pause maps of a book's files on the phone, the one playing first (under a second an hour). */
@@ -631,7 +642,7 @@ class PlaybackService : MediaLibraryService() {
     val book = db.book(bookId) ?: return null
     val tracks = db.tracks(bookId)
     if (tracks.isEmpty()) return null
-    tracks[book.trackIndex.coerceIn(0, tracks.size - 1)].let { if (it.localUri == null) pl.ninozaur.audiobooks.remote.Shares.confirm(it.uri) }
+    tracks[book.trackIndex.coerceIn(0, tracks.size - 1)].let { if (it.localUri == null) Shares.confirm(it.uri) }
     val chapters = db.chapters(bookId)
     // The last wait is over: from here on nothing else runs before the player has the book.
     if (unless()) {

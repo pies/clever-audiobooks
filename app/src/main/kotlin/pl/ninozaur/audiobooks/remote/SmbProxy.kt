@@ -1,5 +1,9 @@
 package pl.ninozaur.audiobooks.remote
 
+import pl.ninozaur.audiobooks.app
+import pl.ninozaur.audiobooks.library.Whisper
+import pl.ninozaur.audiobooks.library.extension
+
 import pl.ninozaur.audiobooks.Trail
 import java.io.BufferedInputStream
 import java.io.InputStream

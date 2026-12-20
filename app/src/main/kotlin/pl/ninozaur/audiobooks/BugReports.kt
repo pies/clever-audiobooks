@@ -1,5 +1,10 @@
 package pl.ninozaur.audiobooks
 
+import pl.ninozaur.audiobooks.data.Chapter
+import pl.ninozaur.audiobooks.library.authors
+import pl.ninozaur.audiobooks.playback.SoundOption
+import pl.ninozaur.audiobooks.remote.WebDav
+
 import android.os.Build
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
@@ -50,7 +55,7 @@ object BugReports {
     .put("language", AppLanguage.current(context))
     .put("skipBackMs", s.skipBackMs).put("skipForwardMs", s.skipForwardMs).put("smartRewind", s.smartRewind)
     .put("sound", JSONObject().apply {
-      pl.ninozaur.audiobooks.playback.SoundOption.entries.forEach { o -> put(o.key, JSONObject().put("on", s.soundOn(o)).put("level", s.soundLevel(o))) }
+      SoundOption.entries.forEach { o -> put(o.key, JSONObject().put("on", s.soundOn(o)).put("level", s.soundLevel(o))) }
     })
     .put("sleepDurationMs", s.sleepDurationMs).put("sleepFadeMs", s.sleepFadeMs).put("sleepRewindMs", s.sleepRewindMs)
     .put("shakeToExtend", s.shakeToExtend).put("nightTimer", s.nightTimer).put("nightFrom", s.nightFrom).put("nightTo", s.nightTo)
@@ -126,7 +131,7 @@ object BugReports {
     fun paths(uri: String?) { uri?.let { Anonymiser.pathParts(it).forEach { p -> out += "path" to p } } }
     for (b in (dao.allCopies() + dao.hiddenBooks()).distinctBy { it.id }) {
       out += "book" to b.title
-      b.author?.let { a -> out += "author" to a; (a.split(',', ';', '&') + pl.ninozaur.audiobooks.library.authors(a)).forEach { out += "author" to it } }
+      b.author?.let { a -> out += "author" to a; (a.split(',', ';', '&') + authors(a)).forEach { out += "author" to it } }
       b.series?.let { out += "series" to it }
       paths(b.sourceKey); paths(b.localDir); paths(b.coverUri)
       for (t in dao.tracks(b.id)) { out += "file" to t.title; paths(t.uri); paths(t.localUri) }
@@ -191,7 +196,7 @@ object BugReports {
       .header("Content-Encoding", "gzip")
       .post(zipped.toRequestBody("application/json".toMediaType()))
       .build()
-    val client = pl.ninozaur.audiobooks.remote.WebDav.client.newBuilder().callTimeout(60, TimeUnit.SECONDS).build()
+    val client = WebDav.client.newBuilder().callTimeout(60, TimeUnit.SECONDS).build()
     runCatching { client.newCall(request).execute().use { it.isSuccessful.also { ok -> if (!ok) Trail.w("BugReport", "HTTP ${it.code}") } } }
       .onFailure { Trail.w("BugReport", "Can't send: ${it.message}") }
       .getOrDefault(false)

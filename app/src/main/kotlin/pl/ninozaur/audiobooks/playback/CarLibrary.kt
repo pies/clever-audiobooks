@@ -1,5 +1,8 @@
 package pl.ninozaur.audiobooks.playback
 
+import pl.ninozaur.audiobooks.library.authors
+import pl.ninozaur.audiobooks.remote.streamUrl
+
 import android.content.Context
 import android.net.Uri
 import android.os.Bundle
@@ -136,7 +139,7 @@ class CarLibrary(private val context: Context) {
 /** One file of a book, as the player's queue holds it. */
 internal fun trackItem(context: Context, book: Book, track: Track, name: String = track.title) = MediaItem.Builder()
   .setMediaId("book:${book.id}:${track.idx}")
-  .setUri(Uri.parse(pl.ninozaur.audiobooks.remote.streamUrl(track.playUri)))
+  .setUri(Uri.parse(streamUrl(track.playUri)))
   .setMediaMetadata(
     MediaMetadata.Builder()
       .setTitle(name)

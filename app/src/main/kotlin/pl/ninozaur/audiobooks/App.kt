@@ -1,5 +1,21 @@
 package pl.ninozaur.audiobooks
 
+import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.data.BookProgress
+import pl.ninozaur.audiobooks.library.AutoDownloadWorker
+import pl.ninozaur.audiobooks.library.LibraryFilter
+import pl.ninozaur.audiobooks.library.LibrarySort
+import pl.ninozaur.audiobooks.library.Sync
+import pl.ninozaur.audiobooks.library.Whisper
+import pl.ninozaur.audiobooks.library.matches
+import pl.ninozaur.audiobooks.library.mergeCopies
+import pl.ninozaur.audiobooks.library.relookWrongPolish
+import pl.ninozaur.audiobooks.playback.Sound
+import pl.ninozaur.audiobooks.playback.SoundOption
+import pl.ninozaur.audiobooks.remote.Shares
+import pl.ninozaur.audiobooks.remote.SmbProxy
+import pl.ninozaur.audiobooks.remote.isShareUri
+
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
@@ -31,7 +47,7 @@ class App : Application() {
    * straight away instead of an empty bedside table ("0 books") until their own read finishes.
    * Null until the first read.
    */
-  lateinit var library: kotlinx.coroutines.flow.StateFlow<List<pl.ninozaur.audiobooks.data.BookProgress>?>
+  lateinit var library: kotlinx.coroutines.flow.StateFlow<List<BookProgress>?>
   /** For work that must finish even when the screen that started it goes away. */
   val scope = kotlinx.coroutines.MainScope()
 
@@ -41,8 +57,8 @@ class App : Application() {
   }
 
   /** Whether a book can play right now: on the phone, or its share answers (a book on a share that's out of reach can't). */
-  fun playableNow(book: pl.ninozaur.audiobooks.data.Book): Boolean =
-    !book.isRemote || book.id in fullyLocal.value || pl.ninozaur.audiobooks.remote.Shares.isReachable(book.sourceKey)
+  fun playableNow(book: Book): Boolean =
+    !book.isRemote || book.id in fullyLocal.value || Shares.isReachable(book.sourceKey)
 
   override fun attachBaseContext(base: android.content.Context) = super.attachBaseContext(AppLanguage.wrap(base))
 
@@ -56,12 +72,12 @@ class App : Application() {
     Trail.init(filesDir, settings.activityLog)
     Trail.i("App", "Started: " + BugReports.about().lines().filter { it.isNotBlank() }.joinToString("; "))
     scope.launch(kotlinx.coroutines.Dispatchers.IO) { CrashReports.check(this@App, settings) }
-    scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { pl.ninozaur.audiobooks.library.relookWrongPolish(this@App) }.onFailure { Trail.w("Lookup", "Can't correct languages", it) } }
+    scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { relookWrongPolish(this@App) }.onFailure { Trail.w("Lookup", "Can't correct languages", it) } }
     // SMB files are played and read through a local proxy, which needs each share's login.
-    pl.ninozaur.audiobooks.remote.SmbProxy.serverFor = { settings.serverFor(it) }
+    SmbProxy.serverFor = { settings.serverFor(it) }
     // Which shares answer now, and by which address; checked again whenever the network changes.
-    pl.ninozaur.audiobooks.remote.Shares.servers = { settings.servers }
-    pl.ninozaur.audiobooks.remote.Shares.start(this, scope)
+    Shares.servers = { settings.servers }
+    Shares.start(this, scope)
     // Nothing counts as new before the library has ever been opened.
     if (settings.libraryBrowsedAt == 0L) settings.libraryBrowsedAt = System.currentTimeMillis()
     // Until the first scan with this rule: what was new when the library was last opened.
@@ -79,14 +95,14 @@ class App : Application() {
         b.coverUri?.startsWith("file:") == true && !java.io.File(android.net.Uri.parse(b.coverUri).path!!).exists()
       }.forEach { db.books().forgetCover(it.id) }
       // Copies of one book shown as one now, not at the next scan (after an update that matches them better).
-      runCatching { pl.ninozaur.audiobooks.library.mergeCopies(db) }.onFailure { Trail.w("App", "Merging copies", it) }
+      runCatching { mergeCopies(db) }.onFailure { Trail.w("App", "Merging copies", it) }
     }
     // Rescan on start unless a scan finished in the last 3 hours, and every few hours in the
     // background. (The library's refresh button, and new folders, scan straight away.)
     LibraryScanWorker.startIfStale(this)
     LibraryScanWorker.schedule(this)
-    pl.ninozaur.audiobooks.library.AutoDownloadWorker.schedule(this)
-    pl.ninozaur.audiobooks.library.Sync.init(this)
+    AutoDownloadWorker.schedule(this)
+    Sync.init(this)
   }
 
   companion object {
@@ -105,7 +121,7 @@ fun Context.needsAccess(source: Source): Boolean =
 
 /** A place the library lists books from: a phone folder (content:// tree) or a shared folder (http:// or smb://). */
 data class Source(val uri: String, val name: String) {
-  val isRemote: Boolean get() = pl.ninozaur.audiobooks.remote.isShareUri(uri)
+  val isRemote: Boolean get() = isShareUri(uri)
 }
 
 /** Small settings kept in SharedPreferences. */
@@ -190,15 +206,15 @@ class Settings(private val prefs: SharedPreferences) {
   var shakeToExtend by bool("shakeToExtend", true)
 
   /** The library's filter: the ticked choices (all of them: no filter). */
-  var libraryFilter: Set<pl.ninozaur.audiobooks.library.LibraryFilter>
+  var libraryFilter: Set<LibraryFilter>
     get() = prefs.getString("libraryFilter", null)?.split(',')
-      ?.mapNotNull { n -> pl.ninozaur.audiobooks.library.LibraryFilter.entries.firstOrNull { it.name == n } }?.toSet()
-      ?: pl.ninozaur.audiobooks.library.LibraryFilter.all
+      ?.mapNotNull { n -> LibraryFilter.entries.firstOrNull { it.name == n } }?.toSet()
+      ?: LibraryFilter.all
     set(v) = prefs.edit().putString("libraryFilter", v.joinToString(",") { it.name }).apply()
 
-  var librarySort: pl.ninozaur.audiobooks.library.LibrarySort
-    get() = runCatching { pl.ninozaur.audiobooks.library.LibrarySort.valueOf(prefs.getString("librarySort", null)!!) }
-      .getOrDefault(pl.ninozaur.audiobooks.library.LibrarySort.SURNAME)
+  var librarySort: LibrarySort
+    get() = runCatching { LibrarySort.valueOf(prefs.getString("librarySort", null)!!) }
+      .getOrDefault(LibrarySort.SURNAME)
     set(v) = prefs.edit().putString("librarySort", v.name).apply()
 
   /** Folded author and series headers in the library. */
@@ -211,7 +227,7 @@ class Settings(private val prefs: SharedPreferences) {
 
   var namingVersion by int("namingVersion", 1)
 
-  /** One-time corrections of the library done (see [pl.ninozaur.audiobooks.library.relookWrongPolish]). */
+  /** One-time corrections of the library done (see [relookWrongPolish]). */
   var libraryFixes by int("libraryFixes", 0)
 
   var lastBookId by long("lastBookId", -1)
@@ -231,14 +247,14 @@ class Settings(private val prefs: SharedPreferences) {
    * Sound options for books without their own: whether each is on for all books, and the level it
    * uses (also when turned on for one book).
    */
-  fun soundOn(o: pl.ninozaur.audiobooks.playback.SoundOption): Boolean = prefs.getBoolean("sound.on.${o.key}", false)
+  fun soundOn(o: SoundOption): Boolean = prefs.getBoolean("sound.on.${o.key}", false)
 
-  fun setSoundOn(o: pl.ninozaur.audiobooks.playback.SoundOption, on: Boolean) = prefs.edit().putBoolean("sound.on.${o.key}", on).apply()
+  fun setSoundOn(o: SoundOption, on: Boolean) = prefs.edit().putBoolean("sound.on.${o.key}", on).apply()
 
-  fun soundLevel(o: pl.ninozaur.audiobooks.playback.SoundOption): Int =
-    prefs.getInt("sound.level.${o.key}", if (o == pl.ninozaur.audiobooks.playback.SoundOption.SKIP) 1 else 2).coerceIn(1, o.max)
+  fun soundLevel(o: SoundOption): Int =
+    prefs.getInt("sound.level.${o.key}", if (o == SoundOption.SKIP) 1 else 2).coerceIn(1, o.max)
 
-  fun setSoundLevel(o: pl.ninozaur.audiobooks.playback.SoundOption, level: Int) = prefs.edit().putInt("sound.level.${o.key}", level).apply()
+  fun setSoundLevel(o: SoundOption, level: Int) = prefs.edit().putInt("sound.level.${o.key}", level).apply()
 
   // ---------- sleep ----------
   /** Start the sleep timer by itself when playback starts at night. */

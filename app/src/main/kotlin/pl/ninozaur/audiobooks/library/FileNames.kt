@@ -1,5 +1,8 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.data.Chapter
+
 // File names: which are audio and covers and how they sort; and a book's author from its tags.
 
 val AUDIO_EXTENSIONS = setOf("mp3", "m4a", "m4b", "aac", "ogg", "opus", "flac", "wav", "mka", "wma")

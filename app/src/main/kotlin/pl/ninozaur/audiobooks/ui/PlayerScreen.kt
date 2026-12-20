@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.playback.playOrPause
+
 import pl.ninozaur.audiobooks.playback.showsPause
 import pl.ninozaur.audiobooks.BuildConfig
 import pl.ninozaur.audiobooks.R
@@ -170,7 +172,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
       // The cover takes all the room the controls leave, which keeps them at the bottom.
       Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(Modifier.aspectRatio(1f, matchHeightConstraintsFirst = true), contentAlignment = Alignment.Center) {
-          Cover(book, Modifier.matchParentSize().clickable(onClickLabel = stringResource(if (ui.showsPause()) R.string.pause else R.string.play)) { pl.ninozaur.audiobooks.playback.playOrPause(controller, ui) })
+          Cover(book, Modifier.matchParentSize().clickable(onClickLabel = stringResource(if (ui.showsPause()) R.string.pause else R.string.play)) { playOrPause(controller, ui) })
           if (book != null && book?.coverUri == null) {
             FilledTonalButton(onClick = { choosingCover = true }, modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp)) {
               Icon(Icons.Default.AddPhotoAlternate, null, Modifier.padding(end = 8.dp))
@@ -346,7 +348,7 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
         IconButton(onClick = { controller?.seekBack() }, modifier = Modifier.size(56.dp), colors = faintIconButtonColors()) {
           Icon(backIcon(settings.skipBackMs), stringResource(R.string.back_seconds, (settings.skipBackMs / 1000).toInt()), Modifier.size(36.dp))
         }
-        FilledIconButton(onClick = { pl.ninozaur.audiobooks.playback.playOrPause(controller, ui) }, modifier = Modifier.size(72.dp)) {
+        FilledIconButton(onClick = { playOrPause(controller, ui) }, modifier = Modifier.size(72.dp)) {
           val pause = ui.showsPause()
           Icon(if (pause) Icons.Default.Pause else Icons.Default.PlayArrow, if (pause) stringResource(R.string.pause) else stringResource(R.string.play), Modifier.size(40.dp))
         }

@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks
 
+import pl.ninozaur.audiobooks.library.Sync
+
 import android.app.ActivityManager
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -39,7 +41,7 @@ object Diagnostics {
     part("shares") { shares(context) }
     part("work") { work(context) }
     part("battery") { battery(context) }
-    part("sync") { pl.ninozaur.audiobooks.library.Sync.describe(context) }
+    part("sync") { Sync.describe(context) }
     part("storage") { storage(context) }
     return out
   }

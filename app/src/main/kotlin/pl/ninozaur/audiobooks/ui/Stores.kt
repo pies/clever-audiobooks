@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.app
+
 import pl.ninozaur.audiobooks.R
 import androidx.compose.ui.res.stringResource
 import android.content.Context

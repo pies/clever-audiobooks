@@ -1,5 +1,10 @@
 package pl.ninozaur.audiobooks
 
+import pl.ninozaur.audiobooks.library.Node
+import pl.ninozaur.audiobooks.library.authorKey
+import pl.ninozaur.audiobooks.library.authors
+import pl.ninozaur.audiobooks.library.normalizeTitle
+
 import java.net.URLDecoder
 import java.net.URLEncoder
 import javax.crypto.Mac
@@ -59,8 +64,8 @@ class Anonymiser(secret: ByteArray, names: List<Pair<String, String>>) {
    */
   private fun forms(kind: String, name: String): List<String> = listOfNotNull(
     name,
-    pl.ninozaur.audiobooks.library.normalizeTitle(name),
-    if (kind == "author") pl.ninozaur.audiobooks.library.authorKey(name) else null,
+    normalizeTitle(name),
+    if (kind == "author") authorKey(name) else null,
     URLEncoder.encode(name, "UTF-8"),
     URLEncoder.encode(name, "UTF-8").replace("+", "%20"),
     uriEncode(name),

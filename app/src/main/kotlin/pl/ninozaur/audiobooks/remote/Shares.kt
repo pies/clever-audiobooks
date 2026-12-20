@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.remote
 
+import pl.ninozaur.audiobooks.library.LibraryScanWorker
+
 import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
 import android.Manifest
@@ -34,7 +36,7 @@ fun Context.needsLanAccess(): Boolean = Build.VERSION.SDK_INT >= 37 &&
 fun Context.lanAllowed() {
   Trail.i("Shares", "Local network allowed")
   Shares.recheck()
-  pl.ninozaur.audiobooks.library.LibraryScanWorker.start(this)
+  LibraryScanWorker.start(this)
 }
 
 /**

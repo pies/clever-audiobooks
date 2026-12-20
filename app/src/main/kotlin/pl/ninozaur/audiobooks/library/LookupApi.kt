@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.ui.Cover
+
 import pl.ninozaur.audiobooks.Trail
 import java.io.IOException
 import java.util.concurrent.TimeUnit

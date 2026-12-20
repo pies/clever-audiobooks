@@ -1,5 +1,10 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.data.Chapter
+import pl.ninozaur.audiobooks.data.Listening
+import pl.ninozaur.audiobooks.remote.streamUrl
+
 import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import androidx.work.Constraints
@@ -84,7 +89,7 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
   private suspend fun status(text: String) = setProgress(workDataOf(LanguageWorker.KEY_STATUS to text))
 
   /** Listens for a book's chapter announcements, saving how far it got as it goes. */
-  private suspend fun listen(book: pl.ninozaur.audiobooks.data.Book) {
+  private suspend fun listen(book: Book) {
     val lang = book.language?.takeIf { it == "pl" || it == "en" } ?: "auto"
     val tracks = dao.tracks(book.id)
     // Saved after each file and each pause, so an interruption (unplugging, an update) carries on.
@@ -93,7 +98,7 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
       val part = if (tracks.size > 1) applicationContext.getString(R.string.part_n_of, t.idx + 1, tracks.size) else ""
       status(applicationContext.getString(R.string.listening_chapters, book.title + part))
       if (t.durationMs >= 20 * 60_000L) {
-        val src = pl.ninozaur.audiobooks.remote.streamUrl(t.playUri)
+        val src = streamUrl(t.playUri)
         val headers = app.settings.authFor(src)?.let { mapOf("Authorization" to it) }
         // The pauses are found once (down to the short ones between sentences, kept for playback)
         // and the ones to listen after saved; then each one is saved as it's done.
@@ -132,7 +137,7 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
     val perTrack = tracks.map { t -> progress.found[t.idx].orEmpty().sortedBy { it.startMs }.map { it.copy(title = parseAnnouncement(it.title)?.title ?: it.title) } }
     val chapters = bookChapters(perTrack.map { list -> if (list.isEmpty()) list else listOf(FileChapter(0, "Beginning")) + list })
       .filter { it.third.isNotEmpty() || it.second == 0L }
-      .mapIndexed { i, (track, start, title) -> pl.ninozaur.audiobooks.data.Chapter(book.id, i, track, start, title.ifBlank { "Chapter ${i + 1}" }, "whisper") }
+      .mapIndexed { i, (track, start, title) -> Chapter(book.id, i, track, start, title.ifBlank { "Chapter ${i + 1}" }, "whisper") }
     val announced = chapters.count { it.startMs > 0 } >= 2
     if (announced) dao.replaceChapters(book.id, chapters)
     Trail.i("WhisperChapters", "${book.title}: ${if (announced) chapters.size else 0} chapters")
@@ -147,7 +152,7 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
    * are listened to as well, those nearest the book's chapter-break length first, about four per
    * missing chapter. Gaps of up to five chapters; numbering that jumps further is likely misheard.
    */
-  private suspend fun fillGaps(book: pl.ninozaur.audiobooks.data.Book, tracks: List<Track>, progress: WhisperProgress, lang: String) {
+  private suspend fun fillGaps(book: Book, tracks: List<Track>, progress: WhisperProgress, lang: String) {
     if (progress.gapsDone) return
     data class Found(val track: Int, val ms: Long, val a: Announcement)
     val numbered = tracks.flatMap { t ->
@@ -164,7 +169,7 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
         if (missing.isEmpty() || budget <= 0) break
         val from = if (t.idx == x.track) x.ms + 15_000 else 0
         val to = if (t.idx == y.track) y.ms - 15_000 else t.durationMs
-        val src = pl.ninozaur.audiobooks.remote.streamUrl(t.playUri)
+        val src = streamUrl(t.playUri)
         val headers = app.settings.authFor(src)?.let { mapOf("Authorization" to it) }
         val pauses = PauseMaps.cached(applicationContext, t.uri)
           ?: findPausesIn(applicationContext, src, headers, t.durationMs, PauseMaps.SENTENCE_MS).also { PauseMaps.save(applicationContext, t.uri, it) }

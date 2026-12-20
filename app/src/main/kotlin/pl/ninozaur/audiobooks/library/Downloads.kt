@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.remote.Server
+
 import pl.ninozaur.audiobooks.Trail
 import android.content.Context
 import android.net.Uri

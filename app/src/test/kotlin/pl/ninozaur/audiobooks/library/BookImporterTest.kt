@@ -1,5 +1,14 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.R
+import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.data.BookProgress
+import pl.ninozaur.audiobooks.data.Chapter
+import pl.ninozaur.audiobooks.data.Track
+import pl.ninozaur.audiobooks.playback.Sound
+import pl.ninozaur.audiobooks.playback.SoundOption
+import pl.ninozaur.audiobooks.playback.inNight
+
 import java.io.File
 import java.nio.charset.Charset
 import java.nio.file.Files
@@ -74,7 +83,7 @@ class AuthorsTest {
 
 class CopiesTest {
   private fun book(title: String, author: String?, ms: Long, key: String = title) =
-    pl.ninozaur.audiobooks.data.Book(sourceKey = key, title = title, author = author, durationMs = ms)
+    Book(sourceKey = key, title = title, author = author, durationMs = ms)
 
   @Test fun phoneAndLibationCopiesMatch() {
     val phone = book("(Long Earth 01) The Long Earth", "Terry Pratchett & Stephen Baxter", 41_300_000, "content://a")
@@ -94,7 +103,7 @@ class CopiesTest {
   @Test fun polishTitlesNormalize() = assertEquals("straz straz", normalizeTitle("Straż! Straż!"))
 
   @Test fun positionMapsAcrossSplits() {
-    val t = { i: Int, ms: Long -> pl.ninozaur.audiobooks.data.Track(1, i, "u$i", "t", ms) }
+    val t = { i: Int, ms: Long -> Track(1, i, "u$i", "t", ms) }
     val parts = listOf(t(0, 1000), t(1, 1000), t(2, 1000))
     assertEquals(2 to 500L, positionAt(parts, 2500))
     assertEquals(0 to 2500L, positionAt(listOf(t(0, 3000)), 2500))
@@ -163,8 +172,8 @@ class SeriesTest {
 class ShelvesTest {
   private var id = 0L
   private fun bp(title: String, author: String, series: String? = null, n: Float? = null) =
-    pl.ninozaur.audiobooks.data.BookProgress(
-      pl.ninozaur.audiobooks.data.Book(id = ++id, sourceKey = "k$id", title = title, author = author, series = series, seriesIndex = n), 0,
+    BookProgress(
+      Book(id = ++id, sourceKey = "k$id", title = title, author = author, series = series, seriesIndex = n), 0,
     )
 
   @Test fun translationsApart() {
@@ -340,7 +349,7 @@ class LanguageTest {
   }
 
   @Test fun notFromFolders() {
-    val b = pl.ninozaur.audiobooks.data.Book(sourceKey = "http://x/Audiobooks/PL/Kolor%20magii.mp3", title = "Kolor magii")
+    val b = Book(sourceKey = "http://x/Audiobooks/PL/Kolor%20magii.mp3", title = "Kolor magii")
     assertFalse(isPolish(b))
     assertTrue(isPolish(b.copy(language = "pl")))
     assertTrue(isPolish(b.copy(title = "Straż nocna")))
@@ -400,10 +409,10 @@ class SmartFeaturesTest {
   }
 
   @Test fun night() {
-    assertTrue(pl.ninozaur.audiobooks.playback.inNight(23 * 60, 22 * 60, 6 * 60))
-    assertTrue(pl.ninozaur.audiobooks.playback.inNight(2 * 60, 22 * 60, 6 * 60))
-    assertFalse(pl.ninozaur.audiobooks.playback.inNight(12 * 60, 22 * 60, 6 * 60))
-    assertTrue(pl.ninozaur.audiobooks.playback.inNight(13 * 60, 12 * 60, 14 * 60))
+    assertTrue(inNight(23 * 60, 22 * 60, 6 * 60))
+    assertTrue(inNight(2 * 60, 22 * 60, 6 * 60))
+    assertFalse(inNight(12 * 60, 22 * 60, 6 * 60))
+    assertTrue(inNight(13 * 60, 12 * 60, 14 * 60))
   }
 
   @Test fun pausesFound() {
@@ -417,7 +426,7 @@ class SmartFeaturesTest {
 
   private var id = 0L
   private fun b(title: String, series: String?, n: Float?, finished: Boolean = false) =
-    pl.ninozaur.audiobooks.data.Book(id = ++id, sourceKey = "k$id", title = title, author = "Terry Pratchett", series = series, seriesIndex = n, finished = finished)
+    Book(id = ++id, sourceKey = "k$id", title = title, author = "Terry Pratchett", series = series, seriesIndex = n, finished = finished)
 
   @Test fun missing() {
     val books = listOf(b("Mort", "Discworld", 4f, true), b("Sourcery", "Discworld", 5f, true), b("Nation", null, null))
@@ -437,8 +446,8 @@ class SmartFeaturesTest {
   }
 }
 
-typealias S = pl.ninozaur.audiobooks.playback.Sound
-typealias O = pl.ninozaur.audiobooks.playback.SoundOption
+typealias S = Sound
+typealias O = SoundOption
 
 class SoundTest {
   @Test fun bookOverDefaults() {
@@ -455,8 +464,8 @@ class SoundTest {
   }
 
   @Test fun labelsAndSummary() {
-    assertEquals(pl.ninozaur.audiobooks.R.string.db_9, O.LOUDER.label(3)); assertEquals(pl.ninozaur.audiobooks.R.string.level_off, O.EVEN.label(0))
-    assertEquals(pl.ninozaur.audiobooks.R.string.level_strong, O.SPEECH.label(7))
+    assertEquals(R.string.db_9, O.LOUDER.label(3)); assertEquals(R.string.level_off, O.EVEN.label(0))
+    assertEquals(R.string.level_strong, O.SPEECH.label(7))
     assertEquals(4, S(emptyMap()).with(O.LOUDER, 9)[O.LOUDER])
   }
 }

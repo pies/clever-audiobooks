@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks
 
+import pl.ninozaur.audiobooks.ui.Store
+
 import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import android.content.Context
