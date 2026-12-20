@@ -273,10 +273,15 @@ fun LibraryScreen(
             val authorKey = "a:${authorKey(shelf.author)}"
             val authorOpen = isOpen(authorKey)
             stickyHeader(key = authorKey) {
-              val name = if (sort == LibrarySort.SURNAME && shelf.author != UNKNOWN_AUTHOR) surnameFirst(shelf.author) else shelf.author
+              val unknown = shelf.author == UNKNOWN_AUTHOR
+              val name = when {
+                unknown -> stringResource(R.string.unknown_author)
+                sort == LibrarySort.SURNAME -> surnameFirst(shelf.author)
+                else -> shelf.author
+              }
               // Touch and hold: something for all their books.
               FoldHeader(name, shelf.count, authorOpen, level = 0, onLongClick = {
-                groupFor = BookGroup(shelf.author, shelf.series.flatMap { it.second } + shelf.others, shelf.author)
+                groupFor = BookGroup(name, shelf.series.flatMap { it.second } + shelf.others, if (unknown) "" else shelf.author)
               }, onClick = { toggle(authorKey) })
             }
             if (authorOpen) {

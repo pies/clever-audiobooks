@@ -4,7 +4,7 @@ import androidx.media3.common.Player
 
 // Names for the player's states and events, for the activity log.
 
-internal fun time(ms: Long): String = if (ms < 0) "?" else "%d:%02d:%02d".format(ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60)
+internal fun logTime(ms: Long): String = if (ms < 0) "?" else "%d:%02d:%02d".format(ms / 3_600_000, ms / 60_000 % 60, ms / 1000 % 60)
 
 internal fun stateName(state: Int) = when (state) {
   Player.STATE_IDLE -> "idle"; Player.STATE_BUFFERING -> "buffering"; Player.STATE_READY -> "ready"; Player.STATE_ENDED -> "ended"; else -> "$state"

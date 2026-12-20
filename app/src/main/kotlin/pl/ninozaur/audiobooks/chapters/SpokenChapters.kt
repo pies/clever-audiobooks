@@ -143,9 +143,9 @@ class WhisperChapterWorker(context: Context, params: WorkerParameters) : Corouti
     fillGaps(book, tracks, progress, lang)
     // Tidied: "Rozdział trzeci. Bob." → "Rozdział 3. Bob" (and titles saved by earlier versions too).
     val perTrack = tracks.map { t -> progress.found[t.idx].orEmpty().sortedBy { it.startMs }.map { it.copy(title = parseAnnouncement(it.title)?.title ?: it.title) } }
-    val chapters = bookChapters(perTrack.map { list -> if (list.isEmpty()) list else listOf(FileChapter(0, "Beginning")) + list })
+    val chapters = bookChapters(perTrack.map { list -> if (list.isEmpty()) list else listOf(FileChapter(0, applicationContext.getString(R.string.beginning))) + list })
       .filter { it.third.isNotEmpty() || it.second == 0L }
-      .mapIndexed { i, (track, start, title) -> Chapter(book.id, i, track, start, title.ifBlank { "Chapter ${i + 1}" }, "whisper") }
+      .mapIndexed { i, (track, start, title) -> Chapter(book.id, i, track, start, title.ifBlank { applicationContext.getString(R.string.chapter_n, i + 1) }, "whisper") }
     val announced = chapters.count { it.startMs > 0 } >= 2
     if (announced) dao.replaceChapters(book.id, chapters)
     Trail.i("WhisperChapters", "${book.title}: ${if (announced) chapters.size else 0} chapters")

@@ -45,6 +45,9 @@
     <string name="channel_downloads">Downloads</string>
     <string name="chapter_of">Chapter %1$d of %2$d</string>
     <string name="chapters">Chapters</string>
+    <string name="chapter_n">Chapter %1$d</string>
+    <string name="beginning">Beginning</string>
+    <string name="unknown_author">Unknown author</string>
     <string name="part_n">Part %1$d</string>
     <string name="parts">Parts</string>
     <string name="choose_cover">Choose cover</string>

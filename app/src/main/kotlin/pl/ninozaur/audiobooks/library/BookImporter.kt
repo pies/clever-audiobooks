@@ -11,6 +11,7 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.Settings
 import pl.ninozaur.audiobooks.Source
 import pl.ninozaur.audiobooks.Trail
@@ -101,7 +102,7 @@ class BookImporter(private val context: Context, private val db: AppDatabase, pr
       else files.openBytes(t.playUri).use { ChapterReader.read(it, ext) }
     }
     val chapters = bookChapters(perTrack).mapIndexed { i, (track, start, title) ->
-      Chapter(book.id, i, track, start, title.ifBlank { "Chapter ${i + 1}" }, "file")
+      Chapter(book.id, i, track, start, title.ifBlank { context.getString(R.string.chapter_n, i + 1) }, "file")
     }
     db.books().replaceChapters(book.id, chapters)
     db.books().setChaptersChecked(book.id)

@@ -167,6 +167,7 @@ data class AuthorShelf(val author: String, val series: List<Pair<String, List<Bo
   val count get() = series.sumOf { it.second.size } + others.size
 }
 
+/** The shelf of books without an author (shown as R.string.unknown_author). */
 const val UNKNOWN_AUTHOR = "Unknown author"
 
 /** Groups books by author (see [groupAuthors]) and, within an author, by series. */

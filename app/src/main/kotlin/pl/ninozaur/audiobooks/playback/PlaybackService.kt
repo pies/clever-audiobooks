@@ -209,7 +209,7 @@ class PlaybackService : MediaLibraryService() {
       // Seeks, including the sleep timer's step back, are saved right away.
       override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
         if (reason == Player.DISCONTINUITY_REASON_SEEK) {
-          Trail.i(TAG, "Seek: file ${old.mediaItemIndex + 1} ${time(old.positionMs)} → file ${new.mediaItemIndex + 1} ${time(new.positionMs)}${if (syncedSeek) " (sync)" else ""}")
+          Trail.i(TAG, "Seek: file ${old.mediaItemIndex + 1} ${logTime(old.positionMs)} → file ${new.mediaItemIndex + 1} ${logTime(new.positionMs)}${if (syncedSeek) " (sync)" else ""}")
           if (syncedSeek) syncedSeek = false else { moved = true; savePosition() }
           if (sleep.isRunning) sleep.noteInteraction()
           player.refreshTitle()
@@ -344,7 +344,7 @@ class PlaybackService : MediaLibraryService() {
   private fun where(): String {
     val id = currentBookId() ?: return "nothing loaded"
     val title = loadedBook?.takeIf { it.id == id }?.title ?: "?"
-    return "book $id \"$title\", file ${player.currentMediaItemIndex + 1}/${player.mediaItemCount} at ${time(player.currentPosition)}, ${stateName(player.playbackState)}"
+    return "book $id \"$title\", file ${player.currentMediaItemIndex + 1}/${player.mediaItemCount} at ${logTime(player.currentPosition)}, ${stateName(player.playbackState)}"
   }
 
   /** Who sent a command: the app, the notification, the car, a headset… */
@@ -473,7 +473,7 @@ class PlaybackService : MediaLibraryService() {
         retriedTrack = idx
         retriedAt = now
         // (Waits for a book being loaded; if that was another one, it stays.)
-        Trail.i(TAG, "Trying book $id again at file ${idx + 1} ${time(pos)}")
+        Trail.i(TAG, "Trying book $id again at file ${idx + 1} ${logTime(pos)}")
         val queue = queueFor(id, unless = otherPicked) ?: return@launch
         // (Goes on playing, unless it was paused.)
         player.setMediaItems(queue.mediaItems, idx, pos)
@@ -541,7 +541,7 @@ class PlaybackService : MediaLibraryService() {
    * timer, moved in the book), the furthest the player offers to go back to. Cleared on playing again.
    */
   private fun fellAsleep(track: Int, positionMs: Long) {
-    Trail.i(TAG, "Sleep timer stopped playback; last activity at file ${track + 1} ${time(positionMs)}")
+    Trail.i(TAG, "Sleep timer stopped playback; last activity at file ${track + 1} ${logTime(positionMs)}")
     val id = currentBookId() ?: return
     // The furthest "go back" lands at the start of the sentence the listener was last awake for.
     val at = sentenceStart(track, positionMs, 15_000)
@@ -555,7 +555,7 @@ class PlaybackService : MediaLibraryService() {
   /** At start: if the app was closed while the sleep timer ran, the "fell asleep?" offer comes as if the timer had ended. */
   private fun closedWhileTimerRan() {
     val (id, track, ms) = awake.takeLeftOver() ?: return
-    Trail.i(TAG, "The app was closed while the sleep timer ran: offering to go back to book $id, file ${track + 1} ${time(ms)}")
+    Trail.i(TAG, "The app was closed while the sleep timer ran: offering to go back to book $id, file ${track + 1} ${logTime(ms)}")
     scope.launch { db.setAsleep(id, track, ms) }
   }
 
@@ -628,7 +628,7 @@ class PlaybackService : MediaLibraryService() {
     player.setPlaybackSpeed(speedFor(book))
     applyAudio(book)
     val names = partTitles(tracks.map { it.title })
-    Trail.i(TAG, "Loading book $bookId \"${book.title}\" (${if (book.isRemote) "share, ${tracks.count { it.localUri != null }}/${tracks.size} files downloaded" else "phone, ${tracks.size} files"}) at file ${idx + 1} ${time(start)} (saved ${time(book.positionMs)})")
+    Trail.i(TAG, "Loading book $bookId \"${book.title}\" (${if (book.isRemote) "share, ${tracks.count { it.localUri != null }}/${tracks.size} files downloaded" else "phone, ${tracks.size} files"}) at file ${idx + 1} ${logTime(start)} (saved ${logTime(book.positionMs)})")
     return MediaItemsWithStartPosition(tracks.mapIndexed { i, t -> trackItem(this, book, t, names[i]) }, idx, start)
   }
 
@@ -703,7 +703,7 @@ class PlaybackService : MediaLibraryService() {
   // ---------- sleep ----------
   /** Starts the sleep timer with the user's settings. */
   private fun startSleep(durationMs: Long) {
-    Trail.i(TAG, "Sleep timer: ${if (durationMs == SleepTimer.END_OF_CHAPTER) "end of chapter" else time(durationMs)}")
+    Trail.i(TAG, "Sleep timer: ${if (durationMs == SleepTimer.END_OF_CHAPTER) "end of chapter" else logTime(durationMs)}")
     settings.sleepDurationMs = durationMs
     sleep.fadeMs = settings.sleepFadeMs
     sleep.rewindMs = settings.sleepRewindMs
