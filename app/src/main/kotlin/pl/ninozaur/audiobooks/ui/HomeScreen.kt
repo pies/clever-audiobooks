@@ -1,7 +1,9 @@
 package pl.ninozaur.audiobooks.ui
 
-import pl.ninozaur.audiobooks.BugReports
-import pl.ninozaur.audiobooks.CrashReports
+import pl.ninozaur.audiobooks.metadata.firstAuthor
+import pl.ninozaur.audiobooks.metadata.missingNext
+import pl.ninozaur.audiobooks.report.BugReports
+import pl.ninozaur.audiobooks.report.CrashReports
 
 import androidx.compose.ui.res.pluralStringResource
 import pl.ninozaur.audiobooks.BuildConfig
@@ -51,8 +53,6 @@ import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.needsAccess
 import pl.ninozaur.audiobooks.data.BookProgress
 import pl.ninozaur.audiobooks.library.naturalOrder
-import pl.ninozaur.audiobooks.library.missingNext
-import pl.ninozaur.audiobooks.library.firstAuthor
 import androidx.compose.material.icons.filled.Close
 import pl.ninozaur.audiobooks.playback.PlayerUi
 

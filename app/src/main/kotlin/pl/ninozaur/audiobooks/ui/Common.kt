@@ -1,5 +1,8 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.metadata.firstAuthor
+import pl.ninozaur.audiobooks.metadata.formatIndex
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,9 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import pl.ninozaur.audiobooks.data.Book
-import pl.ninozaur.audiobooks.library.firstAuthor
-import pl.ninozaur.audiobooks.library.formatIndex
-
 /**
  * A book's cover: the picture if it has one, otherwise a drawn cover with the title and author on a
  * colour taken from the series (so a series looks alike), or the book icon when there's no title.

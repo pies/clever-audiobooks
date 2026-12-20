@@ -1,8 +1,9 @@
 package pl.ninozaur.audiobooks
 
+import pl.ninozaur.audiobooks.sync.Sync
+
 import pl.ninozaur.audiobooks.playback.playWhenReady
 import pl.ninozaur.audiobooks.data.Book
-import pl.ninozaur.audiobooks.library.Sync
 import pl.ninozaur.audiobooks.ui.HiddenBooksScreen
 import pl.ninozaur.audiobooks.ui.SettingsScreen
 import pl.ninozaur.audiobooks.ui.StatsScreen

@@ -1,6 +1,12 @@
 package pl.ninozaur.audiobooks.ui
 
-import pl.ninozaur.audiobooks.library.authors
+import pl.ninozaur.audiobooks.metadata.LibrarySort
+import pl.ninozaur.audiobooks.metadata.UNKNOWN_AUTHOR
+import pl.ninozaur.audiobooks.metadata.authorKey
+import pl.ninozaur.audiobooks.metadata.authors
+import pl.ninozaur.audiobooks.metadata.seriesGaps
+import pl.ninozaur.audiobooks.metadata.shelves
+import pl.ninozaur.audiobooks.metadata.surnameFirst
 
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -74,15 +80,9 @@ import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.BookProgress
 import pl.ninozaur.audiobooks.library.LibraryFilter
 import pl.ninozaur.audiobooks.library.LibraryScanWorker
-import pl.ninozaur.audiobooks.library.LibrarySort
-import pl.ninozaur.audiobooks.library.UNKNOWN_AUTHOR
-import pl.ninozaur.audiobooks.library.authorKey
 import pl.ninozaur.audiobooks.library.matches
 import pl.ninozaur.audiobooks.library.normalizeTitle
-import pl.ninozaur.audiobooks.library.seriesGaps
-import pl.ninozaur.audiobooks.library.shelves
 import pl.ninozaur.audiobooks.library.sortedNaturally
-import pl.ninozaur.audiobooks.library.surnameFirst
 import pl.ninozaur.audiobooks.playback.PlayerUi
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)

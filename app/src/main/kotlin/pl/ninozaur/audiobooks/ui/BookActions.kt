@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.metadata.firstAuthor
+
 import pl.ninozaur.audiobooks.App
 import pl.ninozaur.audiobooks.Settings
 import pl.ninozaur.audiobooks.data.Book
@@ -48,8 +50,6 @@ import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.BookProgress
 import pl.ninozaur.audiobooks.library.DownloadWorker
-import pl.ninozaur.audiobooks.library.firstAuthor
-
 /** Says a book was hidden, with Undo, which shows it again. */
 fun undoHide(scope: kotlinx.coroutines.CoroutineScope, snackbar: SnackbarHostState, app: App, book: Book) {
   scope.launch {

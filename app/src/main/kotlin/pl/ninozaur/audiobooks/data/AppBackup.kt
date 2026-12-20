@@ -1,6 +1,6 @@
 package pl.ninozaur.audiobooks.data
 
-import pl.ninozaur.audiobooks.library.Backup
+import pl.ninozaur.audiobooks.sync.Backup
 
 import pl.ninozaur.audiobooks.Trail
 import android.app.backup.BackupAgent

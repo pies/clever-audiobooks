@@ -2,7 +2,7 @@
 # OkHttp, Compose) bring them; these cover what doesn't.
 
 # Whisper's JNI functions are found by class and method name.
--keepclasseswithmembernames class pl.ninozaur.audiobooks.library.Whisper { native <methods>; }
+-keepclasseswithmembernames class pl.ninozaur.audiobooks.audio.Whisper { native <methods>; }
 
 # SMB: smbj and the share listing (dcerpc) build some of their messages and packets by
 # reflection; kept whole (they're small). BouncyCastle is used directly, so it's shrunk.

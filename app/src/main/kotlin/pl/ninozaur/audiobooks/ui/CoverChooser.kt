@@ -1,5 +1,8 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.metadata.LookupApi
+import pl.ninozaur.audiobooks.metadata.firstAuthor
+
 import pl.ninozaur.audiobooks.R
 import androidx.compose.ui.res.stringResource
 import android.net.Uri
@@ -46,9 +49,6 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.Book
-import pl.ninozaur.audiobooks.library.LookupApi
-import pl.ninozaur.audiobooks.library.firstAuthor
-
 /** Covers from the book services to choose from, plus one from the phone's photos. */
 @Composable
 fun CoverChooser(book: Book, onDismiss: () -> Unit) {

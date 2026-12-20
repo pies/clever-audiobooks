@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.metadata.authorSortKey
+
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

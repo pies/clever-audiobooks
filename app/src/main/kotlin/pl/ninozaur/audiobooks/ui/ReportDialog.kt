@@ -1,6 +1,8 @@
 package pl.ninozaur.audiobooks.ui
 
-import pl.ninozaur.audiobooks.library.authors
+import pl.ninozaur.audiobooks.metadata.authors
+import pl.ninozaur.audiobooks.report.BugReports
+import pl.ninozaur.audiobooks.report.CrashReports
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -39,8 +41,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import pl.ninozaur.audiobooks.BugReports
-import pl.ninozaur.audiobooks.CrashReports
 import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.Trail
 import org.json.JSONObject

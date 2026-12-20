@@ -1,4 +1,4 @@
-// JNI for pl.ninozaur.audiobooks.library.Whisper: load a model, and tell which language is spoken
+// JNI for pl.ninozaur.audiobooks.audio.Whisper: load a model, and tell which language is spoken
 // in 16 kHz mono samples (Whisper's language detection on the first 30 seconds).
 #include <algorithm>
 #include <jni.h>
@@ -7,7 +7,7 @@
 #include "whisper.h"
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_pl_ninozaur_audiobooks_library_Whisper_load(JNIEnv *env, jobject, jstring path) {
+Java_pl_ninozaur_audiobooks_audio_Whisper_load(JNIEnv *env, jobject, jstring path) {
   const char *p = env->GetStringUTFChars(path, nullptr);
   whisper_context_params params = whisper_context_default_params();
   params.use_gpu = false;
@@ -17,13 +17,13 @@ Java_pl_ninozaur_audiobooks_library_Whisper_load(JNIEnv *env, jobject, jstring p
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_pl_ninozaur_audiobooks_library_Whisper_free(JNIEnv *, jobject, jlong ctx) {
+Java_pl_ninozaur_audiobooks_audio_Whisper_free(JNIEnv *, jobject, jlong ctx) {
   if (ctx) whisper_free(reinterpret_cast<whisper_context *>(ctx));
 }
 
 /** Probabilities of every language Whisper knows, by id (see langName); null on failure. */
 extern "C" JNIEXPORT jfloatArray JNICALL
-Java_pl_ninozaur_audiobooks_library_Whisper_detect(JNIEnv *env, jobject, jlong handle, jfloatArray pcm, jint threads) {
+Java_pl_ninozaur_audiobooks_audio_Whisper_detect(JNIEnv *env, jobject, jlong handle, jfloatArray pcm, jint threads) {
   auto *ctx = reinterpret_cast<whisper_context *>(handle);
   if (!ctx) return nullptr;
   jsize n = env->GetArrayLength(pcm);
@@ -40,7 +40,7 @@ Java_pl_ninozaur_audiobooks_library_Whisper_detect(JNIEnv *env, jobject, jlong h
 
 /** "en", "pl", … for a language id. */
 extern "C" JNIEXPORT jstring JNICALL
-Java_pl_ninozaur_audiobooks_library_Whisper_langName(JNIEnv *env, jobject, jint id) {
+Java_pl_ninozaur_audiobooks_audio_Whisper_langName(JNIEnv *env, jobject, jint id) {
   const char *s = whisper_lang_str(id);
   return env->NewStringUTF(s ? s : "");
 }
@@ -50,7 +50,7 @@ Java_pl_ninozaur_audiobooks_library_Whisper_langName(JNIEnv *env, jobject, jint 
  * bytes (Whisper can split a character across tokens, which Java strings wouldn't take). Null on failure.
  */
 extern "C" JNIEXPORT jbyteArray JNICALL
-Java_pl_ninozaur_audiobooks_library_Whisper_transcribe(JNIEnv *env, jobject, jlong handle, jfloatArray pcm, jstring lang, jint threads) {
+Java_pl_ninozaur_audiobooks_audio_Whisper_transcribe(JNIEnv *env, jobject, jlong handle, jfloatArray pcm, jstring lang, jint threads) {
   auto *ctx = reinterpret_cast<whisper_context *>(handle);
   if (!ctx) return nullptr;
   const char *l = env->GetStringUTFChars(lang, nullptr);

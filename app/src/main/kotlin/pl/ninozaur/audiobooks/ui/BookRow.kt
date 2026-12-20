@@ -1,5 +1,9 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.audio.Pause
+
+import pl.ninozaur.audiobooks.metadata.formatIndex
+
 import pl.ninozaur.audiobooks.playback.playOrPause
 import pl.ninozaur.audiobooks.remote.Shares
 
@@ -49,7 +53,6 @@ import androidx.media3.session.MediaController
 import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.BookProgress
-import pl.ninozaur.audiobooks.library.formatIndex
 import pl.ninozaur.audiobooks.playback.PlayerUi
 import pl.ninozaur.audiobooks.playback.showsPause
 

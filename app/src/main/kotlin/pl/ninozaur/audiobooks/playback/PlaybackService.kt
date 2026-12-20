@@ -1,11 +1,18 @@
 package pl.ninozaur.audiobooks.playback
 
+import pl.ninozaur.audiobooks.ui.markFinished
+
+import pl.ninozaur.audiobooks.audio.Pause
+import pl.ninozaur.audiobooks.audio.PauseMaps
+import pl.ninozaur.audiobooks.chapters.partTitles
+import pl.ninozaur.audiobooks.metadata.authors
+import pl.ninozaur.audiobooks.metadata.nextInSeries
+import pl.ninozaur.audiobooks.metadata.searchBooks
+import pl.ninozaur.audiobooks.sync.Sync
+
 import pl.ninozaur.audiobooks.AppLanguage
 import pl.ninozaur.audiobooks.Settings
 import pl.ninozaur.audiobooks.data.Listening
-import pl.ninozaur.audiobooks.library.Pause
-import pl.ninozaur.audiobooks.library.Sync
-import pl.ninozaur.audiobooks.library.authors
 import pl.ninozaur.audiobooks.remote.Shares
 import pl.ninozaur.audiobooks.remote.SmbProxy
 import pl.ninozaur.audiobooks.remote.WebDav
@@ -65,11 +72,6 @@ import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.Track
 import pl.ninozaur.audiobooks.library.AutoDownloadWorker
 import pl.ninozaur.audiobooks.library.DownloadWorker
-import pl.ninozaur.audiobooks.library.PauseMaps
-import pl.ninozaur.audiobooks.library.nextInSeries
-import pl.ninozaur.audiobooks.library.partTitles
-import pl.ninozaur.audiobooks.library.searchBooks
-
 /**
  * Plays books. A book is a playlist of its tracks; media ids are "book:<id>" for a whole book
  * (what the app and Android Auto ask to play) and "book:<id>:<track>" for queue items.

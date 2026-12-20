@@ -1,5 +1,11 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.audio.Pause
+import pl.ninozaur.audiobooks.data.Track
+
+import pl.ninozaur.audiobooks.chapters.partTitles
+import pl.ninozaur.audiobooks.metadata.firstAuthor
+
 import pl.ninozaur.audiobooks.playback.playOrPause
 
 import pl.ninozaur.audiobooks.playback.showsPause
@@ -87,9 +93,7 @@ import androidx.media3.session.MediaController
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
-import pl.ninozaur.audiobooks.library.partTitles
 import pl.ninozaur.audiobooks.app
-import pl.ninozaur.audiobooks.library.firstAuthor
 import pl.ninozaur.audiobooks.playback.PlayerUi
 import pl.ninozaur.audiobooks.playback.setSleep
 import pl.ninozaur.audiobooks.playback.sleepOff

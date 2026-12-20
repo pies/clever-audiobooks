@@ -1,7 +1,8 @@
 package pl.ninozaur.audiobooks.data
 
-import pl.ninozaur.audiobooks.library.Whisper
-import pl.ninozaur.audiobooks.library.isCustomCover
+import pl.ninozaur.audiobooks.audio.Whisper
+import pl.ninozaur.audiobooks.metadata.isCustomCover
+
 import pl.ninozaur.audiobooks.ui.markFinished
 import pl.ninozaur.audiobooks.ui.markNotStarted
 

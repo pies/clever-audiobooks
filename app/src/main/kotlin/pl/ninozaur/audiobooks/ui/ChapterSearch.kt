@@ -1,5 +1,7 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.chapters.WhisperChapterWorker
+
 import pl.ninozaur.audiobooks.R
 import androidx.compose.ui.res.stringResource
 import android.content.Context
@@ -11,8 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.Book
-import pl.ninozaur.audiobooks.library.WhisperChapterWorker
-
 /**
  * "Find chapters now" for a book whose files carry no chapter list and have a long one in them
  * (shorter files are taken as chapters already); "again" once it has been listened to. Null: not

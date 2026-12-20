@@ -1,10 +1,10 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.audio.LanguageWorker
+import pl.ninozaur.audiobooks.chapters.WhisperChapterWorker
+
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.library.ChapterWorker
-import pl.ninozaur.audiobooks.library.LanguageWorker
-import pl.ninozaur.audiobooks.library.WhisperChapterWorker
-
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box

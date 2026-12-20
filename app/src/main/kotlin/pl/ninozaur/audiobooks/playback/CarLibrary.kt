@@ -1,6 +1,11 @@
 package pl.ninozaur.audiobooks.playback
 
-import pl.ninozaur.audiobooks.library.authors
+import pl.ninozaur.audiobooks.metadata.authorKey
+import pl.ninozaur.audiobooks.metadata.authors
+import pl.ninozaur.audiobooks.metadata.formatIndex
+import pl.ninozaur.audiobooks.metadata.searchBooks
+import pl.ninozaur.audiobooks.metadata.shelves
+
 import pl.ninozaur.audiobooks.remote.streamUrl
 
 import android.content.Context
@@ -13,10 +18,6 @@ import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.Track
-import pl.ninozaur.audiobooks.library.authorKey
-import pl.ninozaur.audiobooks.library.formatIndex
-import pl.ninozaur.audiobooks.library.searchBooks
-import pl.ninozaur.audiobooks.library.shelves
 import pl.ninozaur.audiobooks.remote.Shares
 
 /** What Android Auto shows to browse: its tabs, the books in them, and how far each was listened to. */

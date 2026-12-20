@@ -1,5 +1,10 @@
 package pl.ninozaur.audiobooks.library
 
+import pl.ninozaur.audiobooks.metadata.authorKey
+import pl.ninozaur.audiobooks.metadata.groupAuthors
+import pl.ninozaur.audiobooks.metadata.isPolish
+import pl.ninozaur.audiobooks.metadata.shelves
+
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import pl.ninozaur.audiobooks.data.Book

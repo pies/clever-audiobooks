@@ -1,16 +1,16 @@
 package pl.ninozaur.audiobooks.ui
 
+import pl.ninozaur.audiobooks.chapters.WhisperChapterWorker
+import pl.ninozaur.audiobooks.report.BugReports
+import pl.ninozaur.audiobooks.report.CrashReports
+import pl.ninozaur.audiobooks.sync.Backup
+import pl.ninozaur.audiobooks.sync.Drive
+import pl.ninozaur.audiobooks.sync.Sync
+
 import pl.ninozaur.audiobooks.AppLanguage
-import pl.ninozaur.audiobooks.BugReports
 import pl.ninozaur.audiobooks.BuildConfig
-import pl.ninozaur.audiobooks.CrashReports
 import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.library.AutoDownloadWorker
-import pl.ninozaur.audiobooks.library.Backup
-import pl.ninozaur.audiobooks.library.Drive
-import pl.ninozaur.audiobooks.library.Sync
-import pl.ninozaur.audiobooks.library.WhisperChapterWorker
-
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.BugReport
 import pl.ninozaur.audiobooks.R
