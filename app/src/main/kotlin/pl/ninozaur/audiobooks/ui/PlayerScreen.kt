@@ -195,34 +195,20 @@ fun PlayerScreen(controller: MediaController?, ui: PlayerUi, onBack: () -> Unit,
         controller?.seekTo(i, (to - offsets.getOrElse(i) { 0L }).coerceAtLeast(0))
       }
       // The sleep timer paused the book: offer to go back, by steps, up to where the listener last
-      // did something (started the timer, moved in the book). It stays while the listener finds their place (playing too), until used, closed, or 15 minutes listened.
+      // did something (started the timer, moved in the book). It stays while the listener finds their
+      // place (playing too), until used, closed, or 15 minutes listened.
       book?.let { b ->
         val track = b.asleepTrack
         val at = b.asleepMs
         if (track != null && at != null) {
           val stoppedAt = abs(ui.trackIndex, ui.positionMs)
           val span = stoppedAt - abs(track, at)
-          if (span > 0) {
-            fun done() = app.scope.launch { db.setAsleep(b.id, null, null) }
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-              Column(Modifier.padding(start = 12.dp, top = 4.dp, end = 4.dp, bottom = 4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                  Text(stringResource(R.string.fell_asleep), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                  IconButton(onClick = { done() }) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
-                }
-                // In listening time, like the timer: at 1.5x, "5 min" goes back 7.5 min of the book.
-                val speed = ui.speed.coerceAtLeast(0.1f)
-                val listened = (span / speed).toLong()
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                  // Steps shorter than the whole by a minute or more; the whole is the last one.
-                  BACK_STEPS_MIN.filter { it * 60_000L <= listened - 60_000 }.forEach { min ->
-                    SuggestionChip(onClick = { seekAbs(stoppedAt - (min * 60_000L * speed).toLong()); done() }, label = { Text(stringResource(R.string.back_min, min)) })
-                  }
-                  SuggestionChip(onClick = { controller?.seekTo(track, at); done() }, label = { Text(stringResource(R.string.back_all, formatTime(listened))) })
-                }
-              }
-            }
-          }
+          if (span > 0) FellAsleepCard(
+            spanMs = span, speed = ui.speed,
+            onBack = { ms -> seekAbs(stoppedAt - ms) },
+            onBackAll = { controller?.seekTo(track, at) },
+            onDone = { app.scope.launch { db.setAsleep(b.id, null, null) } },
+          )
         }
       }
 
@@ -415,4 +401,30 @@ private fun forwardIcon(ms: Long): ImageVector = when (ms) {
   10_000L -> Icons.Default.Forward10
   30_000L -> Icons.Default.Forward30
   else -> Icons.Default.FastForward
+}
+
+/**
+ * "Fell asleep? Go back:" with steps back, and the whole way back to where the listener last did
+ * something ([spanMs] of the book before where it stopped). Steps are in listening time, like the
+ * timer: at 1.5x, "5 min" goes back 7.5 minutes of the book. [onBack] gets the book time to go back.
+ */
+@Composable
+private fun FellAsleepCard(spanMs: Long, speed: Float, onBack: (Long) -> Unit, onBackAll: () -> Unit, onDone: () -> Unit) {
+  Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+    Column(Modifier.padding(start = 12.dp, top = 4.dp, end = 4.dp, bottom = 4.dp)) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.fell_asleep), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        IconButton(onClick = onDone) { Icon(Icons.Default.Close, stringResource(R.string.close)) }
+      }
+      val pace = speed.coerceAtLeast(0.1f)
+      val listened = (spanMs / pace).toLong()
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Steps shorter than the whole by a minute or more; the whole is the last one.
+        BACK_STEPS_MIN.filter { it * 60_000L <= listened - 60_000 }.forEach { min ->
+          SuggestionChip(onClick = { onBack((min * 60_000L * pace).toLong()); onDone() }, label = { Text(stringResource(R.string.back_min, min)) })
+        }
+        SuggestionChip(onClick = { onBackAll(); onDone() }, label = { Text(stringResource(R.string.back_all, formatTime(listened))) })
+      }
+    }
+  }
 }
