@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.data.Book
 import pl.ninozaur.audiobooks.data.BookProgress
-import pl.ninozaur.audiobooks.metadata.isPolish
 
 /**
  * What the library can be narrowed to, in three groups: how far a book is ([group] 0), where it
@@ -48,10 +47,13 @@ fun placeOf(book: Book, fullyLocal: Set<Long>): LibraryFilter = when {
   else -> LibraryFilter.SHARED
 }
 
-/** Polish, English, or another (or unknown); without a language from tags or the lookup, Polish letters in the title make it Polish. */
-fun languageOf(book: Book): LibraryFilter = when {
-  book.language == "en" -> LibraryFilter.ENGLISH
-  isPolish(book) -> LibraryFilter.POLISH
+/**
+ * The book's language as its metadata gives it (tags, the lookup, or the spoken-language check):
+ * Polish, English, or another, or not known (yet, or the check wasn't sure).
+ */
+fun languageOf(book: Book): LibraryFilter = when (book.language) {
+  "pl" -> LibraryFilter.POLISH
+  "en" -> LibraryFilter.ENGLISH
   else -> LibraryFilter.OTHER_LANGUAGE
 }
 

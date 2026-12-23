@@ -43,12 +43,14 @@ class FilterTest {
   @Test fun language() {
     assertEquals(LibraryFilter.ENGLISH, languageOf(Book(id = 4, sourceKey = "x", title = "Jingo", language = "en")))
     assertEquals(LibraryFilter.POLISH, languageOf(Book(id = 5, sourceKey = "x", title = "Jingo", language = "pl")))
-    // No language: Polish letters in the title say Polish; otherwise it's unknown.
-    assertEquals(LibraryFilter.POLISH, languageOf(Book(id = 6, sourceKey = "x", title = "Łups!")))
-    assertEquals(LibraryFilter.OTHER_LANGUAGE, languageOf(Book(id = 7, sourceKey = "x", title = "Mort")))
+    // Only the metadata counts: not a guess from the title. Other languages, "und" (the spoken check
+    // wasn't sure) and none yet are all "other or unknown".
+    assertEquals(LibraryFilter.OTHER_LANGUAGE, languageOf(Book(id = 6, sourceKey = "x", title = "Łups!")))
+    assertEquals(LibraryFilter.OTHER_LANGUAGE, languageOf(Book(id = 7, sourceKey = "x", title = "Mort", language = "de")))
+    assertEquals(LibraryFilter.OTHER_LANGUAGE, languageOf(Book(id = 8, sourceKey = "x", title = "Mort", language = "und")))
     val polishOnly = LibraryFilter.all - LibraryFilter.ENGLISH - LibraryFilter.OTHER_LANGUAGE
     assertFalse(matches(BookProgress(Book(id = 4, sourceKey = "x", title = "Jingo", language = "en"), 0), polishOnly, onPhone))
-    assertTrue(matches(BookProgress(Book(id = 6, sourceKey = "x", title = "Łups!"), 0), polishOnly, onPhone))
+    assertTrue(matches(BookProgress(Book(id = 6, sourceKey = "x", title = "Łups!", language = "pl"), 0), polishOnly, onPhone))
   }
 
   @Test fun aFilterSavedBeforeLanguagesShowsThemAll() {

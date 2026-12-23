@@ -103,7 +103,7 @@
     <string name="filter_new">New</string>
     <string name="filter_nothing">nothing (%1$s)</string>
     <string name="filter_on">Filter (on)</string>
-    <string name="filter_other_language">Other</string>
+    <string name="filter_other_language">Other or unknown</string>
     <string name="filter_polish">Polish</string>
     <string name="filter_or"> or </string>
     <string name="filter_shared">On a share</string>

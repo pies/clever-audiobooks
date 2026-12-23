@@ -102,7 +102,7 @@
     <string name="filter_new">Nowe</string>
     <string name="filter_nothing">nic (%1$s)</string>
     <string name="filter_on">Filtr (włączony)</string>
-    <string name="filter_other_language">Inne</string>
+    <string name="filter_other_language">Inne lub nieznane</string>
     <string name="filter_polish">Polskie</string>
     <string name="filter_or"> lub </string>
     <string name="filter_shared">W udziale</string>
