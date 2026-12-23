@@ -71,6 +71,7 @@ import pl.ninozaur.audiobooks.R
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.BookProgress
 import pl.ninozaur.audiobooks.library.LibraryFilter
+import pl.ninozaur.audiobooks.library.languageOf
 import pl.ninozaur.audiobooks.library.LibraryScanWorker
 import pl.ninozaur.audiobooks.library.matches
 import pl.ninozaur.audiobooks.library.normalizeTitle
@@ -176,10 +177,14 @@ fun LibraryScreen(
             }
             // Ticking keeps the menu open, so several choices can be changed at once.
             DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
+              // Languages no book has aren't offered; nor is the language group for a library in one.
+              val languages = books.orEmpty().map { languageOf(it.book) }.toSet()
               LibraryFilter.groupNames.forEachIndexed { g, groupName ->
+                val options = LibraryFilter.entries.filter { it.group == g && (g != 2 || it in languages || it !in filter) }
+                if (g == 2 && languages.size < 2 && LibraryFilter.entries.filter { it.group == 2 }.all { it in filter }) return@forEachIndexed
                 if (g > 0) HorizontalDivider()
                 Text(stringResource(groupName), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(16.dp, 8.dp, 16.dp, 4.dp))
-                LibraryFilter.entries.filter { it.group == g }.forEach { f ->
+                options.forEach { f ->
                   DropdownMenuItem(
                     text = { Text(stringResource(f.label)) },
                     leadingIcon = { Checkbox(checked = f in filter, onCheckedChange = null) },
@@ -225,7 +230,7 @@ fun LibraryScreen(
             val or = stringResource(R.string.filter_or)
             val names = LibraryFilter.entries.associateWith { stringResource(it.label) }
             val groups = LibraryFilter.groupNames.map { stringResource(it) }
-            val parts = (0..1).mapNotNull { g ->
+            val parts = LibraryFilter.groupNames.indices.mapNotNull { g ->
               val inGroup = LibraryFilter.entries.filter { it.group == g }
               val on = inGroup.filter { it in filter }
               if (on.size == inGroup.size) null else if (on.isEmpty()) stringResource(R.string.filter_nothing, groups[g].lowercase()) else on.joinToString(or) { names.getValue(it) }

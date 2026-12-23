@@ -113,7 +113,7 @@ class Settings(private val prefs: SharedPreferences) {
   /** The library's filter: the ticked choices (all of them: no filter). */
   var libraryFilter: Set<LibraryFilter>
     get() = prefs.getString("libraryFilter", null)?.split(',')
-      ?.mapNotNull { n -> LibraryFilter.entries.firstOrNull { it.name == n } }?.toSet()
+      ?.mapNotNull { n -> LibraryFilter.entries.firstOrNull { it.name == n } }?.toSet()?.let(LibraryFilter::restore)
       ?: LibraryFilter.all
     set(v) = prefs.edit().putString("libraryFilter", v.joinToString(",") { it.name }).apply()
 

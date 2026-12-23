@@ -95,12 +95,16 @@
     <string name="filter">Filter</string>
     <string name="filter_downloaded">Downloaded</string>
     <string name="filter_finished">Finished</string>
+    <string name="filter_english">English</string>
     <string name="filter_group_progress">Progress</string>
     <string name="filter_group_where">Where</string>
+    <string name="filter_group_language">Language</string>
     <string name="filter_local">On the phone</string>
     <string name="filter_new">New</string>
     <string name="filter_nothing">nothing (%1$s)</string>
     <string name="filter_on">Filter (on)</string>
+    <string name="filter_other_language">Other</string>
+    <string name="filter_polish">Polish</string>
     <string name="filter_or"> or </string>
     <string name="filter_shared">On a share</string>
     <string name="filter_started">Started</string>

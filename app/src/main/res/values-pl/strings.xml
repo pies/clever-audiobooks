@@ -94,12 +94,16 @@
     <string name="filter">Filtr</string>
     <string name="filter_downloaded">Pobrane</string>
     <string name="filter_finished">Skończone</string>
+    <string name="filter_english">Angielskie</string>
     <string name="filter_group_progress">Postęp</string>
     <string name="filter_group_where">Gdzie</string>
+    <string name="filter_group_language">Język</string>
     <string name="filter_local">W telefonie</string>
     <string name="filter_new">Nowe</string>
     <string name="filter_nothing">nic (%1$s)</string>
     <string name="filter_on">Filtr (włączony)</string>
+    <string name="filter_other_language">Inne</string>
+    <string name="filter_polish">Polskie</string>
     <string name="filter_or"> lub </string>
     <string name="filter_shared">W udziale</string>
     <string name="filter_started">Zaczęte</string>

@@ -26,7 +26,7 @@ class FilterTest {
   }
 
   @Test fun eachGroupMustMatch() {
-    val startedOnAShare = setOf(LibraryFilter.STARTED, LibraryFilter.SHARED)
+    val startedOnAShare = setOf(LibraryFilter.STARTED, LibraryFilter.SHARED, LibraryFilter.POLISH, LibraryFilter.ENGLISH, LibraryFilter.OTHER_LANGUAGE)
     assertTrue(matches(shareStarted, startedOnAShare, onPhone))
     assertFalse(matches(phoneNew, startedOnAShare, onPhone))
     assertFalse(matches(downloadedFinished, startedOnAShare, onPhone))
@@ -38,5 +38,24 @@ class FilterTest {
 
   @Test fun allTickedShowsEverything() {
     for (b in listOf(phoneNew, shareStarted, downloadedFinished)) assertTrue(matches(b, LibraryFilter.all, onPhone))
+  }
+
+  @Test fun language() {
+    assertEquals(LibraryFilter.ENGLISH, languageOf(Book(id = 4, sourceKey = "x", title = "Jingo", language = "en")))
+    assertEquals(LibraryFilter.POLISH, languageOf(Book(id = 5, sourceKey = "x", title = "Jingo", language = "pl")))
+    // No language: Polish letters in the title say Polish; otherwise it's unknown.
+    assertEquals(LibraryFilter.POLISH, languageOf(Book(id = 6, sourceKey = "x", title = "Łups!")))
+    assertEquals(LibraryFilter.OTHER_LANGUAGE, languageOf(Book(id = 7, sourceKey = "x", title = "Mort")))
+    val polishOnly = LibraryFilter.all - LibraryFilter.ENGLISH - LibraryFilter.OTHER_LANGUAGE
+    assertFalse(matches(BookProgress(Book(id = 4, sourceKey = "x", title = "Jingo", language = "en"), 0), polishOnly, onPhone))
+    assertTrue(matches(BookProgress(Book(id = 6, sourceKey = "x", title = "Łups!"), 0), polishOnly, onPhone))
+  }
+
+  @Test fun aFilterSavedBeforeLanguagesShowsThemAll() {
+    val saved = setOf(LibraryFilter.STARTED, LibraryFilter.LOCAL, LibraryFilter.DOWNLOADED, LibraryFilter.SHARED)
+    assertEquals(saved + LibraryFilter.POLISH + LibraryFilter.ENGLISH + LibraryFilter.OTHER_LANGUAGE, LibraryFilter.restore(saved))
+    // A group with something ticked stays as it was.
+    val polishStarted = saved + LibraryFilter.POLISH
+    assertEquals(polishStarted, LibraryFilter.restore(polishStarted))
   }
 }
