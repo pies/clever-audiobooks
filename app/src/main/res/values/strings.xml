@@ -108,7 +108,7 @@
     <string name="filter_or">\u0020or\u0020</string>
     <string name="filter_shared">On a share</string>
     <string name="filter_started">Started</string>
-    <string name="filtered_summary">Showing: %1$s · %2$d of %3$d books</string>
+    <string name="filtered_summary">Showing: %1$s (%2$d of %3$d)</string>
     <string name="find">Find</string>
     <string name="find_chapters_again">Find chapters again</string>
     <string name="find_chapters_now">Find chapters now</string>

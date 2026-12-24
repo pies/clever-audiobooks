@@ -107,7 +107,7 @@
     <string name="filter_or">\u0020lub\u0020</string>
     <string name="filter_shared">W udziale</string>
     <string name="filter_started">Zaczęte</string>
-    <string name="filtered_summary">Widoczne: %1$s · %2$d z %3$d książek</string>
+    <string name="filtered_summary">Widoczne: %1$s (%2$d z %3$d)</string>
     <string name="find">Znajdź</string>
     <string name="find_chapters_again">Znajdź rozdziały ponownie</string>
     <string name="find_chapters_now">Znajdź rozdziały teraz</string>
