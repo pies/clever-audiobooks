@@ -3,7 +3,7 @@
     <string name="activity_log">Keep an activity log</string>
     <string name="activity_log_sub">A week of what the app did, kept on the phone to help find bugs. It goes out only with a bug report, if you leave it in.</string>
     <string name="app_name">Clever Audiobooks</string>
-    <string name="add_away_hint"> · tap to add an address for away from home</string>
+    <string name="add_away_hint">\u0020· tap to add an address for away from home</string>
     <string name="add_phone_folder">Add a phone folder</string>
     <string name="add_share">Add a share</string>
     <string name="add_share_by_address">Add a share by address</string>
@@ -105,10 +105,10 @@
     <string name="filter_on">Filter (on)</string>
     <string name="filter_other_language">Other or unknown</string>
     <string name="filter_polish">Polish</string>
-    <string name="filter_or"> or </string>
+    <string name="filter_or">\u0020or\u0020</string>
     <string name="filter_shared">On a share</string>
     <string name="filter_started">Started</string>
-    <string name="filtered_summary">Filtered: %1$s · %2$d of %3$d books</string>
+    <string name="filtered_summary">Showing: %1$s · %2$d of %3$d books</string>
     <string name="find">Find</string>
     <string name="find_chapters_again">Find chapters again</string>
     <string name="find_chapters_now">Find chapters now</string>
@@ -190,7 +190,7 @@
     <string name="notif_updating">Updating the library</string>
     <string name="off">Off</string>
     <string name="out_of_reach">Out of reach now</string>
-    <string name="part_n_of"> · part %1$d of %2$d</string>
+    <string name="part_n_of">\u0020· part %1$d of %2$d</string>
     <string name="part_of">Part %1$d of %2$d</string>
     <string name="password">Password</string>
     <string name="pause">Pause</string>
@@ -273,7 +273,7 @@
     <string name="sleep_in">Sleep in %1$s</string>
     <string name="sleep_in_min_restart">Sleep in %1$d min: tap to start over</string>
     <string name="sleep_settings_after">.</string>
-    <string name="sleep_settings_before">Fading, stepping back, shaking and the night timer are </string>
+    <string name="sleep_settings_before">Fading, stepping back, shaking and the night timer are\u0020</string>
     <string name="sleep_timer">Sleep timer</string>
     <string name="smart_rewind">Smart rewind</string>
     <string name="smart_rewind_sub">Step back a little after a short pause, more after a long one</string>
@@ -284,7 +284,7 @@
     <string name="sort_added">Date added</string>
     <string name="sound">Sound</string>
     <string name="sound_all_after">. Changing it here gives this book its own.</string>
-    <string name="sound_all_before">All books use it; change it </string>
+    <string name="sound_all_before">All books use it; change it\u0020</string>
     <string name="sound_book_profile">Book sound profile</string>
     <string name="sound_even">Even volume</string>
     <string name="sound_even_about">Quiet passages up, loud ones down</string>
@@ -292,7 +292,7 @@
     <string name="sound_louder">Louder</string>
     <string name="sound_louder_about">Amplification; never distorts</string>
     <string name="sound_own_after">.</string>
-    <string name="sound_own_before">Only this book uses it. The library profile is </string>
+    <string name="sound_own_before">Only this book uses it. The library profile is\u0020</string>
     <string name="sound_settings_about">For all books, unless a book has its own profile (the Sound button on the player). Turning an option on for one book uses the level set here.</string>
     <string name="sound_short_even">Even</string>
     <string name="sound_short_skip">Skip</string>

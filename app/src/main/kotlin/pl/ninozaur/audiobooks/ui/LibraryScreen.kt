@@ -117,6 +117,9 @@ fun LibraryScreen(
   val filtered = filter != LibraryFilter.all
   val onPhone by app.fullyLocal.collectAsState()
   fun setFilter(f: Set<LibraryFilter>) { filter = f; app.settings.libraryFilter = f }
+  // The choices offered: languages no book has aren't (unless unticked, so they can be ticked again).
+  val languages = remember(books) { books.orEmpty().map { languageOf(it.book) }.toSet() }
+  fun offered(g: Int) = LibraryFilter.entries.filter { it.group == g && (g != 2 || it in languages || it !in filter) }
 
   val shown = remember(books, query, filter, onPhone) {
     val q = query?.let(::normalizeTitle).orEmpty()
@@ -177,11 +180,10 @@ fun LibraryScreen(
             }
             // Ticking keeps the menu open, so several choices can be changed at once.
             DropdownMenu(expanded = filterMenu, onDismissRequest = { filterMenu = false }) {
-              // Languages no book has aren't offered; nor is the language group for a library in one.
-              val languages = books.orEmpty().map { languageOf(it.book) }.toSet()
               LibraryFilter.groupNames.forEachIndexed { g, groupName ->
-                val options = LibraryFilter.entries.filter { it.group == g && (g != 2 || it in languages || it !in filter) }
-                if (g == 2 && languages.size < 2 && LibraryFilter.entries.filter { it.group == 2 }.all { it in filter }) return@forEachIndexed
+                val options = offered(g)
+                // No language group for a library in one language.
+                if (g == 2 && options.size < 2) return@forEachIndexed
                 if (g > 0) HorizontalDivider()
                 Text(stringResource(groupName), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(16.dp, 8.dp, 16.dp, 4.dp))
                 options.forEach { f ->
@@ -231,7 +233,8 @@ fun LibraryScreen(
             val names = LibraryFilter.entries.associateWith { stringResource(it.label) }
             val groups = LibraryFilter.groupNames.map { stringResource(it) }
             val parts = LibraryFilter.groupNames.indices.mapNotNull { g ->
-              val inGroup = LibraryFilter.entries.filter { it.group == g }
+              // Of what the menu offers: a ticked choice no book has isn't worth saying.
+              val inGroup = offered(g)
               val on = inGroup.filter { it in filter }
               if (on.size == inGroup.size) null else if (on.isEmpty()) stringResource(R.string.filter_nothing, groups[g].lowercase()) else on.joinToString(or) { names.getValue(it) }
             }

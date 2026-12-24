@@ -2,7 +2,7 @@
 <resources>
     <string name="activity_log">Prowadź dziennik działania</string>
     <string name="activity_log_sub">Tydzień tego, co robiła aplikacja, przechowywany na telefonie, by łatwiej znaleźć błędy. Wysyłany tylko z raportem o błędzie, jeśli go dołączysz.</string>
-    <string name="add_away_hint"> · dotknij, by dodać adres spoza domu</string>
+    <string name="add_away_hint">\u0020· dotknij, by dodać adres spoza domu</string>
     <string name="add_phone_folder">Dodaj folder z telefonu</string>
     <string name="add_share">Dodaj udział</string>
     <string name="add_share_by_address">Dodaj udział po adresie</string>
@@ -104,10 +104,10 @@
     <string name="filter_on">Filtr (włączony)</string>
     <string name="filter_other_language">Inne lub nieznane</string>
     <string name="filter_polish">Polskie</string>
-    <string name="filter_or"> lub </string>
+    <string name="filter_or">\u0020lub\u0020</string>
     <string name="filter_shared">W udziale</string>
     <string name="filter_started">Zaczęte</string>
-    <string name="filtered_summary">Filtr: %1$s · %2$d z %3$d książek</string>
+    <string name="filtered_summary">Widoczne: %1$s · %2$d z %3$d książek</string>
     <string name="find">Znajdź</string>
     <string name="find_chapters_again">Znajdź rozdziały ponownie</string>
     <string name="find_chapters_now">Znajdź rozdziały teraz</string>
@@ -189,7 +189,7 @@
     <string name="notif_updating">Aktualizacja biblioteki</string>
     <string name="off">Wyłączony</string>
     <string name="out_of_reach">Teraz poza zasięgiem</string>
-    <string name="part_n_of"> · część %1$d z %2$d</string>
+    <string name="part_n_of">\u0020· część %1$d z %2$d</string>
     <string name="part_of">Część %1$d z %2$d</string>
     <string name="password">Hasło</string>
     <string name="pause">Pauza</string>
@@ -272,7 +272,7 @@
     <string name="sleep_in">Uśpienie za %1$s</string>
     <string name="sleep_in_min_restart">Uśpienie za %1$d min: dotknij, by zacząć od nowa</string>
     <string name="sleep_settings_after">.</string>
-    <string name="sleep_settings_before">Wyciszanie, cofanie, potrząsanie i nocny wyłącznik są </string>
+    <string name="sleep_settings_before">Wyciszanie, cofanie, potrząsanie i nocny wyłącznik są\u0020</string>
     <string name="sleep_timer">Wyłącznik czasowy</string>
     <string name="smart_rewind">Inteligentne cofanie</string>
     <string name="smart_rewind_sub">Cofnij trochę po krótkiej przerwie, więcej po długiej</string>
@@ -283,7 +283,7 @@
     <string name="sort_added">Data dodania</string>
     <string name="sound">Dźwięk</string>
     <string name="sound_all_after">. Zmiana tutaj da tej książce własny profil.</string>
-    <string name="sound_all_before">Używają go wszystkie książki; zmienisz go </string>
+    <string name="sound_all_before">Używają go wszystkie książki; zmienisz go\u0020</string>
     <string name="sound_book_profile">Profil dźwięku książki</string>
     <string name="sound_even">Równa głośność</string>
     <string name="sound_even_about">Ciche fragmenty głośniej, głośne ciszej</string>
@@ -291,7 +291,7 @@
     <string name="sound_louder">Głośniej</string>
     <string name="sound_louder_about">Wzmocnienie; nigdy nie zniekształca</string>
     <string name="sound_own_after">.</string>
-    <string name="sound_own_before">Używa go tylko ta książka. Profil biblioteki jest </string>
+    <string name="sound_own_before">Używa go tylko ta książka. Profil biblioteki jest\u0020</string>
     <string name="sound_settings_about">Dla wszystkich książek, chyba że książka ma własny profil (przycisk Dźwięk w odtwarzaczu). Włączenie opcji dla jednej książki używa ustawionego tu poziomu.</string>
     <string name="sound_short_even">Równo</string>
     <string name="sound_short_skip">Bez ciszy</string>
