@@ -97,17 +97,23 @@ class Downloads(private val context: Context, private val db: AppDatabase, priva
   }
 
   /**
-   * Deletes the copy of a book on this phone, keeping it in the library on the computer with its
-   * place, star and speed: a download is removed; files in a phone folder are deleted, and the
-   * share's copy, hidden behind them till now, takes over.
+   * Deletes the copy of a book on this phone: a download is removed; files in a phone folder are
+   * deleted. A book also on the computer stays in the library with its place, star and speed (the
+   * share's copy, hidden behind the phone's till now, takes over); one only on the phone leaves it.
    */
   suspend fun deleteLocalCopy(book: Book) = withContext(Dispatchers.IO) {
     if (book.isRemote) return@withContext removeDownload(book)
     val dao = db.books()
     val twin = dao.allCopies().filter { it.hiddenBy == book.id && it.isRemote }.minByOrNull { it.addedAt }
-      ?: error("This book isn't on the computer too")
-    val (idx, pos) = positionAt(dao.tracks(twin.id), absoluteMs(book, dao.tracks(book.id)))
     if (!DocumentsContract.deleteDocument(context.contentResolver, Uri.parse(book.sourceKey))) error("Can't delete the files")
+    if (twin == null) {
+      Trail.i("Downloads", "Deleted \"${book.title}\" (only on the phone) from the phone and the library")
+      // Other copies it hid (another phone folder's) show again.
+      dao.allCopies().filter { it.hiddenBy == book.id }.forEach { dao.setHiddenBy(it.id, null) }
+      dao.deleteBook(book.id)
+      return@withContext
+    }
+    val (idx, pos) = positionAt(dao.tracks(twin.id), absoluteMs(book, dao.tracks(book.id)))
     dao.upsertBook(
       twin.copy(
         trackIndex = idx, positionMs = pos, lastPlayedAt = book.lastPlayedAt, finished = book.finished,

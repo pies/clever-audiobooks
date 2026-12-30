@@ -69,6 +69,11 @@ fun BookActions(item: BookProgress, downloading: Map<Long, Float>, onDismiss: ()
   val isDownloading = b.id in downloading
   var choosingCover by remember { mutableStateOf(false) }
   var shopping by remember { mutableStateOf(false) }
+  var deleting by remember { mutableStateOf(false) }
+  if (deleting) {
+    DeleteLocalCopyDialog(b, onDismiss = onDismiss)
+    return
+  }
   if (choosingCover) {
     CoverChooser(b, onDismiss = onDismiss)
     return
@@ -106,6 +111,8 @@ fun BookActions(item: BookProgress, downloading: Map<Long, Float>, onDismiss: ()
             else -> MenuRow(Icons.Default.Download, stringResource(R.string.download)) { DownloadWorker.enqueue(context, b.id); onDismiss() }
           }
         }
+        // A book in a phone folder: its files can go (it plays from the computer after, if it's there too).
+        if (!b.isRemote) MenuRow(Icons.Default.DeleteOutline, stringResource(R.string.delete_from_phone)) { deleting = true }
         // Hidden books leave the library, the bedside table, the car and search; Settings lists them.
         MenuRow(Icons.Default.VisibilityOff, stringResource(R.string.hide)) { app.scope.launch { app.db.books().setHidden(b.id, true) }; onHide(b); onDismiss() }
       }

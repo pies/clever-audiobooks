@@ -87,21 +87,33 @@ fun rememberShareTwins(): Set<Long> {
 }
 
 /**
- * Deletes the phone's copy of a book that is also on the computer. Its place, star and speed stay;
- * it plays from the computer afterwards.
+ * Deletes the phone's copy of a book. One also on the computer keeps its place, star and speed and
+ * plays from the computer afterwards; one only on the phone leaves the library (said plainly first).
  */
 @Composable
 fun DeleteLocalCopyDialog(book: Book, onDismiss: () -> Unit) {
   val context = LocalContext.current
   val app = context.app
   val download = book.isRemote
+  val onlyHere = !download && book.id !in rememberShareTwins()
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(if (download) stringResource(R.string.remove_download_q) else stringResource(R.string.delete_copy_q)) },
+    title = {
+      Text(
+        when {
+          download -> stringResource(R.string.remove_download_q)
+          onlyHere -> stringResource(R.string.delete_only_copy_q, book.title)
+          else -> stringResource(R.string.delete_copy_q)
+        }
+      )
+    },
     text = {
       Text(
-        if (download) stringResource(R.string.remove_download_about, book.title)
-        else stringResource(R.string.delete_copy_about, book.title)
+        when {
+          download -> stringResource(R.string.remove_download_about, book.title)
+          onlyHere -> stringResource(R.string.delete_only_copy_about)
+          else -> stringResource(R.string.delete_copy_about, book.title)
+        }
       )
     },
     confirmButton = {

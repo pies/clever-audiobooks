@@ -75,6 +75,9 @@
     <string name="delete">Delete</string>
     <string name="delete_copy_about">The files of %1$s are deleted from this phone\'s folder. The book stays in the library and plays from the computer, from where you left off.</string>
     <string name="delete_copy_q">Delete the phone copy?</string>
+    <string name="delete_from_phone">Delete from the phone</string>
+    <string name="delete_only_copy_about">Its files are deleted from this phone and the book leaves the library. It isn\'t on the computer, so this can\'t be undone.</string>
+    <string name="delete_only_copy_q">Delete %1$s?</string>
     <string name="detect_language">Hear each book\'s language</string>
     <string name="detect_language_sub">Listen to books whose language tags and lookups can\'t tell</string>
     <string name="done">Done</string>
