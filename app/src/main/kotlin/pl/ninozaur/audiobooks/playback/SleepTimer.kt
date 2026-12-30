@@ -71,7 +71,7 @@ class SleepTimer(
   private var lastTrack = 0
   private var lastPosition = 0L
   private var stoppedAt = 0L
-  private var lastShake = 0L
+  private val shake = Shake()
   private val sensors = context.getSystemService(SensorManager::class.java)
   private var listening = false
 
@@ -229,9 +229,7 @@ class SleepTimer(
   override fun onSensorChanged(e: SensorEvent) {
     val g = sqrt(e.values[0].pow(2) + e.values[1].pow(2) + e.values[2].pow(2)) / SensorManager.GRAVITY_EARTH
     val now = SystemClock.elapsedRealtime()
-    // A firm shake, at most once a second; turning over in bed shouldn't count.
-    if (g < SHAKE_G || now - lastShake < 1000) return
-    lastShake = now
+    if (!shake.reading(g, now)) return
     if (isRunning || (stoppedAt > 0 && now - stoppedAt < graceMs)) scope.launch { extend() }
   }
 
@@ -263,7 +261,6 @@ class SleepTimer(
 
   companion object {
     const val END_OF_CHAPTER = -1L
-    private const val SHAKE_G = 2.3f
     /** How long after stopping a shake still plays on. */
     const val GRACE_MS = 20_000L
   }
