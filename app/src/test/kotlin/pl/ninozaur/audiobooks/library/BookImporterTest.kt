@@ -128,6 +128,19 @@ class CopiesTest {
     assertEquals(false, sameBook(book("Nation", "Terry Pratchett", 40_000_000), book("Nation", "Stephen Baxter", 40_000_000)))
   }
 
+  // The computer's new copy taking over from the phone's: "Równoumagicznienie" kept Świat Dysku #3.
+  @Test fun copyTakingOverKeepsSeriesAndLanguage() {
+    val phone = book("Równoumagicznienie", "Terry Pratchett", 40_000_000).copy(series = "Świat Dysku", seriesIndex = 3f, language = "pl")
+    val share = book("Równoumagicznienie", "Terry Pratchett", 40_000_000).copy(seriesIndex = 3f)
+    val shown = share.withDetailsOf(phone)
+    assertEquals("Świat Dysku", shown.series)
+    assertEquals(3f, shown.seriesIndex)
+    assertEquals("pl", shown.language)
+    // What it has stays.
+    val own = share.copy(series = "Discworld", seriesIndex = 4f, language = "en").withDetailsOf(phone)
+    assertEquals(Triple("Discworld", 4f, "en"), Triple(own.series, own.seriesIndex, own.language))
+  }
+
   @Test fun polishTitlesNormalize() = assertEquals("straz straz", normalizeTitle("Straż! Straż!"))
 
   @Test fun positionMapsAcrossSplits() {

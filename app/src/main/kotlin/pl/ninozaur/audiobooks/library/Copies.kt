@@ -65,7 +65,8 @@ fun positionAt(tracks: List<Track>, ms: Long): Pair<Int, Long> {
 /**
  * Finds copies of one book in several places (a phone folder and a share, say) and hides all but
  * one. The shown copy takes over the listening progress, stars and speed of the hidden ones when
- * those were used more recently. Run after each scan; a copy whose twin disappeared shows again.
+ * those were used more recently, and a series or language it lacks. Run after each scan; a copy
+ * whose twin disappeared shows again.
  */
 suspend fun mergeCopies(db: AppDatabase) {
   val dao = db.books()
@@ -83,22 +84,25 @@ suspend fun mergeCopies(db: AppDatabase) {
     if (g.size == 1) continue
     val others = g.drop(1)
     others.filter { it.hiddenBy != main.id }.forEach { dao.setHiddenBy(it.id, main.id) }
+    var shown = others.fold(main) { b, o -> b.withDetailsOf(o) }.copy(hiddenBy = null, starred = g.any { it.starred })
     val latest = others.maxBy { it.lastPlayedAt }
     if (latest.lastPlayedAt > main.lastPlayedAt) {
       val (idx, pos) = positionAt(dao.tracks(main.id), absoluteMs(latest, dao.tracks(latest.id)))
-      dao.upsertBook(
-        main.copy(
-          trackIndex = idx,
-          positionMs = pos,
-          lastPlayedAt = latest.lastPlayedAt,
-          finished = latest.finished,
-          speed = latest.speed,
-          starred = main.starred || latest.starred,
-          hiddenBy = null,
-        )
-      )
-    } else if (!main.starred && others.any { it.starred }) {
-      dao.setStarred(main.id, true)
+      shown = shown.copy(trackIndex = idx, positionMs = pos, lastPlayedAt = latest.lastPlayedAt, finished = latest.finished, speed = latest.speed)
     }
+    if (shown != main.copy(hiddenBy = null)) dao.upsertBook(shown)
   }
+}
+
+/**
+ * The copy shown instead of [other] keeps what [other] knew that it doesn't: the series (with its
+ * number) and the language. Otherwise a new copy taking over loses what the lookup found.
+ */
+fun Book.withDetailsOf(other: Book): Book {
+  val takesSeries = series == null && other.series != null
+  return copy(
+    series = if (takesSeries) other.series else series,
+    seriesIndex = if (takesSeries) other.seriesIndex ?: seriesIndex else seriesIndex,
+    language = language ?: other.language,
+  )
 }

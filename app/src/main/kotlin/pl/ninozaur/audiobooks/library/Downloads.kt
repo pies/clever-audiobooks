@@ -25,6 +25,7 @@ import pl.ninozaur.audiobooks.Trail
 import pl.ninozaur.audiobooks.app
 import pl.ninozaur.audiobooks.data.AppDatabase
 import pl.ninozaur.audiobooks.data.Book
+import pl.ninozaur.audiobooks.metadata.LookupWorker
 import pl.ninozaur.audiobooks.remote.WebDav
 import pl.ninozaur.audiobooks.remote.streamUrl
 import java.io.File
@@ -119,10 +120,13 @@ class Downloads(private val context: Context, private val db: AppDatabase, priva
         trackIndex = idx, positionMs = pos, lastPlayedAt = book.lastPlayedAt, finished = book.finished,
         speed = book.speed, starred = book.starred || twin.starred, hiddenBy = null,
         coverUri = twin.coverUri ?: book.coverUri?.takeIf { "/covers/" in it },
-      )
+      ).withDetailsOf(book)
     )
     dao.allCopies().filter { it.hiddenBy == book.id && it.id != twin.id }.forEach { dao.setHiddenBy(it.id, twin.id) }
     dao.deleteBook(book.id)
+    Trail.i("Downloads", "Deleted \"${book.title}\" from the phone; the computer's copy (book ${twin.id}) takes over")
+    // The lookup skips hidden copies: the twin may not have been looked up yet.
+    if (!twin.lookedUp) LookupWorker.start(context)
   }
 
   fun uniqueDir(name: String): File {
